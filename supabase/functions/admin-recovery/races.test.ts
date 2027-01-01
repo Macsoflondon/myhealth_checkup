@@ -50,7 +50,7 @@ interface Project {
    * The next request to reach this step waits there. `reached` settles when it
    * does, `release` lets it go on.
    */
-  hold: (step: "email" | "claim" | "password") => {
+  hold: (step: "email" | "accounts" | "claim" | "password") => {
     reached: Promise<void>;
     release: () => void;
   };
@@ -121,6 +121,8 @@ async function project(run: (p: Project) => Promise<void>) {
                 );
           return Response.json(found.map((row) => ({ ...row })));
         }
+        // A redeem that found its token good and now checks the two accounts.
+        if (url.pathname.endsWith("/user_roles")) await stop("accounts");
         if (
           method === "PUT" &&
           url.pathname.endsWith(`/admin/users/${LOCKED_OUT.id}`)
@@ -260,6 +262,59 @@ Deno.test(
         "Ask for a new recovery token and try again.",
       );
     });
+  },
+);
+
+Deno.test(
+  "admin-recovery: a token replaced, or run out, between its check and its use changes nothing",
+  async () => {
+    for (const [ended, step] of [
+      ["replaced", "accounts"],
+      ["replaced", "claim"],
+      ["ran out", "accounts"],
+    ] as const)
+      await project(
+        async ({ issue, redeem, emailed, passwords, hold, runOut }) => {
+          await issue();
+          const gate = hold(step);
+          const attempt = redeem(emailed[0]!, GOOD);
+          await gate.reached;
+          if (ended === "replaced") assertEquals((await issue()).status, 200);
+          else runOut();
+          gate.release();
+          assertEquals((await attempt).status, 401, `${ended} at ${step}`);
+          assertEquals(passwords, [], `${ended} at ${step}`);
+          if (ended === "replaced")
+            assertEquals((await redeem(emailed[1]!, GOOD)).status, 200);
+        },
+      );
+  },
+);
+
+Deno.test(
+  "admin-recovery: of three tokens asked for at once the newest works, whatever order the emails leave in",
+  async () => {
+    for (const order of [
+      [0, 1, 2],
+      [2, 1, 0],
+      [1, 2, 0],
+    ])
+      await project(async ({ issue, redeem, emailed, hold }) => {
+        const asked: { release: () => void; answer: Promise<Reply> }[] = [];
+        for (let n = 0; n < 3; n++) {
+          const gate = hold("email");
+          const answer = issue();
+          await gate.reached;
+          asked.push({ release: gate.release, answer });
+        }
+        for (const n of order) {
+          asked[n]!.release();
+          assertEquals((await asked[n]!.answer).status, 200);
+        }
+        assertEquals((await redeem(emailed[0]!, GOOD)).status, 401);
+        assertEquals((await redeem(emailed[1]!, GOOD)).status, 401);
+        assertEquals((await redeem(emailed[2]!, GOOD)).status, 200);
+      });
   },
 );
 

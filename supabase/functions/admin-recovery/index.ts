@@ -343,9 +343,11 @@ const emailToken = async (
   // this one is left alone, or two requests at once would end each other's
   // token and leave the admin two emails and no way in. A token someone is
   // using at this moment ends too, so a refused password cannot give it back.
+  // The end is set long past, not to this moment: a use already on its way
+  // carries an earlier time and would still find the token good.
   const { error: retireErr } = await admin
     .from("admin_recovery_tokens")
-    .update({ expires_at: new Date().toISOString() })
+    .update({ expires_at: new Date(0).toISOString() })
     .eq("target_user_id", target.id)
     .gt("expires_at", new Date().toISOString())
     .lt("expires_at", expiresAt);
@@ -470,7 +472,8 @@ const handleRedeem = async (
   const network = await addressKey(req);
 
   // Spend the token before the password changes, so a concurrent replay cannot
-  // reuse it. Everything that can be checked without it was checked above: a
+  // reuse it. Its end is checked again here: it can run out, or a newer token
+  // can replace it, while the accounts are read above. Everything that can be checked without it was checked above: a
   // read that failed there leaves the token as it was.
   const { data: burned, error: burnErr } = await admin
     .from("admin_recovery_tokens")
@@ -480,6 +483,7 @@ const handleRedeem = async (
     })
     .eq("id", record.id)
     .is("used_at", null)
+    .gt("expires_at", new Date().toISOString())
     .select("id")
     .maybeSingle();
   if (burnErr) throw burnErr;
