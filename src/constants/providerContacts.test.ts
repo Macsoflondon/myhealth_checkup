@@ -11,9 +11,10 @@ import { getProviderContact } from "./providerContacts";
  * provider page "01225 444 144". London Medical Laboratory and Lola Health
  * differed in the same way.
  */
-// A whole quoted value that is a UK phone number or an email address.
-const PHONE = /["'`](?:\+44 ?\d|0\d)[\d ]{8,13}["'`]/;
-const EMAIL = /["'`][\w.+-]+@[\w-]+(?:\.[\w-]+)+["'`]/;
+// A UK phone number or an email address that is a whole quoted value, a link's
+// address or the whole text of a tag.
+const PHONE = /(?:["'`>]|\btel:)(?:\+44 ?\d|0\d)[\d ]{8,13}["'`<]/;
+const EMAIL = /(?:["'`>]|\bmailto:)[\w.+-]+@[\w-]+(?:\.[\w-]+)+["'`<?]/;
 
 const typedFiles = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -36,9 +37,9 @@ describe("a provider's contact details", () => {
     const elsewhere = files
       .filter((file) => !file.endsWith("providerContacts.ts"))
       .filter((file) => {
-        // Our own address is no provider's.
-        const text = readFileSync(file, "utf8").replaceAll(
-          "support@myhealthcheckup.co.uk",
+        // Our own addresses are no provider's.
+        const text = readFileSync(file, "utf8").replace(
+          /\b[\w.+-]{1,40}@myhealthcheckup\.co\.uk/g,
           "",
         );
         return PHONE.test(text) || EMAIL.test(text);
@@ -51,6 +52,9 @@ describe("a provider's contact details", () => {
       'supportPhone: "020 7099 6657",',
       "phone: '+44 204 525 8805',",
       'email: "info@goodbodyclinic.com",',
+      '<a href="tel:02070996657">Call</a>',
+      "<span>020 7099 6657</span>",
+      '<a href="mailto:info@goodbodyclinic.com?subject=x">Write</a>',
     ])
       expect(PHONE.test(line) || EMAIL.test(line), line).toBe(true);
     for (const line of [
