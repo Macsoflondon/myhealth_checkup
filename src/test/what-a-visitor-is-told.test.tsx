@@ -23,6 +23,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+import { toUniversalTest } from "@/components/sections/HeroPopularTests";
+import SimilarTestsSection from "@/components/tests/SimilarTestsSection";
+import { LiveCatalogueComparison } from "@/design-system/live-catalogue-comparison";
+import { mapHeroRows } from "@/hooks/queries/useHeroPopularTests";
 import {
   UniversalTestCard,
   UniversalTestDetailModal,
@@ -39,6 +43,7 @@ import { mapProviderTestRow } from "@/lib/categoryTestMapper";
 import { statesACount } from "@/lib/count-wording";
 import { countLabel } from "@/lib/count-label";
 import {
+  describeBiomarkers,
   resolveTurnaround,
   statedBiomarkerCount,
 } from "@/lib/resolve-test-fields";
@@ -57,7 +62,8 @@ import {
   listedRow,
   type ListedRow,
 } from "@/test/hard-rows";
-import { TestProviders } from "@/test/test-providers";
+import { seededQueryClient, TestProviders } from "@/test/test-providers";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 /** Every surface that shows a test, given one listed row. */
 const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
@@ -138,6 +144,49 @@ const SURFACES: Record<string, (row: ListedRow) => ReactElement | null> = {
       }}
     />
   ),
+  "hero card on the home page": (row) => (
+    <UniversalTestCard
+      test={toUniversalTest(mapHeroRows([row as never])[0]!)}
+    />
+  ),
+  "price panel on the home page": (row) => {
+    const markers = describeBiomarkers(row);
+    return (
+      <LiveCatalogueComparison
+        panel={{
+          slug: "x",
+          name: "x",
+          methodLabel: "x",
+          rows: [
+            {
+              id: row.id,
+              provider: "Clinilabs",
+              testName: row.test_name,
+              price: row.price ?? 0,
+              priceText: "Price not stated",
+              biomarkers: markers.count,
+              biomarkerLabel: markers.label,
+              turnaround: row.turnaround_days_text,
+              priceCheckedAt: row.price_checked_at,
+            },
+          ],
+        }}
+      />
+    );
+  },
+  "similar tests": (row) => {
+    const client = seededQueryClient();
+    client.setDefaultOptions({ queries: { staleTime: Infinity } });
+    client.setQueryData(
+      ["similar-catalogue-tests", "general-health", undefined, undefined],
+      [row],
+    );
+    return (
+      <QueryClientProvider client={client}>
+        <SimilarTestsSection category="general-health" />
+      </QueryClientProvider>
+    );
+  },
   "structured data": (row) => (
     <pre>
       {JSON.stringify(
@@ -221,6 +270,12 @@ describe("a name that is a group of things is not one biomarker", () => {
   });
 });
 
+const WITHOUT_SOLD_OUT = [
+  "guide comparison",
+  "price panel on the home page",
+  "similar tests",
+];
+
 const VISIBLE = Object.entries(SURFACES).filter(
   ([name]) => name !== "structured data",
 );
@@ -240,8 +295,9 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
   });
 
   it("shows a sold-out test as sold out and gives it no booking link", () => {
-    // A guide leaves a sold-out test out of its list before this component.
-    if (name === "guide comparison") return;
+    // These leave a sold-out test out of their list before this component
+    // (withoutSoldOut in their services).
+    if (WITHOUT_SOLD_OUT.includes(name)) return;
     const row = listedRow({ in_stock: false, biomarker_count: 5 });
     render(<TestProviders soldOut={[row.id]}>{surface(row)}</TestProviders>);
     expect(document.body.textContent).toContain("Sold out at the provider");

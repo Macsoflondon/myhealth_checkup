@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,7 +28,13 @@ const MedichecksMensHealthPage = () => {
   const [sortBy, setSortBy] = useState<MedichecksSortOption>("most-biomarkers");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const { data: tests, isLoading } = useQuery({
+  const {
+    data: tests,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["medichecks-mens-health-tests"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -81,17 +88,19 @@ const MedichecksMensHealthPage = () => {
       <div className="min-h-screen bg-background">
         <CollectionHeader
           title="Men's Health Checks and Blood Tests"
-          intro="Support your wellbeing with our Men's Health collection. Our range of health checks can help you learn more about what your body needs now, and how to set yourself up for the future. Whether you're looking to optimise your performance, check fertility, or monitor key hormones, we have a test for you."
+          intro="The men's health tests we list from Medichecks. Compare what each one measures, its price and how you give the sample."
           breadcrumb={["Men's Health Checks And Blood Tests"]}
         />
 
         <section className="py-6 md:py-8">
           <div className="container mx-auto px-4">
-            <SortControl
-              value={sortBy}
-              onChange={setSortBy}
-              resultCount={sortedTests.length}
-            />
+            {tests && (
+              <SortControl
+                value={sortBy}
+                onChange={setSortBy}
+                resultCount={sortedTests.length}
+              />
+            )}
 
             {isLoading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -114,6 +123,12 @@ const MedichecksMensHealthPage = () => {
                   </div>
                 ))}
               </div>
+            ) : isError && !tests ? (
+              <ReadFailed
+                message="We could not load these tests just now."
+                busy={isFetching}
+                onRetry={() => void refetch()}
+              />
             ) : (
               <>
                 <AffiliateCommissionNote className="mb-4" />
