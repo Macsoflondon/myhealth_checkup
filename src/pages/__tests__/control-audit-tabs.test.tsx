@@ -701,4 +701,26 @@ describe("Affiliate imports", () => {
     );
     expect(await screen.findByText(/Imported 1 row:/)).toBeInTheDocument();
   });
+
+  it("says what it joined and which columns it did not read, and when a file cannot be read", async () => {
+    renderControl(<AdminAffiliatePage />);
+    const input = await screen.findByLabelText("CSV file");
+    const choose = (text: () => Promise<string>) => {
+      const file = new File(["x"], "report.csv", { type: "text/csv" });
+      file.text = text;
+      fireEvent.change(input, { target: { files: [file] } });
+    };
+    choose(
+      async () =>
+        "provider,reference,commission (€),date\nrandox,R1,5,01/12/2026\nrandox,R1,5,02/12/2026",
+    );
+    expect(await screen.findByText(/1 row ready/)).toBeInTheDocument();
+    expect(screen.getByText(/1 more row was for a conversion/)).toBeVisible();
+    expect(screen.getByText("Columns not read: commission (€).")).toBeVisible();
+    choose(() => Promise.reject(new Error("NotReadableError")));
+    expect(
+      await screen.findByText("The file could not be read. Choose it again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ready/)).toBeNull();
+  });
 });

@@ -13,7 +13,8 @@ export type ConversionRow = {
   click_id: string | null;
   provider_id: string;
   network_reference: string;
-  status: ConversionStatus;
+  /** Null: the file does not say. The import then keeps the status held. */
+  status: ConversionStatus | null;
   order_value_gbp: number | null;
   commission_gbp: number | null;
   converted_at: string;
@@ -22,10 +23,13 @@ export type ConversionRow = {
 export type ParseResult = {
   rows: ConversionRow[];
   errors: string[];
-  /** Rows dropped because a later row had the same provider and reference. */
-  duplicatesDropped: number;
+  /** Rows joined to another row with the same provider and reference. */
+  duplicatesJoined: number;
+  /** Columns of the file that nothing is read from, by their own names. */
+  unreadColumns: string[];
 };
 
+/** Where two columns give one fact, the name that stands first here is read. */
 const ALIASES: Record<string, keyof ConversionRow> = {
   click_id: "click_id",
   clickid: "click_id",
@@ -54,7 +58,21 @@ const ALIASES: Record<string, keyof ConversionRow> = {
   click_date: "converted_at",
 };
 
-/** RFC 4180-style splitter: handles quotes, escaped quotes and CRLF. */
+/** "Commission (£)", "Commission GBP" and "commission" are one column. */
+function aliasOf(header: string): string {
+  const name = header
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  return Object.hasOwn(ALIASES, name)
+    ? name
+    : name.replace(/_*(?:£|gbp|[([](?:£|gbp)[)\]])$/, "");
+}
+
+/**
+ * RFC 4180-style splitter: handles quotes, escaped quotes and CRLF, and the
+ * ="00123" that exports write so a spreadsheet keeps an id as text.
+ */
 export function splitCsv(text: string): string[][] {
   const out: string[][] = [];
   let row: string[] = [];
@@ -69,8 +87,10 @@ export function splitCsv(text: string): string[][] {
           i++;
         } else quoted = false;
       } else field += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ",") {
+    } else if (c === '"') {
+      if (field.trim() === "=") field = "";
+      quoted = true;
+    } else if (c === ",") {
       row.push(field);
       field = "";
     } else if (c === "\n" || c === "\r") {
@@ -88,7 +108,7 @@ export function splitCsv(text: string): string[][] {
 
 export function normaliseStatus(raw: string): ConversionStatus | null {
   const s = raw.trim().toLowerCase();
-  if (!s || ["pending", "open", "unconfirmed", "awaiting"].includes(s))
+  if (["pending", "open", "unconfirmed", "awaiting"].includes(s))
     return "pending";
   if (["confirmed", "approved", "validated", "paid", "accepted"].includes(s))
     return "confirmed";
@@ -106,17 +126,25 @@ export function normaliseStatus(raw: string): ConversionStatus | null {
   return null;
 }
 
-/** Thousands commas in their places, as in 1,234.50, or none. */
-const POUNDS = /^-?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?$/;
+/** Thousands commas or spaces in their places, as in 1,234.50, or none. */
+const POUNDS = /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+)(?:\.\d+)?$/;
+/** £1.23 to one network and £1,234 to another. */
+const TWO_READINGS = /^[1-9]\d{0,2}\.\d{3}$/;
 
 /**
  * An amount in pounds, or null. "12,50" is not one: read without its comma it
  * would be £1,250.
  */
 export function parseMoney(raw: string): number | null {
-  const cleaned = raw.replace(/[£\s]/g, "").replace(/GBP/i, "");
-  if (!POUNDS.test(cleaned)) return null;
-  return Math.round(Number(cleaned.replaceAll(",", "")) * 100) / 100;
+  const parts = /^(-?) ?(?:£|GBP)? ?(-?)([\d., ]*\d)(?: ?(?:£|GBP))?$/i.exec(
+    raw.trim().replace(/\s/g, " "),
+  );
+  if (!parts) return null;
+  const [, before, after, digits] = parts;
+  if ((before && after) || !POUNDS.test(digits) || TWO_READINGS.test(digits))
+    return null;
+  const amount = Math.round(Number(digits.replace(/[, ]/g, "")) * 100) / 100;
+  return before || after ? -amount : amount;
 }
 
 const pad = (n: number): string => String(n).padStart(2, "0");
@@ -207,49 +235,58 @@ export function parseConversionsCsv(
 ): ParseResult {
   const table = splitCsv(text.replace(/^\uFEFF/, ""));
   const errors: string[] = [];
-  if (table.length < 2)
-    return {
-      rows: [],
-      errors: ["The file has no data rows."],
-      duplicatesDropped: 0,
-    };
+  const refused = (messages: string[]): ParseResult => ({
+    rows: [],
+    errors: messages,
+    duplicatesJoined: 0,
+    unreadColumns: [],
+  });
+  if (table.length < 2) return refused(["The file has no data rows."]);
 
-  const header = table[0].map(
-    (h) =>
-      ALIASES[
-        h
-          .trim()
-          .toLowerCase()
-          .replace(/[\s-]+/g, "_")
-      ] ?? null,
-  );
+  const names = table[0].map(aliasOf);
+  const columnOf: Partial<Record<keyof ConversionRow, number>> = {};
+  for (const [alias, key] of Object.entries(ALIASES)) {
+    const at = names.indexOf(alias);
+    if (at >= 0) columnOf[key] ??= at;
+  }
   for (const required of ["network_reference", "converted_at"] as const) {
-    if (!header.includes(required))
+    if (columnOf[required] === undefined)
       errors.push(`Missing a column for ${required.replace("_", " ")}.`);
   }
-  if (!header.includes("provider_id") && !defaultProviderId)
+  if (columnOf.provider_id === undefined && !defaultProviderId)
     errors.push("Choose a provider, or include a provider column.");
-  if (errors.length) return { rows: [], errors, duplicatesDropped: 0 };
+  if (errors.length) return refused(errors);
 
-  // Not one of our columns, but it says what the amounts are.
-  const currencyAt = table[0].findIndex((h) =>
-    /^(?:\w+[\s_-]+)?currency(?:[\s_-]+code)?$/i.test(h.trim()),
+  // Not our columns, but they say what the amounts are. A file can hold one
+  // for the sale and one for the commission.
+  const currencies = table[0].flatMap((h, at) =>
+    /(?:^|[\s_-])currency(?:[\s_-]+code)?$/i.test(h.trim()) ? [at] : [],
   );
+  const read = new Set([...Object.values(columnOf), ...currencies]);
+  const unreadColumns = table[0]
+    .map((h) => h.trim())
+    .filter((h, at) => h !== "" && !read.has(at));
   const rows: ConversionRow[] = [];
   table.slice(1).forEach((cells, idx) => {
     const line = idx + 2;
     const get = (k: keyof ConversionRow): string => {
-      const i = header.indexOf(k);
-      return i >= 0 ? (cells[i] ?? "").trim() : "";
+      const at = columnOf[k];
+      return at === undefined ? "" : (cells[at] ?? "").trim();
     };
     const reference = get("network_reference");
     const convertedAt = parseDate(get("converted_at"));
     const status = normaliseStatus(get("status"));
     const provider = get("provider_id") || defaultProviderId || "";
     if (!reference) return void errors.push(`Row ${line}: no reference.`);
+    // 1.23457E+15: a spreadsheet has cut the id, and others like it are equal.
+    if (/^\d(?:\.\d+)?E\+\d+$/i.test(reference))
+      return void errors.push(
+        `Row ${line}: a spreadsheet shortened the reference to ${reference}. Use the file as the network gave it.`,
+      );
     if (!convertedAt)
       return void errors.push(`Row ${line}: date not recognised.`);
-    if (!status) return void errors.push(`Row ${line}: status not recognised.`);
+    if (get("status") && !status)
+      return void errors.push(`Row ${line}: status not recognised.`);
     if (!provider) return void errors.push(`Row ${line}: no provider.`);
     if (!Object.hasOwn(AFFILIATE_PROVIDERS, provider))
       return void errors.push(`Row ${line}: unknown provider "${provider}".`);
@@ -272,8 +309,10 @@ export function parseConversionsCsv(
       return void errors.push(
         `Row ${line}: commission "${get("commission_gbp")}" is not an amount in pounds.`,
       );
-    const currency = (cells[currencyAt] ?? "").trim();
-    if (currency && !/^(?:GBP|£)$/i.test(currency))
+    const currency = currencies
+      .map((at) => (cells[at] ?? "").trim())
+      .find((name) => name && !/^(?:GBP|£)$/i.test(name));
+    if (currency)
       return void errors.push(
         `Row ${line}: its amounts are in ${currency}, not pounds.`,
       );
@@ -288,18 +327,30 @@ export function parseConversionsCsv(
       converted_at: convertedAt,
     });
   });
-  // Keep the last row for each (provider, reference) so one file never
-  // updates the same conversion twice.
+  // One row for each (provider, reference): the newest, or the last in the
+  // file of two with one date. What it leaves out comes from the newest row
+  // that gives it, as in import_affiliate_conversions().
+  const newestFirst = rows
+    .reverse()
+    .sort((a, b) => b.converted_at.localeCompare(a.converted_at));
   const byKey = new Map<string, ConversionRow>();
-  for (const r of rows) {
-    const key = `${r.provider_id}\u0000${r.network_reference}`;
-    byKey.delete(key);
-    byKey.set(key, r);
+  for (const row of newestFirst) {
+    const key = `${row.provider_id}\u0000${row.network_reference}`;
+    const kept = byKey.get(key);
+    if (!kept) {
+      byKey.set(key, row);
+      continue;
+    }
+    kept.click_id ??= row.click_id;
+    kept.status ??= row.status;
+    kept.order_value_gbp ??= row.order_value_gbp;
+    kept.commission_gbp ??= row.commission_gbp;
   }
-  const unique = [...byKey.values()];
+  const unique = [...byKey.values()].reverse();
   return {
     rows: unique,
     errors,
-    duplicatesDropped: rows.length - unique.length,
+    duplicatesJoined: rows.length - unique.length,
+    unreadColumns,
   };
 }
