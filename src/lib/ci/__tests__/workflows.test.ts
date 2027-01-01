@@ -151,6 +151,45 @@ describe("GitHub workflows", () => {
     expect(naming(/:\s*write\b|write-all|pull_request_target/)).toEqual([]);
   });
 
+  it("uploads and shows nothing that is not public already", () => {
+    // Anyone signed in to GitHub can read a public repository's job logs and
+    // artifacts. Each upload is listed here with what makes it safe. A new one
+    // needs a line, and with it a look at what the file holds.
+    const uploads = workflows.flatMap(({ file, code }) =>
+      code
+        .split("actions/upload-artifact")
+        .slice(1)
+        .map((rest) => {
+          const step = rest.split(/\n {6}- /)[0]!;
+          const path = /\bpath: (?:\|\n)?([\s\S]*?)\n\s*retention-days/.exec(
+            step,
+          )![1]!;
+          return `${file}: ${path.trim().split(/\s+/).join(" ")}`;
+        }),
+    );
+    expect(uploads).toEqual([
+      // Read from bun.lock, which is in the repository.
+      "dependency-audit.yml: npm-audit-report.json",
+      // Public pages, asked for with the public key.
+      "e2e.yml: playwright-report/",
+      "e2e.yml: test-results/ dev-server.log",
+      // Three counts. security-scan-gate.test.ts holds the file to that.
+      "security-scan.yml: scan.json",
+    ]);
+    // So neither of the first two may be given a secret.
+    expect(
+      naming(/\$\{\{\s*secrets\./).filter((file) =>
+        /^(?:e2e|dependency-audit)\./.test(file),
+      ),
+    ).toEqual([]);
+    // Tracing prints each command with its values filled in.
+    expect(
+      naming(
+        /\bset -\w*x|bash -\w*x|xtrace|ACTIONS_STEP_DEBUG|curl [^\n]*-v\b/,
+      ),
+    ).toEqual([]);
+  });
+
   it("builds main as well as each pull request", () => {
     const build = workflows.find(({ file }) => file === "build-check.yml")!;
     expect(build.code).toMatch(/^ {2}pull_request:/m);
