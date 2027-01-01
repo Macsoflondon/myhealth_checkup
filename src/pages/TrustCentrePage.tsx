@@ -63,9 +63,9 @@ const TrustCentrePage = () => {
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   The application is hosted on Lovable's managed platform with a
-                  Supabase (PostgreSQL) backend operating in EU data regions.
-                  Database and edge function access is restricted to authorised
-                  service credentials.
+                  Supabase (PostgreSQL) database in London. Database and edge
+                  function access is restricted to authorised service
+                  credentials.
                 </CardContent>
               </Card>
 
@@ -76,10 +76,10 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  User accounts use email/password or Google OAuth.
-                  Administrative actions require multi-factor authentication
-                  (AAL2). Role-based access is enforced server-side via
-                  PostgreSQL row-level security policies.
+                  Member accounts are not open yet. Administrative actions
+                  require multi-factor authentication (AAL2). Role-based access
+                  is enforced server-side via PostgreSQL row-level security
+                  policies.
                 </CardContent>
               </Card>
 
@@ -90,10 +90,9 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  We collect the minimum data needed to run the comparison
-                  service: name, email, phone number (optional), and saved
-                  tests/providers. Your account does not store test results,
-                  biomarker readings or health scores yet.
+                  Our forms take your name, your email address, your message
+                  and, if you give it, your phone number. We do not store test
+                  results, biomarker readings or health scores.
                 </CardContent>
               </Card>
 
@@ -104,11 +103,12 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  Non-essential cookies are loaded only after consent. See our{" "}
+                  We set statistics cookies only after you accept them. We
+                  measure page speed without waiting for your answer. See our{" "}
                   <Link to="/cookies" className="underline">
                     Cookie policy
                   </Link>{" "}
-                  for the full list of cookies and the providers behind them.
+                  for the full list and the companies behind it.
                 </CardContent>
               </Card>
 
