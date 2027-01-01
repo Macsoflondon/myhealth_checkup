@@ -1,6 +1,7 @@
 import { measuredLabel } from "@/lib/measured-label";
 import { ReadFailed } from "@/components/common/ReadFailed";
 import { priceHeadline } from "@/lib/collection-routes";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
 import { bookingWords } from "@/lib/booking-words";
@@ -267,6 +268,9 @@ export default function CancerComparisonPage() {
                 </Card>
               )}
 
+              {/* How we are paid, before the first Book button. */}
+              <AffiliateCommissionNote />
+
               {/* Test Grid */}
               {isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -439,6 +443,7 @@ export default function CancerComparisonPage() {
                     onRemoveTest={removeFromComparison}
                     onBookTest={handleBookTest}
                   />
+                  <AffiliateCommissionNote />
 
                   <CancerBiomarkerGroup
                     selectedTests={selectedTests}

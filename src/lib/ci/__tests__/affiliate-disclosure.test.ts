@@ -69,6 +69,31 @@ describe("affiliate disclosure beside booking links", () => {
     expect(silent).toEqual([]);
   });
 
+  it("so does every screen and table with a booking control of its own", () => {
+    // The cancer comparison page lists tests without the shared card. Until
+    // 01/01/2027 it had Book buttons and no word about commission.
+    const COVERED: Record<string, { file: string; says: RegExp }> = {
+      "src/components/compare/ProviderComparisonTable.tsx": {
+        file: "src/pages/ComparisonResultsPage.tsx",
+        says: /We may earn a commission if you book/,
+      },
+      "src/components/compare/EnhancedComparisonTable.tsx": {
+        file: "src/pages/CancerComparisonPage.tsx",
+        says: /<EnhancedComparisonTable[\s\S]*<AffiliateCommissionNote\b/,
+      },
+    };
+    const booking = screens(join(ROOT, "src"))
+      .map((path) => relative(ROOT, path))
+      .filter((file) => /\bbookingWords\(/.test(readFileSync(file, "utf8")));
+    expect(booking.length).toBeGreaterThanOrEqual(7);
+    const silent = booking.filter((file) => {
+      if (NOTE.test(readFileSync(file, "utf8"))) return false;
+      const cover = COVERED[file];
+      return !cover?.says.test(readFileSync(cover.file, "utf8"));
+    });
+    expect(silent).toEqual([]);
+  });
+
   it("the card's own dialog still carries the note beside its Book button", () => {
     expect(
       NOTE.test(
