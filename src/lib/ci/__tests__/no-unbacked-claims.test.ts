@@ -131,7 +131,7 @@ describe("claims no record backs", () => {
     // No record ranks or vets a provider. src/data lost these words on
     // 31/12/2026; ten page descriptions and headings kept them a day longer.
     const claim =
-      /\b(?:trusted|top|leading|vetted) (?:UK |private |British )*(?:providers|clinics|laborator(?:y|ies))\b/i;
+      /\b(?:trusted|top|leading|vetted) (?:UK |private |British ){0,3}(?:providers|clinics|laborator(?:y|ies))\b/i;
     const found = stating(claim)
       .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(text))
       // The name of an address, and words the chat may not say.

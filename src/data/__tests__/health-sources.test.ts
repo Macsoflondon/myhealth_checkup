@@ -158,10 +158,18 @@ const NOT_A_HEALTH_CLAIM: RegExp[] = [
   /^preventive health screening, .*, preventive healthcare$/,
 ];
 
+// One number with an optional unit. A text is tested word by word, so that no
+// pattern repeats a repeat (GitHub's code scan refused the first version).
+const STYLE_NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:%|px|rem)?$/;
 const isStyle = (text: string) =>
-  /^(?:-?[\d.]+(?:%|px|rem)?\s*)+$|-\[|@media|@keyframes|translate|\b(?:flex|grid|absolute|rounded)\b.*-/.test(
-    text,
-  );
+  text
+    .trim()
+    .split(/\s+/)
+    .every((word) => STYLE_NUMBER.test(word)) ||
+  /-\[|@media|@keyframes|translate/.test(text) ||
+  // Class names open with a small letter. "An absolute rise of 5% in low-risk
+  // adults" is a sentence.
+  (/^[^A-Z]/.test(text) && /\b(?:flex|grid|absolute|rounded)\b.*-/.test(text));
 const isHealthClaim = (sentence: string) =>
   (CLAIM.test(sentence) || NICE.test(sentence)) &&
   !isStyle(sentence) &&
@@ -392,6 +400,7 @@ describe("the check itself", () => {
       "Avoid strenuous exercise 24 hours before testing.",
       "Iron deficiency is the most common nutritional deficiency worldwide",
       "Once or twice a year is usually enough for most adults.",
+      "An absolute rise of 5% in low-risk adults.",
       // The claim opens the sentence, or its figure is in words.
       "Every month you wait makes it worse.",
       "Annual blood tests help.",
