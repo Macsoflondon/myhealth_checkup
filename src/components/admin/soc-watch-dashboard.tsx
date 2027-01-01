@@ -14,6 +14,7 @@ import { ReadState } from "@/components/control/read-state";
 import { StatCard } from "@/components/control/SectionShell";
 import { DataTable, EmptyState, Panel } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -128,10 +129,10 @@ export function SocWatchDashboard() {
             ))}
           </select>
         </label>
-        <Button
+        <BusyButton
           variant="outline"
           className="h-10"
-          disabled={summary.isFetching || signals.isFetching}
+          busy={summary.isFetching || signals.isFetching}
           onClick={() => {
             void summary.refetch();
             void signals.refetch();
@@ -146,7 +147,7 @@ export function SocWatchDashboard() {
             aria-hidden
           />
           Refresh
-        </Button>
+        </BusyButton>
       </div>
 
       <ReadState query={summary} what="The security figures" rows={3}>

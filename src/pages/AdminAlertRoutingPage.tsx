@@ -29,6 +29,7 @@ import {
 } from "@/lib/admin/alert-types";
 import { sendRecipientTestAlert } from "@/lib/admin/alert-test.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -262,7 +263,12 @@ const AdminAlertRoutingPage = () => {
                 <select
                   id="email"
                   {...form.register("email")}
-                  aria-describedby="email-help"
+                  aria-invalid={form.formState.errors.email ? true : undefined}
+                  aria-describedby={
+                    form.formState.errors.email
+                      ? "email-help email-error"
+                      : "email-help"
+                  }
                   disabled={addressOptions.length === 0}
                   className="block h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
                 >
@@ -277,7 +283,11 @@ const AdminAlertRoutingPage = () => {
                   {addressHelp}
                 </p>
                 {form.formState.errors.email && (
-                  <p className="text-xs text-destructive">
+                  <p
+                    id="email-error"
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
                     Choose an address from the list.
                   </p>
                 )}
@@ -290,8 +300,19 @@ const AdminAlertRoutingPage = () => {
                   placeholder="On-call rotation"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Alert types</Label>
+              <div
+                role="group"
+                aria-labelledby="alert-types-label"
+                aria-describedby={
+                  form.formState.errors.alert_types
+                    ? "alert-types-error"
+                    : undefined
+                }
+                className="space-y-2"
+              >
+                <p id="alert-types-label" className="text-sm font-medium">
+                  Alert types
+                </p>
                 <div className="grid max-h-72 gap-2 overflow-y-auto rounded border p-3">
                   {ALERT_TYPE_OPTIONS.map((opt) => (
                     <label
@@ -327,7 +348,11 @@ const AdminAlertRoutingPage = () => {
                   </p>
                 )}
                 {form.formState.errors.alert_types && (
-                  <p className="text-xs text-destructive">
+                  <p
+                    id="alert-types-error"
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
                     {form.formState.errors.alert_types.message}
                   </p>
                 )}
@@ -354,14 +379,14 @@ const AdminAlertRoutingPage = () => {
                 >
                   Cancel
                 </Button>
-                <Button
+                <BusyButton
                   type="submit"
-                  disabled={
-                    form.formState.isSubmitting || addressOptions.length === 0
-                  }
+                  busy={form.formState.isSubmitting}
+                  busyText="Saving"
+                  disabled={addressOptions.length === 0}
                 >
                   {editing ? "Save" : "Add"}
-                </Button>
+                </BusyButton>
               </DialogFooter>
             </form>
           </DialogContent>

@@ -7,7 +7,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Badge } from "@/components/ui/badge";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { getProviderName } from "@/constants/providers";
@@ -156,18 +156,18 @@ export function PriceSyncPanel() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
+          <BusyButton
             size="sm"
             variant="outline"
             className="h-10"
             onClick={() => void status.refetch()}
-            disabled={status.isFetching}
+            busy={status.isFetching}
             aria-label="Refresh price sync status"
           >
             <RefreshCw
               className={`h-4 w-4 ${status.isFetching ? "animate-spin" : ""}`}
             />
-          </Button>
+          </BusyButton>
           <ConfirmButton
             size="sm"
             className="h-10"

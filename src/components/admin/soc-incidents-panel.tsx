@@ -29,6 +29,7 @@ import { errorText, toReadError } from "@/lib/admin/read-error";
 
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -762,11 +763,11 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setResolveDialog(null)}>
               Cancel
             </Button>
-            <Button
+            <BusyButton
+              busy={resolveMutation.isPending}
+              busyText="Saving"
               disabled={
-                !resolveDialog ||
-                resolveDialog.note.trim().length < MIN_REASON ||
-                resolveMutation.isPending
+                !resolveDialog || resolveDialog.note.trim().length < MIN_REASON
               }
               onClick={() =>
                 resolveDialog &&
@@ -777,7 +778,7 @@ export function SocIncidentsPanel() {
               }
             >
               Resolve
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -810,11 +811,11 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setReopenDialog(null)}>
               Cancel
             </Button>
-            <Button
+            <BusyButton
+              busy={reopenMutation.isPending}
+              busyText="Saving"
               disabled={
-                !reopenDialog ||
-                reopenDialog.reason.trim().length < MIN_REASON ||
-                reopenMutation.isPending
+                !reopenDialog || reopenDialog.reason.trim().length < MIN_REASON
               }
               onClick={() =>
                 reopenDialog &&
@@ -825,7 +826,7 @@ export function SocIncidentsPanel() {
               }
             >
               Reopen
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -855,12 +856,10 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setNoteDialog(null)}>
               Cancel
             </Button>
-            <Button
-              disabled={
-                !noteDialog ||
-                noteDialog.note.trim().length === 0 ||
-                noteMutation.isPending
-              }
+            <BusyButton
+              busy={noteMutation.isPending}
+              busyText="Saving"
+              disabled={!noteDialog || noteDialog.note.trim().length === 0}
               onClick={() =>
                 noteDialog &&
                 noteMutation.mutate({
@@ -870,7 +869,7 @@ export function SocIncidentsPanel() {
               }
             >
               Save
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

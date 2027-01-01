@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { BusyButton } from "./busy-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -11,11 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Button,
-  buttonVariants,
-  type ButtonProps,
-} from "@/components/ui/button";
+import { buttonVariants, type ButtonProps } from "@/components/ui/button";
 
 interface ConfirmButtonProps extends Omit<ButtonProps, "onClick" | "title"> {
   /** The question, for example "Add 2 tests to the live catalogue?". */
@@ -23,12 +19,7 @@ interface ConfirmButtonProps extends Omit<ButtonProps, "onClick" | "title"> {
   /** What will change, in one or two sentences or a short list. */
   description: ReactNode;
   confirmLabel: string;
-  /**
-   * The action is running: the button does nothing and shows a spinner. It is
-   * not `disabled`, because a disabled button cannot hold the keyboard focus
-   * that comes back to it when the dialog closes. `disabled` waits until the
-   * action is done, for the same reason.
-   */
+  /** The action is running: the button does nothing and shows a spinner. */
   pending?: boolean;
   icon?: ReactNode;
   destructive?: boolean;
@@ -59,21 +50,21 @@ export function ConfirmButton({
   const confirmed = useRef(false);
   return (
     <>
-      <Button
+      <BusyButton
         type="button"
         {...button}
-        disabled={disabled && !pending}
-        aria-disabled={pending || undefined}
-        className={cn(className, pending && "pointer-events-none opacity-50")}
+        busy={pending}
+        busyText={`${confirmLabel}: in progress`}
+        disabled={disabled}
+        className={className}
         onClick={() => {
-          if (pending) return;
           confirmed.current = false;
           setOpen(true);
         }}
       >
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : icon}
         {children}
-      </Button>
+      </BusyButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
           <AlertDialogHeader>

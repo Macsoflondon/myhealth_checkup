@@ -213,6 +213,8 @@ export default function AdminAffiliatePage() {
             <Input
               id="aff-from"
               type="date"
+              aria-invalid={badRange ? true : undefined}
+              aria-describedby={badRange ? "aff-range-problem" : undefined}
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             />
@@ -222,6 +224,8 @@ export default function AdminAffiliatePage() {
             <Input
               id="aff-to"
               type="date"
+              aria-invalid={badRange ? true : undefined}
+              aria-describedby={badRange ? "aff-range-problem" : undefined}
               value={to}
               onChange={(e) => setTo(e.target.value)}
             />
@@ -246,7 +250,11 @@ export default function AdminAffiliatePage() {
       </Card>
 
       {badRange ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p
+          id="aff-range-problem"
+          role="alert"
+          className="text-sm text-destructive"
+        >
           {badRange}
         </p>
       ) : (

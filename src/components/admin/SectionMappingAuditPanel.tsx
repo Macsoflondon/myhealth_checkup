@@ -10,7 +10,7 @@ import {
 } from "@/api/supabase/categoryRules.api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import {
   Card,
   CardContent,
@@ -203,10 +203,10 @@ export function SectionMappingAuditPanel() {
                 ` ${rules.length} rules across ${byProvider.length} providers.`}
             </CardDescription>
           </div>
-          <Button
+          <BusyButton
             size="sm"
             variant="outline"
-            disabled={loading}
+            busy={loading}
             onClick={() => {
               void rulesQuery.refetch();
               void reviewQuery.refetch();
@@ -218,7 +218,7 @@ export function SectionMappingAuditPanel() {
               <RefreshCw className="mr-2 h-4 w-4" />
             )}
             Check again
-          </Button>
+          </BusyButton>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">

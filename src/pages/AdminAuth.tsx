@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
@@ -221,10 +221,18 @@ const AdminAuth = () => {
                 }}
                 placeholder="admin@example.com"
                 disabled={loading}
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? "admin-email-error" : undefined}
                 className={`bg-white/10 border-white/20 text-white placeholder:text-white/65 ${emailError ? "border-destructive" : ""}`}
               />
               {emailError && (
-                <p className="text-destructive text-xs">{emailError}</p>
+                <p
+                  id="admin-email-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {emailError}
+                </p>
               )}
             </div>
 
@@ -242,16 +250,27 @@ const AdminAuth = () => {
                 }}
                 placeholder="••••••••"
                 disabled={loading}
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={
+                  passwordError ? "admin-password-error" : undefined
+                }
                 className={`bg-white/10 border-white/20 text-white placeholder:text-white/65 ${passwordError ? "border-destructive" : ""}`}
               />
               {passwordError && (
-                <p className="text-destructive text-xs">{passwordError}</p>
+                <p
+                  id="admin-password-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {passwordError}
+                </p>
               )}
             </div>
 
-            <Button
+            <BusyButton
               type="submit"
-              disabled={loading}
+              busy={loading}
+              busyText="Signing in"
               className="w-full bg-[hsl(var(--secondary))] hover:bg-[hsl(var(--secondary))]/90 text-white font-medium"
             >
               {loading ? (
@@ -265,7 +284,7 @@ const AdminAuth = () => {
                   Sign in
                 </>
               )}
-            </Button>
+            </BusyButton>
           </form>
 
           <div className="mt-4 flex items-center justify-between text-xs">

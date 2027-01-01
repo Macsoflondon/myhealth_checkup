@@ -11,6 +11,7 @@ import {
 } from "@/lib/admin/catalogue-rows";
 import { formatGbp, formatInt, providerName } from "@/lib/os/format";
 import { Input } from "@/components/ui/input";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -486,7 +487,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 mt-6">
-            <Button
+            <BusyButton
               variant="outline"
               size="sm"
               disabled={page === 0}
@@ -494,7 +495,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               aria-label="Previous page"
             >
               <ChevronLeft className="w-4 h-4" />
-            </Button>
+            </BusyButton>
             {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
               const pageNum =
                 totalPages <= 7
@@ -518,7 +519,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
                 </Button>
               );
             })}
-            <Button
+            <BusyButton
               variant="outline"
               size="sm"
               disabled={page >= totalPages - 1}
@@ -526,7 +527,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               aria-label="Next page"
             >
               <ChevronRight className="w-4 h-4" />
-            </Button>
+            </BusyButton>
           </div>
         )}
       </div>

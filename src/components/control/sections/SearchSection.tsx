@@ -3,9 +3,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { useMutation } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Link } from "@/lib/router-compat";
+import { BusyButton } from "../busy-button";
 import { SectionShell } from "../SectionShell";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { adminSearch } from "@/lib/admin/control-data.functions";
 import { actionErrorText } from "@/lib/admin/read-error";
 import { SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "@/lib/admin/control-data";
@@ -42,7 +42,12 @@ export default function SearchSection() {
           maxLength={SEARCH_MAX_LENGTH}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <Button type="submit" disabled={!canSearch}>
+        <BusyButton
+          type="submit"
+          busy={search.isPending}
+          busyText="Searching"
+          disabled={!canSearch}
+        >
           {search.isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
@@ -51,7 +56,7 @@ export default function SearchSection() {
           ) : (
             "Search"
           )}
-        </Button>
+        </BusyButton>
       </form>
       <p className="mb-6 text-xs text-muted-foreground">
         Searches master tests, active provider tests, providers, scraper alerts

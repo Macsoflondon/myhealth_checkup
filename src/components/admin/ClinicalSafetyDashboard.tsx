@@ -11,6 +11,7 @@ import { ConfirmButton } from "@/components/control/confirm-button";
 import { ReadState } from "@/components/control/read-state";
 import { errorText } from "@/lib/admin/read-error";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -359,15 +360,17 @@ function Dashboard({
               onChange={(e) => setConfirmText(e.target.value)}
               disabled={!!freeze}
             />
-            <Button
+            <BusyButton
               variant="destructive"
               className="w-full"
               onClick={triggerEmergencyFreeze}
-              disabled={loading || !!freeze}
+              busy={loading}
+              busyText="Setting the freeze"
+              disabled={!!freeze}
             >
               <Lock className="mr-2 h-4 w-4" />
               {freeze ? "The price syncs are frozen" : "Freeze the price syncs"}
-            </Button>
+            </BusyButton>
           </CardContent>
         </Card>
       </div>

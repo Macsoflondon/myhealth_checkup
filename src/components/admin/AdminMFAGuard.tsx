@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -221,8 +222,12 @@ export const AdminMFAGuard = ({
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-[400px]">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      <div
+        role="status"
+        className="flex items-center justify-center min-h-[400px]"
+      >
+        <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden />
+        <span className="sr-only">Checking your admin access</span>
       </div>
     );
   }
@@ -263,10 +268,11 @@ export const AdminMFAGuard = ({
                     1Password.
                   </AlertDescription>
                 </Alert>
-                <Button
+                <BusyButton
                   onClick={handleStartEnrollment}
                   className="w-full"
-                  disabled={isEnrolling}
+                  busy={isEnrolling}
+                  busyText="Setting up"
                 >
                   {isEnrolling ? (
                     <>
@@ -279,7 +285,7 @@ export const AdminMFAGuard = ({
                       Set Up Authenticator App
                     </>
                   )}
-                </Button>
+                </BusyButton>
               </>
             )}
 
@@ -325,10 +331,12 @@ export const AdminMFAGuard = ({
                     className="text-center text-2xl tracking-widest"
                   />
                 </div>
-                <Button
+                <BusyButton
                   onClick={handleVerifyAndEnroll}
                   className="w-full"
-                  disabled={isVerifying || verifyCode.length !== 6}
+                  busy={isVerifying}
+                  busyText="Checking the code"
+                  disabled={verifyCode.length !== 6}
                 >
                   {isVerifying ? (
                     <>
@@ -341,7 +349,7 @@ export const AdminMFAGuard = ({
                       Verify & Enable MFA
                     </>
                   )}
-                </Button>
+                </BusyButton>
               </>
             )}
           </CardContent>
@@ -381,10 +389,12 @@ export const AdminMFAGuard = ({
                 autoFocus
               />
             </div>
-            <Button
+            <BusyButton
               onClick={handleVerifyExisting}
               className="w-full"
-              disabled={isVerifying || verifyCode.length !== 6}
+              busy={isVerifying}
+              busyText="Checking the code"
+              disabled={verifyCode.length !== 6}
             >
               {isVerifying ? (
                 <>
@@ -397,7 +407,7 @@ export const AdminMFAGuard = ({
                   Verify
                 </>
               )}
-            </Button>
+            </BusyButton>
           </CardContent>
         </Card>
       </div>
