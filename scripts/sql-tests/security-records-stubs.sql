@@ -605,3 +605,10 @@ grant select on public.provider_image_audit_latest to anon, authenticated;
 -- A view a visitor may read, so the general rule has one that answers.
 create view public.biomarkers_canonical with (security_invoker = on) as select id from public.biomarker_hub;
 grant select on public.biomarkers_canonical to anon, authenticated;
+
+-- What a table or function of production starts with (pg_default_acl, 01/01/2027).
+-- Last, because the tables above hold the rights production gave them since.
+-- Without it, a migration that forgets to close a new one passes here.
+alter default privileges in schema public grant select, references, trigger, truncate on tables to anon;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;

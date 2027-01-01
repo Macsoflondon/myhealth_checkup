@@ -13,6 +13,11 @@ do $$ begin create role authenticated nologin; exception when duplicate_object t
 do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 do $$ begin create role supabase_admin nologin; exception when duplicate_object then null; end $$;
 grant usage on schema public to anon, authenticated, service_role;
+-- What a table or function of production starts with (pg_default_acl, 01/01/2027).
+-- Without it, a migration that forgets to close a new one passes here.
+alter default privileges in schema public grant select, references, trigger, truncate on tables to anon;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
 
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
