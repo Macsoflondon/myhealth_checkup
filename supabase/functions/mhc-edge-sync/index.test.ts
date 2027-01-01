@@ -632,3 +632,49 @@ Deno.test(
     assertEquals([both.tests.length, both.tests[0]?.["price"]], [2, 100]);
   },
 );
+
+Deno.test(
+  "a review most pages stop naming at once stays, and the run says so",
+  async () => {
+    const paths = ["a", "b", "c", "d", "e"].map(
+      (slug) => `/blood-tests/runners/${slug}/`,
+    );
+    const page = (review: string) =>
+      productPage("Runners", "£129", {
+        list: "Results within 2 working days",
+      }).replace("<ul><li>", `<ul><li>${review}</li><li>`);
+    const claims = async (reworded: number) => {
+      const ran = await run(
+        Object.fromEntries(
+          paths.map((path, at) => [
+            path,
+            page(
+              at < reworded ? "Our doctor's notes" : "Doctor review",
+            ).replace(">Runners<", `>${path}<`),
+          ]),
+        ),
+        paths.map((path) => stored(path, { gp_review_included: true })),
+      );
+      return [
+        ran.status,
+        ran.runs[0]?.["status"],
+        ran.tests.map((row) => row["gp_review_included"]),
+        ran.tests.map((row) => row["price"]),
+      ];
+    };
+    const prices = [129, 129, 129, 129, 129];
+    assertEquals(await claims(5), [
+      200,
+      "partial",
+      [true, true, true, true, true],
+      prices,
+    ]);
+    // A few pages that stop have changed.
+    assertEquals(await claims(2), [
+      200,
+      "success",
+      [null, null, true, true, true],
+      prices,
+    ]);
+  },
+);
