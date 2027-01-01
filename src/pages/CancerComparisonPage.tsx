@@ -1,4 +1,5 @@
 import { measuredLabel } from "@/lib/measured-label";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { priceHeadline } from "@/lib/collection-routes";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
@@ -95,7 +96,13 @@ export default function CancerComparisonPage() {
   const { user } = useAuth();
   const { isSoldOut } = useSoldOutTests();
 
-  const { data: cancerTests = [], isLoading } = useQuery({
+  const {
+    data: cancerTests = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["cancer-comparison-tests"],
     queryFn: getCancerTests,
     select: (rows) => rows.map(transformToEnhanced),
@@ -135,7 +142,6 @@ export default function CancerComparisonPage() {
 
   return (
     <>
-
       <Header />
 
       {/* Disclaimer Banner */}
@@ -274,6 +280,12 @@ export default function CancerComparisonPage() {
                     </Card>
                   ))}
                 </div>
+              ) : isError && cancerTests.length === 0 ? (
+                <ReadFailed
+                  message="We could not load the cancer screening tests just now."
+                  busy={isFetching}
+                  onRetry={() => void refetch()}
+                />
               ) : filteredTests.length === 0 ? (
                 <Card>
                   <CardContent className="py-12 text-center">

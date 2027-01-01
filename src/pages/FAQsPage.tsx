@@ -87,11 +87,11 @@ const faqCategories = [
       },
       {
         q: "Are blood tests painful?",
-        a: "A finger-prick feels like a quick pinch. A blood draw from the arm can sting for a moment.",
+        a: "Finger-prick tests involve minimal discomfort - just a quick pinch. Venous blood draws may cause slight discomfort but are performed by trained professionals.",
       },
       {
         q: "What's the difference between finger-prick and venous blood tests?",
-        a: "A finger-prick sample is a few drops of blood you take from your fingertip at home. A venous sample is drawn from a vein in your arm at a clinic or by a nurse. Each test page shows the sample the test needs.",
+        a: "Finger-prick tests use capillary blood from your fingertip - convenient for home testing. Venous blood is drawn from a vein and allows for more comprehensive panels. Both are equally accurate for most biomarkers.",
       },
       {
         q: "Can I use test results for insurance purposes?",
@@ -317,7 +317,7 @@ const faqCategories = [
     faqs: [
       {
         q: "Can I take a test if I'm pregnant or breastfeeding?",
-        a: "Speak to your GP or midwife first. Pregnancy changes the usual range of many markers.",
+        a: "Most tests are safe during pregnancy and breastfeeding, but reference ranges may differ. Inform your provider of your status for accurate interpretation.",
       },
       {
         q: "Should I continue taking my medications before testing?",
@@ -329,15 +329,15 @@ const faqCategories = [
       },
       {
         q: "What if I have a medical condition?",
-        a: "Speak to your GP before you book, and share the results with the team that treats you.",
+        a: "Private tests are suitable for people with existing conditions. Results can help monitor your condition, but always share them with your treating physician.",
       },
       {
         q: "Can I use results to monitor chronic conditions?",
-        a: "Speak to your GP first. Your GP decides which tests you need for a long-term condition and how often.",
+        a: "Yes, regular private testing is excellent for monitoring conditions like diabetes, thyroid disorders, or vitamin deficiencies between NHS appointments.",
       },
       {
         q: "When should I retest?",
-        a: "Ask your GP. How often depends on the marker and on your health.",
+        a: "Retesting frequency depends on your condition and biomarkers. Generally, 3-6 months for monitoring; 3-12 months for routine health checks. Your results report will include guidance.",
       },
     ],
   },

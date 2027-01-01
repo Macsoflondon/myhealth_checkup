@@ -1,9 +1,10 @@
+import { providers } from "@/constants/providers";
+import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
+
 interface CategoryFiltersProps {
   sort: string;
   onSortChange: (sort: string) => void;
   resultCount: number;
-  /** False when no provider on the page has a rating to sort by. */
-  hasRatings: boolean;
 }
 
 /** The count of tests on the page and the order to show them in. */
@@ -11,8 +12,10 @@ export function CategoryFilters({
   sort,
   onSortChange,
   resultCount,
-  hasRatings,
 }: CategoryFiltersProps) {
+  // With no rating recent enough to show, that order would change nothing.
+  const { getRating } = useProviderRatings();
+  const hasRatings = providers.some(({ id }) => getRating(id) !== null);
   return (
     <div className="mb-5">
       {/* Sort + result count row */}

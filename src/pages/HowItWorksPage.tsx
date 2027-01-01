@@ -1,3 +1,4 @@
+import { Helmet } from "react-helmet-async";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -8,12 +9,14 @@ import PageBanner from "@/components/sections/PageBanner";
 const HowItWorksPage = () => {
   return (
     <div className="min-h-screen flex flex-col">
+      <Helmet></Helmet>
+
       <Header />
       <main className="flex-grow">
         <PageBanner
           title="How It"
           accent="Works"
-          subtitle="Choose a test, book it with the provider and get your results from them."
+          subtitle="Compare tests here, then book with the provider you choose. The provider takes your sample and sends your results."
         />
 
         <HowItWorks />
@@ -44,8 +47,8 @@ const HowItWorksPage = () => {
                     Do I need a doctor's referral?
                   </h3>
                   <p className="text-muted-foreground">
-                    No. You book on the provider's own website, without a
-                    referral.
+                    You can book the tests we list without a referral. You book
+                    with the provider, on its own website.
                   </p>
                 </div>
 
@@ -54,9 +57,8 @@ const HowItWorksPage = () => {
                     How long do results take?
                   </h3>
                   <p className="text-muted-foreground">
-                    It depends on the test. Each test page shows the result time
-                    its provider states, and says so when the provider states
-                    none.
+                    It depends on the test and the provider. Each test shows the
+                    result time its provider states.
                   </p>
                 </div>
 

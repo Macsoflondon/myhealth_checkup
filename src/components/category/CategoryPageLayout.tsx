@@ -179,10 +179,6 @@ export function CategoryPageLayout({
     [tests, details],
   );
 
-  const hasRatings = useMemo(
-    () => tests.some((test) => getRating(test.providerId ?? test.provider)),
-    [tests, getRating],
-  );
   const filtered = useMemo(() => {
     const sorted = [...hydratedTests];
     switch (sort) {
@@ -288,8 +284,7 @@ export function CategoryPageLayout({
           <section className="pt-12 sm:pt-16 pb-10 sm:pb-14 px-4 sm:px-6 lg:px-12 xl:px-16 bg-white">
             <div className="max-w-6xl mx-auto">
               <CategoryFilters
-                sort={sort === "rating" && !hasRatings ? "popular" : sort}
-                hasRatings={hasRatings}
+                sort={sort}
                 onSortChange={setSort}
                 resultCount={filtered.length}
               />

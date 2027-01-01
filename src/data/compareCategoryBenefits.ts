@@ -93,8 +93,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Sparkles,
-        title: "Personalised insights",
-        description: "Actionable recommendations from your hormone profile",
+        title: "What a result means",
+        description: "A result outside the range is a reason to see your GP",
       },
     ],
   },

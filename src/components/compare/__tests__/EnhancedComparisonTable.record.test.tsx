@@ -17,6 +17,7 @@ import {
   toShownAccreditations,
   type AccreditationRow,
 } from "@/lib/provider-accreditation";
+import { formatPrice } from "@/lib/comparisonFormat";
 import { TestProviders } from "@/test/test-providers";
 import type { ComparisonResult, EnhancedTestData } from "@/types/comparison";
 
@@ -131,6 +132,21 @@ describe("a sold-out test in the side-by-side comparison", () => {
   });
 });
 
+describe("a comparison column", () => {
+  it("shows a price of 0 as missing", () => {
+    table(
+      [],
+      [],
+      two.map((t) => ({ ...t, basePrice: 0, totalExpectedCost: null })),
+    );
+    const label = screen.getByText("Test price");
+    expect(label.parentElement!.textContent).toBe(
+      "Test price—Not stated—Not stated",
+    );
+    expect(formatPrice(0)).toBe("—");
+  });
+});
+
 describe("which test wins cheapest, fastest and widest", () => {
   const cheap = test({
     id: "cheap",
@@ -206,18 +222,18 @@ describe("which test wins cheapest, fastest and widest", () => {
     });
   });
 
-  it("ranks no test as most comprehensive when a count is not plain biomarkers", () => {
-    // TruCheck counts 18 cancer types; "Up to 150" is a ceiling.
+  it("calls no test the widest when one counts something else, or in words", () => {
     for (const countLabel of [
       "18 cancer types",
       "Up to 150 biomarkers",
-      "5 tests listed, including 1 panel",
-    ])
+      "21 tests listed, including 1 panel",
+    ]) {
+      const worded = test({ id: "worded", biomarkerCount: 21, countLabel });
+      expect(comparisonAwards([worded, dear]).mostComprehensive).toBeNull();
       expect(
-        comparisonAwards([dear, { ...cheap, countLabel }]).mostComprehensive,
-        countLabel,
+        comparisonAwards([worded, dear, cheap]).mostComprehensive,
       ).toBeNull();
-    expect(comparisonAwards([dear, cheap]).mostComprehensive).toBe("cheap");
+    }
   });
 
   it("gives no award when every test compared is sold out", () => {

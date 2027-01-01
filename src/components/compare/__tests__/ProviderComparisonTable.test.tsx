@@ -111,7 +111,32 @@ describe("ProviderComparisonTable", () => {
     expect(providerOrder()).toEqual(["Charlie", "Alpha", "Bravo", "Delta"]);
   });
 
-  it("shows no placeholders, and marks unavailable tests", () => {
+  it("shows every chosen test, two of one provider included", () => {
+    render(
+      <ProviderComparisonTable
+        tests={[
+          ...tests,
+          make({
+            id: "e",
+            provider: "Alpha",
+            name: "Second Alpha test",
+            price: 300,
+            url: "https://provider.example/e",
+          }),
+        ]}
+      />,
+      { wrapper: TestProviders },
+    );
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    expect(screen.getByText("Alpha panel")).toBeTruthy();
+    expect(screen.getByText("Second Alpha test")).toBeTruthy();
+    // Two links for one provider say which test each books.
+    expect(
+      screen.getByRole("link", { name: /Second Alpha test with Alpha/ }),
+    ).toBeTruthy();
+  });
+
+  it("shows one row per test, no placeholders, and marks unavailable tests", () => {
     render(<ProviderComparisonTable tests={tests} />, {
       wrapper: TestProviders,
     });
@@ -125,22 +150,6 @@ describe("ProviderComparisonTable", () => {
     const bravo = screen.getByText("Bravo").closest("tr") as HTMLElement;
     expect(within(bravo).getByText("£95.00")).toBeTruthy();
     expect(within(bravo).getByText("£60.00")).toBeTruthy();
-  });
-
-  it("shows every test the visitor chose, two of one provider included", () => {
-    // Until 31/12/2026 the second was left out and nothing said so.
-    const second = make({
-      id: "e",
-      provider: "Alpha",
-      name: "Second Alpha test",
-      price: 1,
-    });
-    render(<ProviderComparisonTable tests={[...tests, second]} />, {
-      wrapper: TestProviders,
-    });
-    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
-    expect(screen.getByText("Alpha panel")).toBeTruthy();
-    expect(screen.getByText("Second Alpha test")).toBeTruthy();
   });
 
   it("puts a sold-out test after every test on sale and gives it no booking link", () => {

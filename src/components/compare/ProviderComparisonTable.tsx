@@ -260,7 +260,7 @@ const BookCell = ({ test }: { test: CompareTestData }) => {
       Book now
       <span className="sr-only">
         {" "}
-        with {test.provider} (opens in a new tab)
+        {test.name} with {test.provider} (opens in a new tab)
       </span>
     </a>
   ) : (

@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import { ReadFailed } from "@/components/common/ReadFailed";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +9,7 @@ import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { PROVIDER_CARD_COLUMNS } from "@/services/provider-grid-tests";
 import { fromProviderTest } from "@/lib/universalTestAdapter";
 import MainLayout from "@/layouts/MainLayout";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   CollectionHeader,
@@ -87,20 +87,18 @@ const MedichecksMensHealthPage = () => {
     <MainLayout>
       <div className="min-h-screen bg-background">
         <CollectionHeader
-          title="Men's Health Checks and Blood Tests"
-          intro="The men's health tests we list from Medichecks. Compare what each one measures, its price and how you give the sample."
-          breadcrumb={["Men's Health Checks And Blood Tests"]}
+          title="Medichecks men's health blood tests"
+          intro="These are the men's health tests we list from Medichecks. Each shows its price, what it measures and how you give the sample. You book with Medichecks, on its own website."
+          breadcrumb={["Medichecks men's health blood tests"]}
         />
 
         <section className="py-6 md:py-8">
           <div className="container mx-auto px-4">
-            {tests && (
-              <SortControl
-                value={sortBy}
-                onChange={setSortBy}
-                resultCount={sortedTests.length}
-              />
-            )}
+            <SortControl
+              value={sortBy}
+              onChange={setSortBy}
+              resultCount={tests?.length}
+            />
 
             {isLoading ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
