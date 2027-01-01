@@ -621,7 +621,11 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                   <>
                                     <Button
                                       size="sm"
-                                      className="bg-primary hover:bg-primary/90 gap-1"
+                                      className={cn(
+                                        "bg-primary hover:bg-primary/90 gap-1",
+                                        words.isAddon &&
+                                          "h-auto min-h-9 min-w-36 whitespace-normal py-2",
+                                      )}
                                       onClick={(e) => e.stopPropagation()}
                                       asChild
                                     >
