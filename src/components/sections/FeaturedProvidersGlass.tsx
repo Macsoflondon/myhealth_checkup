@@ -200,19 +200,6 @@ const FeaturedProvidersGlass = () => {
             );
           })}
         </div>
-
-        {/* Trust footer */}
-        <div className="border-t border-white/10 pt-10 flex flex-col md:flex-row justify-between items-center gap-4 text-[#081129] text-sm">
-          <p>{"\n"}</p>
-          <div className="flex gap-6 uppercase tracking-[0.2em] font-bold text-xs">
-            <span className="flex items-center gap-2 text-[#081129]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-            </span>
-            <span className="flex items-center gap-2 text-[#081129]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#22c0d4]" />
-            </span>
-          </div>
-        </div>
       </div>
     </section>
   );
