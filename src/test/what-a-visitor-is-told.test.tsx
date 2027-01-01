@@ -282,10 +282,27 @@ const textOf = (element: ReactElement): string => {
   return text;
 };
 
+/** The cells of a table, without the label a narrow screen shows in each. */
+const cellsOf = (element: ReactElement): string[] => {
+  const { unmount } = render(element, { wrapper: TestProviders });
+  openRows();
+  const cells = [...document.querySelectorAll("td")].map((cell) =>
+    (cell.textContent ?? "").replace(/^Biomarkers: /, "").trim(),
+  );
+  unmount();
+  return cells;
+};
+
 const UNITS = "biomarkers?|allergens?|cancer (?:types?|signals?)|conditions?";
 const ANY_COUNT = new RegExp(String.raw`\d[\d,]* (?:${UNITS}|foods?)\b`, "i");
 
-describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
+/** These two hold the number alone, in a column headed "Biomarkers". */
+const UNDER_A_HEADING = [
+  "grouped table on a category landing page",
+  "blood tests hub and price guides",
+];
+
+describe.each(Object.entries(SURFACES))("%s", (surfaceName, surface) => {
   it.each(Object.entries(MEASURED))(
     "words what the %s row measures as every surface does",
     (key, words) => {
@@ -294,6 +311,13 @@ describe.each(Object.entries(SURFACES))("%s", (_name, surface) => {
       if (!element) return expect(words).toBeNull();
       const text = textOf(element);
       if (words === null) return expect(text).not.toMatch(ANY_COUNT);
+      if (
+        UNDER_A_HEADING.includes(surfaceName) &&
+        /^\d+ biomarkers?$/.test(words)
+      )
+        return expect(cellsOf(element)).toContain(
+          words.replace(/ biomarkers?$/, ""),
+        );
       expect(text).toContain(words);
       // A list that names a panel is not a number of anything.
       if (!statesACount(words)) {
@@ -349,11 +373,13 @@ const WITHOUT_SOLD_OUT = [
 
 /** What a surface says of a result time: each has its own words for none. */
 const TIMED = Object.entries(SURFACES).filter(
-  // The guide and the home panel are given their time by their services.
+  // The guide and the home panel are given their time by their services. The
+  // similar tests and the structured data hold none.
   ([name]) =>
     ![
       "guide comparison",
       "price panel on the home page",
+      "similar tests",
       "structured data",
     ].includes(name),
 );
@@ -390,7 +416,10 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
       const text = textOf(element);
       expect(text, key).not.toMatch(/£0(?:\.00)?\b|NaN|undefined|\bnull\b/);
       expect(text, key).not.toMatch(/\d+ (?:working )?days?\b|same day/i);
-      expect(text, key).not.toMatch(/sold out|in stock|clinical review/i);
+      expect(text, key).not.toMatch(/sold out|in stock/i);
+      // The side-by-side table has a row of that name, and "Checking" in it.
+      if (name !== "cancer comparison table")
+        expect(text, key).not.toMatch(/clinical review/i);
       expect(text, key).not.toMatch(/UKAS|CQC|ISO 15189/);
       expect(text, key).toMatch(/not stated/i);
     }
