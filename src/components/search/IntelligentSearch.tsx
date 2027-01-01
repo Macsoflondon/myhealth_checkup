@@ -13,6 +13,9 @@ import {
   normalizeProviderId,
 } from "@/constants/providers";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import { SearchResultGroups } from "@/components/search/SearchResultGroups";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { soldOutLast } from "@/lib/stock";
 import { fromSearchRow } from "@/lib/universalTestAdapter";
 import { priceHeadline } from "@/lib/collection-routes";
 
@@ -20,9 +23,9 @@ const POPULAR_SEARCHES = [
   "Thyroid function",
   "Vitamin D",
   "Full blood count",
-  "Hormone levels",
+  "Testosterone",
   "Cholesterol",
-  "Diabetes screening",
+  "Diabetes",
   "Iron deficiency",
   "Liver function",
 ];
@@ -65,22 +68,21 @@ const IntelligentSearch = () => {
     enabled: activeQuery.trim().length >= 2,
   });
 
+  const { isSoldOut } = useSoldOutTests();
   const results = useMemo(() => {
-    const arr = rawResults.map(fromSearchRow);
+    const arr = rawResults.map((row) => ({
+      match: row.search_match,
+      test: fromSearchRow(row),
+    }));
     // By the price each card shows. A test with no price goes last.
-    const shown = (test: (typeof arr)[number]) => priceHeadline(test).amount;
-    if (sortBy === "price-low") {
-      return arr.sort(
-        (a, b) => (shown(a) ?? Infinity) - (shown(b) ?? Infinity),
-      );
-    }
-    if (sortBy === "price-high") {
-      return arr.sort(
-        (a, b) => (shown(b) ?? -Infinity) - (shown(a) ?? -Infinity),
-      );
-    }
-    return arr;
-  }, [rawResults, sortBy]);
+    const shown = ({ test }: (typeof arr)[number]) =>
+      priceHeadline(test).amount;
+    if (sortBy === "price-low")
+      arr.sort((a, b) => (shown(a) ?? Infinity) - (shown(b) ?? Infinity));
+    if (sortBy === "price-high")
+      arr.sort((a, b) => (shown(b) ?? -Infinity) - (shown(a) ?? -Infinity));
+    return soldOutLast(arr, ({ test }) => isSoldOut(test.id));
+  }, [rawResults, sortBy, isSoldOut]);
 
   const runSearch = (term: string) => {
     const next = term.trim();
@@ -204,7 +206,7 @@ const IntelligentSearch = () => {
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortKey)}
               >
-                <option value="relevance">Relevance</option>
+                <option value="relevance">Best match</option>
                 <option value="price-low">Price: low to high</option>
                 <option value="price-high">Price: high to low</option>
               </select>
@@ -212,11 +214,17 @@ const IntelligentSearch = () => {
           </div>
 
           <AffiliateCommissionNote className="mb-4" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-            {results.map((row) => (
-              <UniversalTestCard key={row.id} test={row} />
-            ))}
-          </div>
+          <SearchResultGroups
+            words={activeQuery}
+            rows={results}
+            matchOf={({ match }) =>
+              sortBy === "relevance" ? match : undefined
+            }
+            gridClassName="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3"
+            renderRow={({ test }) => (
+              <UniversalTestCard key={test.id} test={test} />
+            )}
+          />
         </div>
       )}
 

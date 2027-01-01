@@ -12,7 +12,7 @@ import { testsApi } from "@/api/supabase/tests.api";
 import { fetchLibraryCategories } from "@/services/BiomarkerLibraryService";
 import { getCancerTests } from "@/services/cancer-tests";
 import { CompareService } from "@/services/CompareService";
-import { withTestsNamingBiomarker } from "@/services/tests-naming-biomarker";
+import { searchListedTests } from "@/services/search-listed-tests";
 import { getSimilarCatalogueTests } from "@/services/educational-test-catalogue";
 
 const argsOf = (calls: StubCall[], method: string) =>
@@ -143,7 +143,7 @@ describe("reads of the whole catalogue", () => {
   it("a search finds the tests that measure the biomarker, not only those that say so", async () => {
     // Of 101 tests that list ferritin, 65 name it in no text of their own, so
     // a library link "38 tests" opened on two (SELECT, 01/01/2027).
-    const said = { id: "b", test_name: "Ferritin", price: 30 };
+    const said = { id: "b", test_name: "Ferritin (Iron Stores)", price: 30 };
     const measures = { id: "a", test_name: "Well Woman", price: 20 };
     const named = { id: "c", test_name: "Iron Check", price: 40 };
     for (const search of [
@@ -158,23 +158,29 @@ describe("reads of the whole catalogue", () => {
             data: [{ provider_test_id: "b" }, { provider_test_id: "c" }],
             error: null,
           };
-        if (argsOf(calls, "range").length > 0 && table === "provider_tests")
+        if (argsOf(calls, "or").length > 0)
           return { data: [said], error: null };
         return serve([measures, named, said])(table, calls);
       });
       db.from = stub.from;
       const found = await search("Ferritin (iron stores)");
-      expect(found?.map((row) => row.id)).toEqual(["a", "b", "c"]);
+      // Named for it, then measuring it, whatever the price.
+      expect(found?.map((row) => row.id)).toEqual(["b", "a", "c"]);
       expect(
         argsOf(stub.callsOn("biomarker_provider_comparison"), "filter"),
       ).toEqual([
-        ["biomarker_name", "imatch", String.raw`\mFerritin \(iron stores\)`],
+        [
+          "biomarker_name",
+          "imatch",
+          "\\mFerritin[^a-z0-9]+iron[^a-z0-9]+stores",
+        ],
       ]);
     }
     // The biomarker's tests keep to the chosen provider.
     const byId = stub.queries.find(
-      ({ table, calls }) =>
-        table === "provider_tests" && argsOf(calls, "range").length === 0,
+      ({ calls }) =>
+        argsOf(calls, "range").length > 0 &&
+        argsOf(calls, "in").some(([column]) => column === "id"),
     );
     expect(argsOf(byId!.calls, "in")).toContainEqual([
       "provider_id",
@@ -184,7 +190,7 @@ describe("reads of the whole catalogue", () => {
 
   it("a search for signs alone asks for no biomarker, so it never lists everything", async () => {
     expect(
-      await withTestsNamingBiomarker(" () ", Promise.resolve([]), () => {
+      await searchListedTests(" () ", () => {
         throw new Error("no test may be read");
       }),
     ).toEqual([]);

@@ -119,28 +119,8 @@ export class TestQueryBuilder {
     return query;
   }
 
-  /**
-   * Build a search query for tests from one of searchFilters(). Scopes to the
-   * active category (if any).
-   */
-  static buildSearchQuery(
-    searchFilter: string,
-    providers: string[] = ["all"],
-    category?: string,
-  ) {
-    return this.listedIn(providers, category).or(searchFilter);
-  }
-
-  /** These tests, within the same providers and category as a search. */
-  static buildIdsQuery(
-    ids: string[],
-    providers: string[] = ["all"],
-    category?: string,
-  ) {
-    return this.listedIn(providers, category).in("id", ids);
-  }
-
-  private static listedIn(providers: string[], category?: string) {
+  /** The listed tests of these providers and this category, for a search. */
+  static listedIn(providers: string[] = ["all"], category?: string) {
     let query = supabase
       .from("provider_tests")
       .select(COMPARE_SELECT)

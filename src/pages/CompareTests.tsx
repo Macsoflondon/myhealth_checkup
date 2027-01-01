@@ -8,6 +8,7 @@ import MainLayout from "@/layouts/MainLayout";
 
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
 import type { CompareTestData } from "@/services/CompareService";
+import { SearchResultGroups } from "@/components/search/SearchResultGroups";
 import { ReadFailed } from "@/components/common/ReadFailed";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import {
@@ -385,9 +386,13 @@ const CompareTests = () => {
               ) : (
                 <>
                   <AffiliateCommissionNote className="mb-4" />
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                    {displayTests.slice(0, visibleCount).map(renderCard)}
-                  </div>
+                  <SearchResultGroups
+                    words={filters.searchQuery.trim()}
+                    rows={displayTests.slice(0, visibleCount)}
+                    matchOf={(test) => test.searchMatch}
+                    gridClassName="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"
+                    renderRow={renderCard}
+                  />
                   {displayTests.length > visibleCount && (
                     <div className="flex justify-center mt-8">
                       <button

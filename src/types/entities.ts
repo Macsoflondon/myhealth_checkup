@@ -1,3 +1,4 @@
+import type { SearchMatch } from "@/lib/search-match";
 /**
  * Core entity type definitions
  * Single source of truth for all entity interfaces
@@ -23,6 +24,8 @@ export interface CompareTestData extends Test {
   features: TestFeatures;
   /** The provider's id. `provider` is its name, which is no id for two of them. */
   providerId?: string;
+  /** Why a search found it. Absent outside a search. */
+  searchMatch?: SearchMatch;
   providerLogo: string;
   dataSource?: "live" | "cache" | "database";
   lastUpdated?: string;

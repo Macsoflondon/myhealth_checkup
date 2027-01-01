@@ -3,10 +3,9 @@ import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
 import { isUuid } from "@/lib/is-uuid";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
-import { searchFilters } from "@/lib/search-term";
 import { priceRows } from "@/lib/viewPricing";
 import { allRows } from "../../supabase/functions/_shared/all-rows";
-import { withTestsNamingBiomarker } from "./tests-naming-biomarker";
+import { searchListedTests } from "./search-listed-tests";
 import { soldOutTestIdSet } from "./sold-out-tests";
 import { TestDataTransformer } from "./transformers/testDataTransformer";
 
@@ -191,30 +190,16 @@ export class CompareService {
     return [...listed, ...unlisted];
   }
 
+  /** The tests a search finds, best match first (searchListedTests). */
   static async searchTests(
     searchTerm: string,
     providers: string[] = ["all"],
     category?: string,
   ): Promise<CompareTestData[]> {
-    if (searchFilters(searchTerm).length === 0) return [];
-    // The words in a test's own text: where a word starts, and inside words
-    // only when that finds nothing.
-    const byText = async (): Promise<UnpricedTestRow[]> => {
-      for (const filter of searchFilters(searchTerm)) {
-        const rows = await allRows<UnpricedTestRow>((from, to) =>
-          TestQueryBuilder.buildSearchQuery(filter, providers, category).range(
-            from,
-            to,
-          ),
-        );
-        if (rows.length > 0) return rows;
-      }
-      return [];
-    };
-    // With the tests that measure a biomarker of that name.
-    const rows = await withTestsNamingBiomarker(searchTerm, byText(), (ids) =>
-      TestQueryBuilder.buildIdsQuery(ids, providers, category),
+    return TestDataTransformer.transformMultiple(
+      await searchListedTests<UnpricedTestRow>(searchTerm, () =>
+        TestQueryBuilder.listedIn(providers, category),
+      ),
     );
-    return TestDataTransformer.transformMultiple(await priceRows(rows));
   }
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { searchFilters } from "@/lib/search-term";
+import { holdsWords, searchFilters, wordStartPattern } from "@/lib/search-term";
 
 /** What the database does with the first condition of a filter. */
 const finds = (term: string, name: string, step = 0): boolean => {
@@ -50,4 +50,22 @@ it("lets no backslash of the visitor's into the pattern", () => {
   expect(starts!.split("\\")).toHaveLength(5);
   expect(starts).toContain("test_name.imatch.\\miron[^a-z0-9]+d,");
   expect(anywhere).not.toContain("\\");
+});
+
+it.each([
+  ["anti tpo", "Anti-TPO Antibodies"],
+  ["lipoprotein a", "Lipoprotein(a)"],
+  ["vitamin b12 active", "Vitamin B12 (Active)"],
+  ["omega-3", "Advanced Diet with Omega 3"],
+  ["Basophils (%)", "Basophils %"],
+  ["A+ [new]", "A+ [new]"],
+])("the words %s are in %s, whatever signs part them", (words, text) => {
+  expect(holdsWords(text, words)).toBe(true);
+});
+
+it("keeps a sign that says what is measured, and never matches everything", () => {
+  expect(holdsWords("Basophils", "Basophils %")).toBe(false);
+  expect(holdsWords("Cobalt", "ALT")).toBe(false);
+  for (const nothing of ["", " () ", "-", "%"])
+    expect(wordStartPattern(nothing)).toBe("");
 });
