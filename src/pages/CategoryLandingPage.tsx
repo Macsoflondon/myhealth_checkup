@@ -267,8 +267,8 @@ const CategoryLandingPage: React.FC = () => {
                 Common health concerns
               </h2>
               <p className="text-muted-foreground mb-6">
-                Consider testing if you're experiencing any of these symptoms or
-                concerns:
+                People compare these tests for reasons like these. If you have a
+                symptom, see your GP first.
               </p>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {content.healthConcerns.map((concern, idx) => (
@@ -297,14 +297,14 @@ const CategoryLandingPage: React.FC = () => {
               </section>
             ) : null}
 
-            {/* Who Should Test Section */}
+            {/* Who the tests are for */}
             <section className="mb-12">
               <h2 className="text-2xl font-bold text-foreground mb-6">
-                Who should consider{" "}
-                {labelMidSentence(withoutTestsSuffix(content.name))} tests?
+                Who {labelMidSentence(withoutTestsSuffix(content.name))} tests
+                are for
               </h2>
               <div className="grid sm:grid-cols-2 gap-4">
-                {content.whoShouldTest.map((who, idx) => (
+                {content.whoItIsFor.map((who, idx) => (
                   <div
                     key={idx}
                     className="flex items-center gap-3 p-4 rounded-lg border border-border bg-card"

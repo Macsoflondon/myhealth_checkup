@@ -54,7 +54,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Users,
         title: "Lifelong wellness",
-        description: "Monitor and optimise health through every life stage",
+        description: "Panels for periods, fertility and menopause",
       },
     ],
   },
@@ -84,7 +84,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Scale,
         title: "Understand your balance",
-        description: "Identify hormonal imbalances affecting mood and energy",
+        description: "The level of each hormone the test measures",
       },
       {
         icon: TrendingUp,
@@ -134,8 +134,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: TrendingUp,
-        title: "Yearly baseline",
-        description: "Build a year-on-year picture of your health",
+        title: "Track over time",
+        description: "Compare one result with the next",
       },
     ],
   },
@@ -175,7 +175,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: TrendingUp,
         title: "Track improvements",
-        description: "Measure lifestyle and treatment impact",
+        description: "Compare one result with the next",
       },
     ],
   },
@@ -185,7 +185,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Droplet,
         title: "Blood sugar control",
-        description: "HbA1c and glucose for diabetes screening",
+        description: "HbA1c and glucose, by test",
       },
       {
         icon: Shield,
@@ -210,7 +210,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Apple,
         title: "Optimise nutrition",
-        description: "Tailor diet and supplements to your levels",
+        description: "Ask your GP or a pharmacist before you take a supplement",
       },
       {
         icon: Zap,
@@ -246,17 +246,17 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Sparkles,
         title: "Hormone clarity",
-        description: "FSH, LH and oestrogen for menopausal status",
+        description: "FSH, LH and oestradiol, by test",
       },
       {
         icon: Flame,
         title: "Symptom insight",
-        description: "Understand hot flushes, sleep and mood changes",
+        description: "See your GP about hot flushes, sleep or mood changes",
       },
       {
         icon: Target,
         title: "Confident decisions",
-        description: "Inform HRT and lifestyle choices with data",
+        description: "Talk to your GP about your options, such as HRT",
       },
     ],
   },
@@ -291,7 +291,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Heart,
         title: "Mood & energy",
-        description: "Link symptoms back to hormonal patterns",
+        description: "Your GP can say what a result means for your symptoms",
       },
       {
         icon: TrendingUp,
@@ -316,7 +316,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Target,
         title: "Manage symptoms",
-        description: "Inform treatment and lifestyle changes",
+        description: "Your GP can explain a result and your options",
       },
     ],
   },
@@ -331,7 +331,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Zap,
         title: "Energy & drive",
-        description: "Link mood, libido and performance to hormones",
+        description: "Your GP can say what a result means for your symptoms",
       },
       {
         icon: TrendingUp,
@@ -351,7 +351,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Microscope,
         title: "Sperm health context",
-        description: "Markers that influence sperm quality",
+        description: "Hormone levels, or a sperm sample, by test",
       },
       {
         icon: Target,
@@ -385,18 +385,18 @@ const MAP: Record<string, CompareHeader> = {
     benefits: [
       {
         icon: Shield,
-        title: "PSA screening",
-        description: "PSA can rise with cancer and with harmless conditions",
+        title: "PSA tests",
+        description: "PSA can rise with cancer and with other conditions",
       },
       {
         icon: Microscope,
-        title: "Risk insight",
-        description: "Context for family history and age",
+        title: "Your own risk",
+        description: "Age, family history and ethnicity affect your risk",
       },
       {
         icon: Target,
-        title: "Specialist referral",
-        description: "Inform conversations with your GP",
+        title: "See your GP first",
+        description: "Your GP explains the benefits and risks of a PSA test",
       },
     ],
   },
@@ -411,7 +411,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Baby,
         title: "Fertility planning",
-        description: "Inform conception and IVF timing",
+        description: "Clinics use AMH to plan fertility treatment",
       },
       {
         icon: Target,
