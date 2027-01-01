@@ -219,7 +219,7 @@ Deno.serve(
               stopped = true;
             return fail(answer.failure);
           }
-          const translated = usableTranslation(text, answer.value);
+          const translated = usableTranslation(text, answer.value, language);
           if (translated === null) return fail("not_a_translation");
           translations[text] = translated;
           rows.push({
