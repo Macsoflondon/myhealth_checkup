@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import type { KeyboardEvent, TouchEvent } from "react";
+import { useFailedImages } from "@/hooks/use-failed-images";
 import { galleryImageAlt } from "@/lib/test-gallery";
 import { productImageSrcSet, productImageUrl } from "@/lib/shopify-image";
 
@@ -21,7 +22,7 @@ const SWIPE_THRESHOLD_PX = 40;
  * responds to left/right swipes with dot indicators.
  */
 export function TestImageGallery({
-  images,
+  images: given,
   testName,
   providerName,
   displayWidth = 600,
@@ -31,6 +32,11 @@ export function TestImageGallery({
   const touchStartX = useRef<number | null>(null);
   const thumbnailRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+  // A picture that cannot be loaded is left out, as one we do not hold is.
+  const { hasFailed, watch } = useFailedImages();
+  const images = given.filter((src) => !hasFailed(src));
+  const altOf = (index: number) =>
+    galleryImageAlt(given.indexOf(images[index] ?? ""), testName, providerName);
   const count = images.length;
   const safeIndex = Math.min(activeIndex, Math.max(count - 1, 0));
 
@@ -87,6 +93,7 @@ export function TestImageGallery({
           width={600}
           height={600}
           key={images[safeIndex]}
+          {...watch(images[safeIndex] ?? "")}
           src={productImageUrl(images[safeIndex] ?? "", displayWidth)}
           srcSet={productImageSrcSet(images[safeIndex] ?? "", [
             displayWidth,
@@ -94,7 +101,7 @@ export function TestImageGallery({
           ])}
           sizes={sizes}
           fetchPriority={safeIndex === 0 ? "high" : "auto"}
-          alt={galleryImageAlt(safeIndex, testName, providerName)}
+          alt={altOf(safeIndex)}
           loading={safeIndex === 0 ? "eager" : "lazy"}
           decoding="async"
           className="h-full w-full object-contain"
@@ -133,7 +140,7 @@ export function TestImageGallery({
                   thumbnailRefs.current[index] = el;
                 }}
                 onClick={() => goTo(index)}
-                aria-label={galleryImageAlt(index, testName, providerName)}
+                aria-label={altOf(index)}
                 aria-current={index === safeIndex ? "true" : undefined}
                 className={`h-16 w-16 overflow-hidden rounded-md border-2 bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22c0d4] focus-visible:ring-offset-2 ${
                   index === safeIndex
@@ -148,6 +155,7 @@ export function TestImageGallery({
                   srcSet={productImageSrcSet(src, [64, 128])}
                   sizes="64px"
                   alt=""
+                  onError={watch(src).onError}
                   loading={index === 0 ? "eager" : "lazy"}
                   decoding="async"
                   className="h-full w-full object-contain"
