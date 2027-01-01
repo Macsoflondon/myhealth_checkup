@@ -14,7 +14,8 @@ export const getAggregatedBlogArticles = createServerFn({
   const url = process.env["SUPABASE_URL"];
   const key =
     process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
-  if (!url || !key) return [];
+  // An empty list would read as "no articles" and be kept for half an hour.
+  if (!url || !key) throw new Error("The articles cannot be read: not set up");
 
   const supabasePublic = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
