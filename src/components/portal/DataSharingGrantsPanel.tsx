@@ -127,7 +127,7 @@ export function DataSharingGrantsPanel() {
           <p className="text-sm text-muted-foreground mt-1">
             Grant a named recipient time-limited, revocable access to a FHIR
             export of your uploaded results. All access is audit-logged and can
-            be withdrawn at any time (GDPR Art. 7(3)).
+            be withdrawn at any time (UK GDPR Art. 7(3)).
           </p>
         </div>
         <Dialog open={open} onOpenChange={setOpen}>

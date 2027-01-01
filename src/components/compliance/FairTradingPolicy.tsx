@@ -12,6 +12,10 @@ const FairTradingPolicy = () => {
           </p>
           <span className="hidden sm:inline">•</span>
           <p>
+            <strong>Last updated:</strong> 1 January 2027
+          </p>
+          <span className="hidden sm:inline">•</span>
+          <p>
             <strong>Review Date:</strong> 14 October 2026
           </p>
         </div>
@@ -56,10 +60,6 @@ const FairTradingPolicy = () => {
               standards of transparency, honesty, and fairness in full alignment
               with the{" "}
               <strong>
-                Consumer Protection from Unfair Trading Regulations 2008 (CPRs)
-              </strong>{" "}
-              and the{" "}
-              <strong>
                 Digital Markets, Competition and Consumers Act 2024 (DMCC)
               </strong>
               . Our purpose is to empower individuals to make informed health
@@ -94,8 +94,8 @@ const FairTradingPolicy = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-primary" />
-              3. Compliance with the Consumer Protection from Unfair Trading
-              Regulations 2008 (CPRs)
+              3. Protection from Unfair Trading (Part 4, Chapter 1 of the
+              Digital Markets, Competition and Consumers Act 2024)
             </CardTitle>
           </CardHeader>
           <CardContent>

@@ -69,8 +69,8 @@ const SupportSLA: React.FC<Props> = ({ variant = "default", className }) => {
           <Mail className="h-3.5 w-3.5" />
           <span>
             Targets are commitments, not guarantees. Aligned with our CMA, DMCC
-            Act 2024, GDPR, and Equality Act obligations for fair, timely
-            consumer response handling.
+            Act 2024, UK GDPR, and Equality Act 2010 obligations for fair,
+            timely consumer response handling.
           </span>
         </div>
       </CardContent>

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
-import { useSearchParams } from "@/lib/router-compat";
+import { Link, useSearchParams } from "@/lib/router-compat";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
@@ -292,6 +292,15 @@ const ContactPage = () => {
                             </FormItem>
                           )}
                         />
+                        <p className="text-sm text-muted-foreground">
+                          We email your details and message to our support
+                          mailbox, so that we can answer you. This website keeps
+                          no other copy. Our{" "}
+                          <Link to="/privacy-policy" className="underline">
+                            privacy policy
+                          </Link>{" "}
+                          says more.
+                        </p>
                         {submitError && (
                           <Alert variant="destructive">
                             <AlertDescription>{submitError}</AlertDescription>

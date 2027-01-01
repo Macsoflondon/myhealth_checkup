@@ -268,7 +268,7 @@ Deno.serve(
                   "Hello,",
                   `We have your message. Your reference is ${reference}.`,
                   `We aim to answer within ${COMPLAINT_TIMES.answer} and to give our final response within ${COMPLAINT_TIMES.final}. The same limit covers a data protection request (UK GDPR, Article 12).`,
-                  "If our reply does not settle the matter, you can take it to the Competition and Markets Authority, the Advertising Standards Authority or the Information Commissioner's Office.",
+                  "If our reply does not settle the matter, you can take it to the Competition and Markets Authority, the Advertising Standards Authority or the Information Commission (formerly the Information Commissioner's Office).",
                   "To add anything, reply to this email and quote your reference.",
                   "Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)",
                 ].join("\n\n"),
@@ -281,7 +281,8 @@ Deno.serve(
            data protection request (UK GDPR, Article 12).</p>
         <p>If our reply does not settle the matter, you can take it to the
            Competition and Markets Authority, the Advertising Standards
-           Authority or the Information Commissioner's Office.</p>
+           Authority or the Information Commission (formerly the Information
+           Commissioner's Office).</p>
         <p>To add anything, reply to this email and quote your reference.</p>
         <p>Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
       `,

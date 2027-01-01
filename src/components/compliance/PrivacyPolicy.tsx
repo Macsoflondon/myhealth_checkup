@@ -1,12 +1,15 @@
 import { Mail, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RETENTION } from "../../../supabase/functions/_shared/retention-periods";
+import { Link } from "@/lib/router-compat";
 
 const PrivacyPolicy = () => {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-8">
       <div className="text-center mb-12">
         <p className="text-brand-navy mt-4">Effective date: 06/08/2026</p>
+        <p className="text-brand-navy">Last updated: 1 January 2027</p>
       </div>
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
@@ -19,9 +22,9 @@ const PrivacyPolicy = () => {
           <strong>Registered Office:</strong> Flat 2/369 Clapham Road, London,
           United Kingdom, SW9 9BT
           <br />
-          YOURHEALTH CHECKUP LTD is registered with the Information
-          Commissioner's Office (ICO) as a data controller, registration
-          reference ZC202547.
+          YOURHEALTH CHECKUP LTD is registered with the Information Commission
+          (formerly the Information Commissioner's Office, ICO) as a data
+          controller, registration reference ZC202547.
         </p>
       </div>
 
@@ -36,7 +39,8 @@ const PrivacyPolicy = () => {
           process, and protect your personal information when you use
           myhealthcheckup.co.uk ("Website"). We comply fully with the UK General
           Data Protection Regulation (UK GDPR), the Data Protection Act 2018,
-          and the Privacy and Electronic Communications Regulations (PECR).
+          and the Privacy and Electronic Communications (EC Directive)
+          Regulations 2003 (PECR).
         </p>
         <p className="text-brand-navy leading-relaxed">
           By using our website, you agree to this privacy policy.
@@ -52,19 +56,27 @@ const PrivacyPolicy = () => {
           <div>
             <h3 className="font-medium mb-2">Personal identifiers:</h3>
             <p className="text-brand-navy text-sm">
-              Name, email address, phone number.
+              Your name and email address when you send us a message or a
+              complaint, and your phone number if you give it. Your email
+              address when you sign up for our emails.
             </p>
           </div>
           <div>
             <h3 className="font-medium mb-2">User preferences:</h3>
             <p className="text-brand-navy text-sm">
-              Tests of interest, saved searches, selections.
+              The tests you pick to compare and your language. Your browser
+              keeps these.
             </p>
           </div>
           <div>
             <h3 className="font-medium mb-2">Technical data:</h3>
             <p className="text-brand-navy text-sm">
-              IP address, browser type, device information, cookies.
+              IP address, browser type, type of device and connection, the pages
+              you open and how fast they load. Our{" "}
+              <Link to="/cookies" className="underline">
+                cookie policy
+              </Link>{" "}
+              lists what we keep on your device.
             </p>
           </div>
           <div>
@@ -87,8 +99,8 @@ const PrivacyPolicy = () => {
           <div>
             <h3 className="font-medium mb-2">Marketing data:</h3>
             <p className="text-brand-navy text-sm">
-              Your communication preferences and interactions with our emails or
-              Website.
+              Whether you asked for our emails, confirmed your address or
+              unsubscribed.
             </p>
           </div>
         </div>
@@ -100,21 +112,24 @@ const PrivacyPolicy = () => {
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              Directly from you when you create an account, sign up for emails,
-              or interact with the Website.
+              Directly from you when you send us a message or a complaint, sign
+              up for emails or use our tools. Member accounts are not open yet.
             </p>
           </div>
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              Automatically via cookies and analytics tools.
+              Automatically when you open a page or follow a booking link. We do
+              the measuring ourselves and use no analytics company.
             </p>
           </div>
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              From third parties where you interact with our referral partners
-              (subject to their consent and agreements).
+              From providers or their affiliate networks, which can tell us that
+              a booking followed a click. That report holds a reference, the
+              provider, the date and the amounts. We store no name or contact
+              details from it.
             </p>
           </div>
         </div>
@@ -194,15 +209,18 @@ const PrivacyPolicy = () => {
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              <strong>Service providers:</strong> To provide Website
-              functionality (e.g., hosting, analytics).
+              <strong>Service providers:</strong> Lovable hosts this website.
+              Supabase holds our database in London. Resend sends our emails.
+              Cookiebot runs our cookie banner.
             </p>
           </div>
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              <strong>Referral partners:</strong> Where you select a third-party
-              provider (subject to explicit consent).
+              <strong>Referral partners:</strong> When you follow a link to a
+              provider, we do not send it your name, contact details or answers.
+              The link can carry labels that say you came from this website. You
+              give the provider your details on its own website.
             </p>
           </div>
           <div className="flex items-start gap-3">
@@ -224,10 +242,18 @@ const PrivacyPolicy = () => {
           reference, the time, the provider, the test, the page you clicked from
           (without any query string), where on the page the link was, and the
           provider&apos;s website address. We do not record your IP address,
-          browser details, name, email or account. Nothing is stored on your
+          name, email or account with the click. Nothing is stored on your
           device. Where a provider&apos;s affiliate network supports it, the
           random reference is added to the link so the network can tell us if a
           booking followed.
+        </p>
+        <p className="text-brand-navy mb-2">
+          To tell people from automated programs, we read the name your browser
+          gives and check that the click came from our pages. We store a label
+          such as &quot;bot&quot; on a click that looks automated, and we do not
+          store the browser&apos;s name. We also count clicks against a
+          scrambled code made from your IP address. We delete that code within{" "}
+          {RETENTION.clickCode}.
         </p>
         <p className="text-brand-navy mb-2">
           We use this to measure which links are used and to reconcile
@@ -235,7 +261,61 @@ const PrivacyPolicy = () => {
           or how we rank results. Our lawful basis is legitimate interests.
         </p>
         <p className="text-brand-navy">
-          Click records are deleted automatically after 24 months.
+          Click records are deleted automatically after{" "}
+          {RETENTION.bookingClicks}.
+        </p>
+      </Card>
+
+      <Card className="p-6" id="forms-and-records">
+        <h2 className="text-xl font-semibold mb-4">
+          Messages, emails and records
+        </h2>
+        <h3 className="font-medium mb-2">Contact form</h3>
+        <p className="text-brand-navy mb-4">
+          We email your name, contact details, subject and message to our
+          support mailbox, so that we can answer you. This website keeps no
+          other copy. We email you a reference.
+        </p>
+        <h3 className="font-medium mb-2">Complaints and feedback form</h3>
+        <p className="text-brand-navy mb-4">
+          We store your name, email address, message and the time you gave
+          consent, with the provider and order reference if you give them. We
+          also email them to our support mailbox. We use them to answer you. We
+          delete the stored copy after {RETENTION.feedbackForm}, and we can
+          delete it sooner if you ask.
+        </p>
+        <h3 className="font-medium mb-2">Our emails</h3>
+        <p className="text-brand-navy mb-4">
+          When you sign up, we store your email address and send you a link to
+          confirm it. The link works for {RETENTION.confirmationLink}. When you
+          confirm, we record the time, your IP address and the name your browser
+          gives, as a record of your consent. If you do not confirm, we delete
+          your address {RETENTION.unconfirmedSignUp} after the link runs out.
+          Each of these emails has a link to unsubscribe.
+        </p>
+        <h3 className="font-medium mb-2">Test finder and booking links</h3>
+        <p className="text-brand-navy mb-4">
+          If you accept statistics cookies, we record when you start and finish
+          the test finder, the last question you reached and the tests whose
+          booking link you open from a test card. We add the time and a random
+          code for that browser tab.
+        </p>
+        <h3 className="font-medium mb-2">Page speed</h3>
+        <p className="text-brand-navy mb-4">
+          We record how fast each page loads, with the page&apos;s address, the
+          type of device and connection, and a random code for that browser tab.
+          This does not wait for your answer to the cookie banner. We delete
+          these records after {RETENTION.pageSpeed}.
+        </p>
+        <h3 className="font-medium mb-2">Security and limits</h3>
+        <p className="text-brand-navy">
+          When your browser blocks something a page tried to load, it sends us a
+          report. We store the page&apos;s address, what was blocked and a
+          scrambled code made from your IP address, and delete them after{" "}
+          {RETENTION.securityReports}. To limit misuse, we count uses of our
+          forms and tools against a code like it, and count email sign-ups
+          against a code made from the email address. We delete these codes
+          within {RETENTION.requestCode}.
         </p>
       </Card>
 
@@ -293,8 +373,10 @@ const PrivacyPolicy = () => {
           <li>
             We do not save your words or the answer on our servers. We keep a
             technical record of each request: the tool, the time, how long the
-            answer took and whether it worked. To limit misuse, we count
-            requests against a scrambled code made from your IP address.
+            answer took and whether it worked. We delete that record within{" "}
+            {RETENTION.aiRecord}. If you are signed in, the record also holds
+            your account&apos;s id. To limit misuse, we count requests against a
+            scrambled code made from your IP address.
           </li>
           <li>
             Your browser keeps your chat with the site assistant. Choose
@@ -361,7 +443,8 @@ const PrivacyPolicy = () => {
         <h2 className="text-xl font-semibold mb-4">10. Complaints</h2>
         <p className="text-brand-navy">
           If you are dissatisfied, you can complain to the Information
-          Commissioner's Office (ICO): www.ico.org.uk.
+          Commission (formerly the Information Commissioner's Office, ICO):
+          www.ico.org.uk.
         </p>
       </Card>
 
