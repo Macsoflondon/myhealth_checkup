@@ -13,6 +13,9 @@
 // A point that cites a signed change must also describe its direction
 // correctly ("fell" for a negative change).
 //
+// It reads numbers and amounts, not every claim: "the top provider" or "more
+// than last week" carries neither, and the page says so.
+//
 // Pure: no imports beyond contract types, no Deno or browser APIs. The
 // os-plugins edge function and the vitest suite both load it.
 import type {
@@ -101,7 +104,18 @@ const NUMBER_WORD_RE = new RegExp(
  * ("doubled", "half", "a third").
  */
 const VAGUE_WORD_RE =
-  /\b(dozens|scores|hundreds|thousands|millions|tens of thousands|doubl(?:e[sd]?|ing)|tripl(?:e[sd]?|ing)|trebl(?:e[sd]?|ing)|quadrupl(?:e[sd]?|ing)|halv(?:e[sd]?|ing)|half|twice|thrice|(?:a|one)[\s-](?:third|quarter|fifth|tenth)|thirds|quarters|fifths|tenths|(?:two|three|four|five|ten|hundred)fold)\b/gi;
+  /\b(dozens|scores|hundreds|thousands|millions|tens of thousands|doubl(?:e[sd]?|ing)|tripl(?:e[sd]?|ing)|trebl(?:e[sd]?|ing)|quadrupl(?:e[sd]?|ing)|halv(?:e[sd]?|ing)|half|twice|thrice|(?:a|one)[\s-](?:third|quarter|fifth|tenth)|thirds|quarters|fifths|tenths|(?:two|three|four|five|six|seven|eight|nine|ten|twenty|hundred)fold|(?:quin|sex|sep|oct)tupl(?:e[sd]?|ing))\b/gi;
+/**
+ * A share or a rank in words ("most clicks", "nearly all", "one in five",
+ * "the second biggest"). Each is worked out, so no fact holds it as written.
+ */
+const SHARE_WORD_RE =
+  /\b((?:majority|minority|bulk) of|most (?:of|clicks|visits|visitors|sessions|traffic|revenue|commission|conversions|sales|orders)|(?:nearly|almost|virtually) (?:all|every|none|no)|a (?:couple|few|handful|fraction)|several|(?:single|double|triple)[\s-]digits?|(?:second|third|fourth|fifth|\d+(?:nd|rd|th))[\s-](?:highest|lowest|largest|biggest|smallest|most|best|busiest|place)|(?:record|all-time) (?:high|low)|(?:one|\d+) in (?:every )?(?:two|three|four|five|six|seven|eight|nine|ten|twenty|hundred|\d+)(?![\d.,]*\d)(?![\s-](?:minute|hour|day|week|month|year)))\b/gi;
+/** What the number before it counts, written as a word or after a space. */
+const PERCENT_AFTER_RE = /^\s*(?:%|per\s?cent)/i;
+const POUNDS_AFTER_RE = /^\s*(?:pounds?|gbp)\b/i;
+const POUNDS_BEFORE_RE = /\bgbp\s*$/i;
+const PENCE_AFTER_RE = /^\s*(?:p|pence)\b/i;
 /**
  * Digits that say more than their own value ("5k", "£3m", "2x"), and digits
  * or fractions in another script, which NUMBER_RE does not read. No fact is
@@ -125,29 +139,61 @@ export type ExtractedNumber = {
   at: number;
 };
 
+/**
+ * The number with the kind its words give it, so "12 per cent" is never
+ * matched to a count of 12. No fact is held in pence.
+ */
+function withItsUnit(
+  n: ExtractedNumber,
+  before: string,
+  after: string,
+): ExtractedNumber {
+  if (n.marker !== "plain") return n;
+  if (PERCENT_AFTER_RE.test(after)) return { ...n, marker: "percent" };
+  if (POUNDS_AFTER_RE.test(after) || POUNDS_BEFORE_RE.test(before))
+    return { ...n, marker: "gbp" };
+  return PENCE_AFTER_RE.test(after) ? { ...n, value: Number.NaN } : n;
+}
+
 /** Every number stated in a piece of text, in order of appearance. */
 export function extractNumbers(text: string): ExtractedNumber[] {
   const out: ExtractedNumber[] = [];
+  const add = (n: ExtractedNumber, start: number, end: number) =>
+    out.push(withItsUnit(n, text.slice(0, start), text.slice(end)));
   for (const m of text.matchAll(NUMBER_RE)) {
     const [raw, sign, pound, whole, fraction = "", percent] = m;
     const value = Number(`${whole.replace(/,/g, "")}${fraction}`);
     if (!Number.isFinite(value)) continue;
-    out.push({
-      raw: raw.trim(),
-      value: sign === "-" || sign === "−" ? -value : value,
-      marker: pound ? "gbp" : percent ? "percent" : "plain",
-      signed: sign !== "",
-      at: (m.index ?? 0) + sign.length + pound.length,
-    });
+    const start = m.index ?? 0;
+    add(
+      {
+        raw: raw.trim(),
+        value: sign === "-" || sign === "−" ? -value : value,
+        marker: pound ? "gbp" : percent ? "percent" : "plain",
+        signed: sign !== "",
+        at: start + sign.length + pound.length,
+      },
+      start,
+      start + raw.length,
+    );
   }
 
   const taken: [number, number][] = [];
   const free = (start: number, end: number) =>
     taken.every(([s, e]) => end <= s || start >= e);
   const word = (raw: string, value: number, at: number) =>
-    out.push({ raw, value, marker: "plain", signed: false, at });
+    add(
+      { raw, value, marker: "plain", signed: false, at },
+      at,
+      at + raw.length,
+    );
 
   for (const m of text.matchAll(VAGUE_WORD_RE)) {
+    const at = m.index ?? 0;
+    taken.push([at, at + m[0].length]);
+    word(m[0], Number.NaN, at);
+  }
+  for (const m of text.matchAll(SHARE_WORD_RE)) {
     const at = m.index ?? 0;
     taken.push([at, at + m[0].length]);
     word(m[0], Number.NaN, at);
