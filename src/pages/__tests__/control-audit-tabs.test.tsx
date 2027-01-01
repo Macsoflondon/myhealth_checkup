@@ -497,7 +497,7 @@ describe("Change log", () => {
 
 describe("Data sharing", () => {
   it("keeps every count while one status is shown", async () => {
-    const grant = (id: string, status: string) => ({
+    const grant = (id: string, status: string, expires = "2099-01-01") => ({
       id,
       user_id: "0123456789",
       recipient_email: "gp@example.com",
@@ -505,20 +505,28 @@ describe("Data sharing", () => {
       purpose: "Review",
       status,
       granted_at: "2026-12-01T00:00:00Z",
-      expires_at: "2026-12-08T00:00:00Z",
+      expires_at: `${expires}T00:00:00Z`,
       last_accessed_at: null,
       access_count: 0,
       revoked_reason: null,
     });
     stub(() => ({
-      data: [grant("1", "active"), grant("2", "revoked")],
+      data: [
+        grant("1", "active"),
+        grant("2", "revoked", "2026-12-08"),
+        // Stored as active until somebody opens its link after the last day.
+        grant("3", "active", "2026-12-08"),
+      ],
       error: null,
-      count: 2,
+      count: 3,
     }));
     renderControl(<AdminDataSharingPage />);
     fireEvent.click(await screen.findByRole("button", { name: "active (1)" }));
     expect(
       screen.getByRole("button", { name: "revoked (1)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "expired (1)" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("gp@example.com")).toHaveLength(1);
   });
