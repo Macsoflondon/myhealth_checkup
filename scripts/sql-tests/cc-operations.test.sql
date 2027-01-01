@@ -1,5 +1,4 @@
--- Scenarios for migrations 20261231224545 and 20261231224546. Raises on the
--- first wrong answer.
+-- Scenarios for run-cc-operations.sh. Raises on the first wrong answer.
 create function public.check_that(p_ok boolean, p_label text) returns void
 language plpgsql as $$
 begin
@@ -119,5 +118,39 @@ select check_that(
   not has_function_privilege('anon', 'public.price_syncs_frozen()', 'execute')
   and not has_function_privilege('authenticated', 'public.price_syncs_frozen()', 'execute'),
   'a visitor cannot ask whether the syncs are frozen');
+
+-- ── 3. The database logs each freeze and release ───────────────────────────
+delete from public.engine_freezes where true;
+delete from public.admin_activity_log where true;
+create function public.logged() returns text language sql as $$
+  select coalesce(string_agg(concat_ws('|', action, resource_type, resource_name, new_value ->> 'reason',
+    right(admin_user_id::text, 1), success::text), ', ' order by created_at), '')
+  from public.admin_activity_log
+$$;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000007', false);
+-- The page's own write, and the same write again.
+insert into public.engine_freezes (path, reason) values ('*', 'Wrong prices')
+  on conflict (path) do update set reason = excluded.reason, active = true;
+insert into public.engine_freezes (path, reason) values ('*', 'Wrong prices')
+  on conflict (path) do update set reason = excluded.reason, active = true;
+select check_that(logged() = 'emergency_freeze|clinical_safety|Price syncs|Wrong prices|7|true',
+  'a freeze leaves one row, with its admin and its reason');
+update public.engine_freezes set active = false, unfreeze_reason = 'Prices fixed' where path = '*' and active;
+update public.engine_freezes set active = false where path = '*' and active;
+select check_that(logged() like '%, emergency_unfreeze|clinical_safety|Price syncs|Prices fixed|7|true'
+  and (select count(*) = 2 from public.admin_activity_log), 'a release leaves one row');
+select set_config('request.jwt.claim.sub', '', false);
+update public.engine_freezes set active = true, reason = 'Set in the SQL editor' where path = '*';
+delete from public.engine_freezes where path = '*';
+select check_that((select count(*) = 4 and count(*) filter (where admin_user_id is null) = 2
+  and max(action) filter (where new_value ->> 'reason' is null) = 'emergency_unfreeze'
+  from public.admin_activity_log), 'so do a freeze set outside the page and an active freeze deleted');
+
+-- The log cannot be written: the emergency stop still holds, a release waits.
+alter table public.admin_activity_log add constraint closed check (false) not valid;
+insert into public.engine_freezes (path, reason) values ('*', 'Wrong prices');
+select check_that(public.price_syncs_frozen(), 'a fault in the log does not stop the emergency stop');
+select check_that(breaks($q$update public.engine_freezes set active = false where path = '*'$q$, '23514')
+  and public.price_syncs_frozen(), 'a release that cannot be logged does not happen');
 
 do $$ begin raise notice 'ALL PASSED'; end $$;

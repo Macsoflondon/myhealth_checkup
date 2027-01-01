@@ -73,33 +73,14 @@ export async function fetchClinicalSafety(
   };
 }
 
-/** Writes the change log row. False when it could not be written. */
-async function logFreeze(
-  action: "emergency_freeze" | "emergency_unfreeze",
-  reason: string,
-  failure: string | null,
-): Promise<boolean> {
-  const { data } = await supabase.auth.getUser();
-  const { error } = await supabase.from("admin_activity_log").insert({
-    admin_user_id: data.user?.id ?? null,
-    action,
-    resource_type: "clinical_safety",
-    resource_name: "Price syncs",
-    new_value: { reason },
-    success: failure === null,
-    error_message: failure,
-  });
-  if (error) console.error("change log not written:", error.message);
-  return !error;
-}
-
 const NOTHING_CHANGED =
   "Nothing changed. Sign in again with your two-step code.";
 
-/** Stops every price sync from its next run. */
-export async function freezePriceSyncs(
-  reason: string,
-): Promise<{ logged: boolean }> {
+/**
+ * Stops every price sync from its next run. The database writes the change log
+ * row in the same transaction (log_freeze_change).
+ */
+export async function freezePriceSyncs(reason: string): Promise<void> {
   const { data: user } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("engine_freezes")
@@ -117,24 +98,12 @@ export async function freezePriceSyncs(
       { onConflict: "path" },
     )
     .select("id");
-  const failed = error
-    ? toWriteError(error)
-    : (data ?? []).length === 0
-      ? new Error(NOTHING_CHANGED)
-      : null;
-  const logged = await logFreeze(
-    "emergency_freeze",
-    reason,
-    failed?.message ?? null,
-  );
-  if (failed) throw failed;
-  return { logged };
+  if (error) throw toWriteError(error);
+  if ((data ?? []).length === 0) throw new Error(NOTHING_CHANGED);
 }
 
-/** Lets the price syncs run again from their next time. */
-export async function releasePriceSyncs(
-  reason: string,
-): Promise<{ logged: boolean }> {
+/** Lets the price syncs run again from their next time. Logged the same way. */
+export async function releasePriceSyncs(reason: string): Promise<void> {
   const { data: user } = await supabase.auth.getUser();
   const { data, error } = await supabase
     .from("engine_freezes")
@@ -148,16 +117,6 @@ export async function releasePriceSyncs(
     .eq("active", true)
     .select("id");
   // Row security answers a refused update with no row and no error.
-  const failed = error
-    ? toWriteError(error)
-    : (data ?? []).length === 0
-      ? new Error(NOTHING_CHANGED)
-      : null;
-  const logged = await logFreeze(
-    "emergency_unfreeze",
-    reason,
-    failed?.message ?? null,
-  );
-  if (failed) throw failed;
-  return { logged };
+  if (error) throw toWriteError(error);
+  if ((data ?? []).length === 0) throw new Error(NOTHING_CHANGED);
 }

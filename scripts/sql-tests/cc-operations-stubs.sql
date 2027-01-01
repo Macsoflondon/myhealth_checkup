@@ -1,10 +1,15 @@
 -- Stand-ins for run-cc-operations.sh: the four tables split by year as live
 -- has them on 31/12/2026 (partitions to 2028, a deny-all policy on each, the
--- same rights) and engine_freezes. pg_cron is in supabase-stubs.sql.
+-- same rights) engine_freezes and the
+-- change log. pg_cron is in supabase-stubs.sql.
 create table public.engine_freezes (
   id uuid primary key default gen_random_uuid(), path text not null unique,
-  reason text not null, active boolean not null default true);
+  reason text not null, active boolean not null default true, unfreeze_reason text);
 alter table public.engine_freezes enable row level security;
+create table public.admin_activity_log (
+  id uuid primary key default gen_random_uuid(), admin_user_id uuid, action text not null,
+  resource_type text not null, resource_name text, new_value jsonb, success boolean,
+  created_at timestamptz not null default clock_timestamp());
 
 -- Every new table is given these, which are more than anon may keep.
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
