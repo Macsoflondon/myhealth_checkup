@@ -34,6 +34,9 @@ export const COMPARE_PANELS: Record<string, ComparePanelConfig> = {
     label: "Thyroid Function",
     canonicals: ["thyroid"],
     includeNames: ["thyroid"],
+    // As in the blood tests hub's table. Until 01/01/2027 Medichecks' test for
+    // people on levothyroxine stood for its thyroid function test.
+    excludeNames: ["levothyroxine", "antibod"],
   },
   "male-hormones": {
     label: "Male Hormone Panel",
