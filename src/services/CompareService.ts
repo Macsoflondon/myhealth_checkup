@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { CompareTestData } from "@/types";
 import { baseTestId } from "@/lib/collectionVariants";
+import { isSafeCategorySlug } from "@/lib/category-slug";
 import { isUuid } from "@/lib/is-uuid";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
@@ -196,6 +197,7 @@ export class CompareService {
     providers: string[] = ["all"],
     category?: string,
   ): Promise<CompareTestData[]> {
+    if (category && !isSafeCategorySlug(category)) return [];
     return TestDataTransformer.transformMultiple(
       await searchListedTests<UnpricedTestRow>(searchTerm, () =>
         TestQueryBuilder.listedIn(providers, category),

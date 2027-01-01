@@ -122,3 +122,23 @@ it("a search with one read that failed is a failed search", async () => {
   await expect(CompareService.searchTests("vitamin d")).rejects.toBeTruthy();
   expect((await testsApi.searchTests("vitamin d")).data).toBeNull();
 });
+
+it("keeps a search to the category the page shows, a narrower one too", async () => {
+  // On /compare?category=menopause a search read every kind of test.
+  const stub = answers([], []);
+  await CompareService.searchTests("vitamin d", ["all"], "menopause");
+  const searches = stub.queries.filter(
+    ({ table, calls }) =>
+      table === "provider_tests" && argsOf(calls, "range").length > 0,
+  );
+  expect(searches.length).toBeGreaterThan(0);
+  for (const { calls } of searches)
+    expect(argsOf(calls, "or").flat()).toContainEqual(
+      expect.stringContaining("test_name.ilike.%menopause%"),
+    );
+  const before = stub.queries.length;
+  expect(
+    await CompareService.searchTests("vitamin d", ["all"], 'x",price.gt.0'),
+  ).toEqual([]);
+  expect(stub.queries).toHaveLength(before);
+});

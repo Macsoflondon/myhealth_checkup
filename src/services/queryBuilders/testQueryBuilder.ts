@@ -72,6 +72,15 @@ export class TestQueryBuilder {
    */
   static buildCategoryQuery(category: string, providers: string[] = ["all"]) {
     if (category && !isSafeCategorySlug(category)) return null;
+    return this.listedIn(providers, category);
+  }
+
+  /**
+   * The listed tests of these providers and this category, for a list or for
+   * a search within it. A search once knew the main categories only, so one
+   * on the menopause page found tests of every kind.
+   */
+  static listedIn(providers: string[] = ["all"], category?: string) {
     let query = supabase
       .from("provider_tests")
       .select(COMPARE_SELECT)
@@ -79,7 +88,8 @@ export class TestQueryBuilder {
       .order("price", { ascending: true })
       .order("id", { ascending: true });
 
-    if (category && category !== "all") {
+    // Only a plain slug may reach a filter string.
+    if (category && category !== "all" && isSafeCategorySlug(category)) {
       const nameFilter = getNameFilterForSlug(category);
       if (nameFilter) {
         if (nameFilter.canonicals && nameFilter.canonicals.length > 0) {
@@ -110,28 +120,6 @@ export class TestQueryBuilder {
       }
     }
 
-    if (!providers.includes("all")) {
-      query = query.in("provider_id", providers);
-    } else {
-      query = query.in("provider_id", getSupportedProviderIds());
-    }
-
-    return query;
-  }
-
-  /** The listed tests of these providers and this category, for a search. */
-  static listedIn(providers: string[] = ["all"], category?: string) {
-    let query = supabase
-      .from("provider_tests")
-      .select(COMPARE_SELECT)
-      .eq("is_active", true)
-      .order("price", { ascending: true })
-      .order("id", { ascending: true });
-
-    if (category && category !== "all") {
-      const listed = categoryListingFilter(category);
-      if (listed) query = query.or(listed);
-    }
     return query.in(
       "provider_id",
       providers.includes("all") ? getSupportedProviderIds() : providers,
