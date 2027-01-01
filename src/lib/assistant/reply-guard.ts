@@ -1,4 +1,6 @@
 import {
+  claimsAChecker,
+  claimsAnOffer,
   foldText,
   hidesWords,
   namesUnlistedSeller,
@@ -34,7 +36,7 @@ const NUMBER_WORD =
   "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)";
 /** "Forty nine pounds", "it costs fifty": no search writes a price in words. */
 const WORDED_AMOUNT = new RegExp(
-  `\\b${NUMBER_WORD}[ -](?:pounds?|quid)\\b|£\\s*[a-z]|\\b(?:cheapest|kit|test|yours|comes in) (?:is |at |for )+${NUMBER_WORD}(?! (?:of|or|to|tests?|kits?|markers?|biomarkers?|days?|weeks?|hours?))\\b|\\d+ ?p\\b|\\b(?:costs?|pay|priced at|price is|charges?) (?:you )?(?:just |only |about |around )?(?!one\\b)${NUMBER_WORD}\\b`,
+  `\\b(?:an?|${NUMBER_WORD})[ -](?:pounds?|quid)\\b|£\\s*[a-z]|\\b(?:cheapest|kit|test|yours|comes in) (?:is |at |for )+${NUMBER_WORD}(?! (?:of|or|to|tests?|kits?|markers?|biomarkers?|days?|weeks?|hours?))\\b|\\d+ ?p\\b|\\b(?:costs?|pay|priced at|price is|charges?) (?:you )?(?:just |only |about |around )?(?!one\\b)${NUMBER_WORD}\\b`,
   "i",
 );
 /** "It costs 49", "the price is 49": a price with no sign. */
@@ -44,7 +46,7 @@ const BARE_AMOUNT =
 const OTHER_MONEY = /(?!£)\p{Sc}|\b(?:euros?|dollars?)\b/iu;
 /** A sentence about how long results take. */
 const ABOUT_TIMES =
-  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b/i;
+  /\bresults?\b|\bturnaround\b|\bhear back\b|\breports? back\b|\bexpress\b|\blab(?:oratory)? takes?\b|\bget(?:s|ting)? back to you\b|\bdeliver(?:y|ed|s)?\b|\bkits?\b[^.!?]{0,20}\b(?:arrives?|comes?|lands?|reach(?:es)?|with you)\b|\bdispatch\w*|\binbox\b/i;
 const NUMBERS: Record<string, number> = {
   a: 1,
   an: 1,
@@ -60,7 +62,7 @@ const NUMBERS: Record<string, number> = {
   ten: 10,
 };
 const TIME =
-  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same)[ -](?:working |business )?day\b|\b(?:tomorrow|tonight|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
+  /\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)(?:(?: ?- ?| to | or | and )(\d+|one|two|three|four|five|six|seven|eight|nine|ten))?[ -]?(?:working |business |calendar )?(hour|hr|day|week)s?\b|\bwithin the (?:day|week)\b|\b\d+h\b|\b(?:next|same|this)[ -](?:(?:working |business )?day|week)\b|\b(?:tomorrow|tonight|(?:the )?(?:morning|day) after|by (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b/gi;
 /** Words that offer a test, for a chat about someone under 18. */
 const OFFER =
   /\b(?:order|buy|book|purchase|choose|compare)\w*\b[^.!?\n]{0,60}\b(?:tests?|kits?|profiles?|panels?)\b|\b(?:tests?|kits?|profiles?|panels?)\b[^.!?\n]{0,40}\b(?:costs?|priced?|cheap\w*|from [a-z]+ (?:health|clinic))\b/i;
@@ -73,7 +75,7 @@ const BARE_ADDRESS =
   /(?<![\w/.@-])(?:[a-z0-9-]+\.)+(?:com|co|org|net|uk|io|eu|info|health)\b(?:\/[^\s)<>\]]*)?/gi;
 /** The site never ranks providers on quality. "Which is the best" is fine. */
 const RANKING =
-  /(?<!\b(?:which|who|what|there) )\b(?:is|are) (?:the |our |a )?(?:best|most trusted|leading|top|most reliable|most accurate) (?:\w+ )?(?:provider|company|clinic|lab|laboratory|test on the market)s?\b/i;
+  /(?<!\b(?:which|who|what|there) )\b(?:is|are) (?:the |our |a )?(?:best|most trusted|leading|top|most reliable|most accurate) (?:\w+ )?(?:provider|company|clinic|lab|laboratory|test on the market)s?\b|\b(?:has|have|offers?) the best\b|\bbest (?:value|deals?)\b|\bis the (?:quickest|fastest|slowest)\b|\bis (?:the|a) better (?:choice|option|provider|company)\b|\b(?:faster|quicker|slower|better|worse|more (?:accurate|reliable|thorough)) than (?:the )?(?:other|most|any|all)\b/i;
 const TEST_PAGE = /\/provider\/[\w-]+\/tests\/[\w%.-]+/g;
 const SITE = "https://myhealthcheckup.co.uk";
 
@@ -189,13 +191,15 @@ function pieceEnd(text: string): number {
 
 export const ADVICE_NOTE =
   "I cannot say whether you have a condition, or what a result means for you. Please speak to your GP. If you need help quickly, call NHS 111, or 999 in an emergency.";
+export const CHECKER_NOTE =
+  "I cannot say who checks a laboratory, a provider or a result. Where we hold a record of that, the test's page shows it.";
 export const TIME_NOTE =
   "I left out a result time that I could not match to our list. Please check the test's own page.";
 export const PRICE_NOTE =
   "I left out a price that I could not match to our list. Please check the price on the test's own page.";
 /** In place of any test when it would be for someone under 18. */
 export const UNDER_AGE_NOTE =
-  "I have not looked for any tests. The tests listed here are for adults. For a child or anyone under 18, a GP is the right first step.";
+  "I have not looked for any tests. The tests listed here are for adults. For a child or anyone under 18, a GP is the right first step. To look for a test for an adult, start a new conversation.";
 export const EMPTY_NOTE =
   "I can only help with YourHealth Checkup: the tests we compare, their prices, what they measure and how the site works.";
 
@@ -213,7 +217,9 @@ export function replyGuard(
     advice: false,
     tests: false,
     time: false,
-    /** A sentence about nothing the assistant is for. */
+    /** Who accredits or inspects a laboratory or a provider. */
+    checker: false,
+    /** A sentence about nothing the assistant is for, or naming a company or an address it may not. */
     other: false,
   };
   let shown = false;
@@ -239,7 +245,7 @@ export function replyGuard(
       /<[a-z!/]/i.test(piece) ||
       RANKING.test(piece)
     )
-      return true;
+      return (leftOut.other = true);
     if (
       noTests &&
       (amountsIn(piece).length > 0 ||
@@ -250,6 +256,8 @@ export function replyGuard(
         /\/provider\/|\/compare\b|\/find-test\b|\/tests\//.test(piece))
     )
       return (leftOut.tests = true);
+    if (claimsAChecker(piece)) return (leftOut.checker = true);
+    if (claimsAnOffer(piece)) return (leftOut.price = true);
     if (claimsAboutReader(piece)) return (leftOut.advice = true);
     if (WORDED_AMOUNT.test(piece)) return (leftOut.price = true);
     if (OTHER_MONEY.test(piece)) return (leftOut.price = true);
@@ -260,7 +268,7 @@ export function replyGuard(
       timesIn(piece).some((time) => !facts.times.has(time))
     )
       return (leftOut.time = true);
-    if (WORDED_ADDRESS.test(piece)) return true;
+    if (WORDED_ADDRESS.test(piece)) return (leftOut.other = true);
     if (offSubject(piece)) return (leftOut.other = true);
     return false;
   };
@@ -305,6 +313,7 @@ export function replyGuard(
         leftOut.advice ? ADVICE_NOTE : "",
         leftOut.price ? PRICE_NOTE : "",
         leftOut.time ? TIME_NOTE : "",
+        leftOut.checker ? CHECKER_NOTE : "",
         leftOut.tests ? UNDER_AGE_NOTE : "",
       ].filter(Boolean);
       return notes.join(" ") || (shown ? null : EMPTY_NOTE);

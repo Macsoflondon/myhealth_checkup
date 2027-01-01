@@ -438,7 +438,7 @@ describe("site assistant", () => {
     expect(gateway).toHaveLength(1);
   });
 
-  it("keeps tests out of the rest of a chat about a child, until it is about an adult", async () => {
+  it("keeps tests out of the rest of a chat about a child", async () => {
     const first = await ask([user("An iron test for my 5 year old?")]);
     replies = [
       searches("ferritin", "I will look."),
@@ -459,7 +459,18 @@ describe("site assistant", () => {
     );
     replies = [searches("ferritin"), says("It costs £40.00.")];
     const mine = await ask([...history, user("And one for me? I am 40.")]);
-    expect(mine.text).toBe("It costs £40.00.");
+    expect(mine.text).toBe(UNDER_AGE_NOTE);
+    expect(UNDER_AGE_NOTE).toMatch(/for an adult, start a new conversation/);
+
+    // The child was named more than 20 messages ago, and the page sends the
+    // newest messages alone: every reply since carries the mark on.
+    let last = next.message;
+    for (let turn = 0; turn < 12; turn++) {
+      replies = [searches("ferritin"), says("It costs £40.00.")];
+      const later = await ask([last, user("Cheapest ferritin test?")]);
+      expect(later.text).toBe(UNDER_AGE_NOTE);
+      last = later.message;
+    }
   });
 
   it("answers someone at risk without AI and without tests", async () => {

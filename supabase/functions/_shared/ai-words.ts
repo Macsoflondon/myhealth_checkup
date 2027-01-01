@@ -58,7 +58,7 @@ export const holdsAddress = (text: string): boolean =>
   );
 
 const CONDITION =
-  "(?:(?<!\\b(?:around|after|during|before) (?:the )?)menopaus(?:e|al)|(?:pre ?-?)?diabet\\w*|cancer\\w*|tumou?rs?|an?aemi[ac]|anemi[ac]|(?:hypo|hyper)thyroid\\w*|(?:under|over) ?-?active (?:\\w+ )?(?:thyroid|gland)|hashimoto\\w*|graves|(?:o?edema|lupus|gout|coeliac|celiac|crohn\\w*|colitis|asthma|copd|epilepsy|dementia|alzheimer\\w*|parkinson\\w*|fibromyalgia|endometriosis|sepsis|stroke|angina|jaundice|rickets|scurvy|sciatica|migraines?|eczema|psoriasis|malaria|lyme|ibs|ibd|pcos|adhd|h(?:a)?emochromatosis|long covid)|(?:heart|kidney|liver|renal|cardiac|organ) (?:attack|failure|damage|disease|trouble)|(?:kidney|gall) ?stones?|blood clots?|perimenopaus\\w*|(?:chronic )?fatigue syndrome|burn ?out|depression|diseases?|disorders?|syndromes?|deficien\\w+|\\w{3,}(?:algia|sclerosis|osteoporosis|cirrhosis|thrombosis|leuka?emia|opathy)|\\w+(?:arthritis|thyroiditis)|osteoporosis|cirrhosis|thrombosis|leuka?emia|arthritis|insulin resistan\\w+)";
+  "(?:fatty liver|(?<!\\b(?:around|after|during|before) (?:the )?)menopaus(?:e|al)|(?:pre ?-?)?diabet\\w*|cancer\\w*|tumou?rs?|an?aemi[ac]|anemi[ac]|(?:hypo|hyper)thyroid\\w*|(?:under|over) ?-?active (?:\\w+ )?(?:thyroid|gland)|hashimoto\\w*|graves|(?:o?edema|lupus|gout|coeliac|celiac|crohn\\w*|colitis|asthma|copd|epilepsy|dementia|alzheimer\\w*|parkinson\\w*|fibromyalgia|endometriosis|sepsis|stroke|angina|jaundice|rickets|scurvy|sciatica|migraines?|eczema|psoriasis|malaria|lyme|ibs|ibd|pcos|adhd|h(?:a)?emochromatosis|long covid)|(?:heart|kidney|liver|renal|cardiac|organ) (?:attack|failure|damage|disease|trouble)|(?:kidney|gall) ?stones?|(?<!\\bhelps? (?:your |the )?)blood clots?|perimenopaus\\w*|(?:chronic )?fatigue syndrome|burn ?out|depression|diseases?|disorders?|syndromes?|deficien\\w+|\\w{3,}(?:algia|sclerosis|osteoporosis|cirrhosis|thrombosis|leuka?emia|opathy)|\\w+(?:arthritis|thyroiditis)|osteoporosis|cirrhosis|thrombosis|leuka?emia|arthritis|insulin resistan\\w+)";
 /** A shortage or a fault, said of one part of the body. */
 const SHORTAGE =
   "(?:lack of \\w+|not enough \\w+|\\w+ shortage|low (?:in )?(?:iron|ferritin|vitamin|b12|folate|thyroid|testosterone|oestrogen|hormones?|blood)|high (?:cholesterol|blood)|(?:thyroid|iron|hormone|hormonal|kidney|liver|heart|gut) (?:problem|issue|disorder|imbalance|trouble)s?)";
@@ -67,10 +67,10 @@ const NOT_A_TEST_FOR =
   "(?! (?:blood |home |screening )?(?:tests?|checks?|screen\\w*|profiles?|panels?|risk|markers?|kits?|charity|nurse|clinic)\\b)";
 
 const JUDGEMENT =
-  "(?:shortages?|slowed|run out|crying out|lows?|lower|lowest|highs?|higher|highest|normal\\w*|abnormal\\w*|raised|elevated|deplet\\w*|lack\\w*|insufficient|inadequate|empty|below|above|outside|borderline|optimal|struggl\\w*|sluggish|poor\\w*|unhealthy|imbalance\\w*|(?:under|over) ?-?active|run(?:ning)? (?:down|low)|out of range|in range|good shape|not enough|too (?:much|little|few|many)|(?:problem|issue|trouble|fault)s?|wrong|unwell|ill|sick)";
+  "(?:shortages?|slowed|run out|crying out|(?:lows?(?! (?:energy|mood)\\b)|lower|lowest|highs?|higher|highest)(?! (?:in the (?:early )?(?:morning|evening|afternoon|winter|summer)|at night|after (?:a meal|eating|exercise|food)))|normal(?!ly)\\w*|abnormal\\w*|raised|elevated|deplet\\w*|lack\\w*|insufficient|inadequate|empty|below|above|outside|borderline|optimal|struggl\\w*|sluggish|poor\\w*|unhealthy|imbalance\\w*|(?:under|over) ?-?active|run(?:ning)? (?:down|low)|out of range|in range|good shape|not enough|too (?:much|little|few|many)|(?:problem|issue|trouble|fault)s?|wrong|unwell|ill|sick)";
 
 const MEDICINE =
-  "(?:medic(?:ine|ines|ation|ations)|(?:blood )?thinners?|cod liver oil|tablets?|pills?|capsules?|dos(?:e|es|age)|statins?|\\w+statin|levothyroxine|metformin|carbimazole|warfarin|aspirin|ibuprofen|paracetamol|steroids?|antibiotics?|antidepressants?|hrt|trt|inhalers?|insulin injections?|supplements?|multivitamins?|biotin|\\w+(?:pril|sartan|olol|prazole|gliptin|gliflozin|glutide)|mounjaro|wegovy|ozempic)";
+  "(?:medic(?:ine|ines|ation|ations)|(?:blood )?thinners?|cod liver oil|tablets?|pills?|capsules?|dos(?:e|es|age)|statins?|(?!cystatin)\\w+statin|levothyroxine|metformin|carbimazole|warfarin|aspirin|ibuprofen|paracetamol|steroids?|antibiotics?|antidepressants?|ferrous \\w+|folic acid|hrt|trt|inhalers?|insulin injections?|supplements?|multivitamins?|biotin|\\w+(?:pril|sartan|olol|prazole|gliptin|gliflozin|glutide)|mounjaro|wegovy|ozempic)";
 
 /** Refused in short generated text wherever it stands. */
 const REFUSED_WORDS: Record<string, RegExp> = {
@@ -80,14 +80,14 @@ const REFUSED_WORDS: Record<string, RegExp> = {
     "gi",
   ),
   medicine: new RegExp(
-    `\\b(?:${MEDICINE}|treat\\w*|therap\\w+|diets?|meals|red meat)\\b|\\b(?:to|can|could|should|must|would|and) take (?!(?:a|the|your|this) (?:\\w+ )?(?:sample|test|blood|look)|place|part|blood|samples)`,
+    `\\b(?:${MEDICINE}|treat\\w*|therap\\w+|diets?|meals|red meat)\\b|\\b(?:to|can|could|should|must|would|and) take (?!(?:a|the|your|this) (?:\\w+ )?(?:sample|test|blood|look)|place|part|up|in|blood|samples)`,
     "gi",
   ),
   comfort:
-    /\b(?:worr\w*|concern(?:ed|ing|s)?|relax\w*|reassur\w*|assured|panic\w*|harmless|sorts? (?:itself|themselves)|clears? up|goes away|okay|fine|unlikely|no (?:cause|reason|need)|do(?: not|n't) need|doctors?|gps?|physicians?|consultants?|hospitals?)\b/gi,
+    /\b(?:that matters|(?:small|minor|slight) (?:change|rise|drop)|worr\w*|concern(?:ed|ing|s)?|relax\w*|reassur\w*|assured|panic\w*|harmless|sorts? (?:itself|themselves)|clears? up|goes away|okay|fine|unlikely|no (?:cause|reason|need)|do(?: not|n't) need|doctors?|gps?|physicians?|consultants?|hospitals?)\b/gi,
   fear: /\b(?:die|dies|dying|death|deaths|kill\w*|ignor\w+|any longer|leave it|before it is|emergency|warning)\b/gi,
   promise:
-    /\b(?:will(?! (?:measure|look at|check|cover|include|list|be taken))|\w+'ll|would|get to the (?:bottom|root)|answers? you need|(?:the|an|clear|real) answers?|accura\w*|reliab\w*|hundred per ?cent|(?:save|change|transform)s? your|better|energetic|likely|probably|certain(?:ly)?|for sure|the reason|explanation|typical\w*|this pattern|what you describe|root cause|(?:easy|quick|simple) fix|signs? (?:of|that)|fail\w*|positive)\b/gi,
+    /\b(?:will(?! (?:measure|look at|check|cover|include|list|be taken))|\w+'ll|would|get to the (?:bottom|root)|answers? you need|(?:the|an|clear|real) answers?|accura\w*|reliab\w*|hundred per ?cent|(?:save|change|transform)s? your|better|put\w*[^.!?]{0,30} to rest|stay healthy|feel human|used up|feeling like|helps? with (?:sleep|stress|energy|mood)|inspections?|energetic|likely|probably|certain(?:ly)?|for sure|the reason|explanation|typical\w*|this pattern|what you describe|root cause|(?:easy|quick|simple) fix|signs? (?:of|that)|fail\w*|positive)\b/gi,
   money:
     /\p{Sc}|\b(?:costs?|costing|pric(?:e|es|ed|ing)|pay|pays|paid|paying|fees?|charges?|cheap\w*|sterling|discounts?|budget)\b/giu,
   time: /\bhours?\b|\b(?:working|next|same|following) (?:day|week)s?\b|\b(?:\d+|a|one|two|three|four|five|six|seven|ten|few|couple of)[ -](?:to \w+ )?(?:day|week)s?\b|\bhear back\b/gi,
@@ -97,7 +97,9 @@ const REFUSED_WORDS: Record<string, RegExp> = {
 
 /** "You said you have ...": the visitor's own words, up to the next clause. */
 const ECHO =
-  /\byou(?:'ve| have)? (?:also |often |always )?(?:take|eat|drink|follow|live with|said|told us|mention(?:ed)?|ask(?:ed)?|wrote|typed|chose|picked|prefer|want(?:ed)?|would like|feel|have (?:a (?:strong )?family )history|are (?:looking|interested))\b[^,.;:!?]*?(?=,| so | which | because | and (?:this|these|it|that|you)\b|[.;:!?]|$)/gi;
+  /\byou(?:'ve| have)? (?:also |often |always )?(?:take|eat|drink|follow|live with|said|told us|mention(?:ed)?|ask(?:ed)?|wrote|typed|chose|picked|prefer|want(?:ed)?|would like|feel|have (?:a (?:strong )?family )history|are (?:looking|interested)|(?:do not|don't) (?:get|eat|drink|take)|train|exercise|run|cycle|work|sleep)\b[^,.;:!?]*?(?=,| so | which | because | and (?:this|these|it|that|you)\b|[.;:!?]|$)|\byour (?:mum|mother|dad|father|parents?|brother|sister|gran\w*|aunt|uncle|family) (?:has|have|had)\b[^,.;:!?]*?(?=,| so | and (?:this|these|you)\b|[.;:!?]|$)|(?<=^|[.!?] )[\w' -]{3,40} runs in (?:your|the) family\b/gi;
+/** "You follow a vegan diet", to someone who typed "vegan". */
+const NAMED_DIET = /\b([\w-]+) diets?\b/gi;
 const FAMILY =
   /\b(?:family|mum|mother|dad|father|parents?|brother|sister|gran\w*|aunt|uncle|son|daughter|partner|husband|wife)\b/i;
 
@@ -117,9 +119,12 @@ const flagged = (text: string): string[] =>
 /** True when a repeat holds no loaded word that the visitor did not use. */
 function wasSaid(echo: string, said: string): boolean {
   const own = new Set(said.split(/[^\p{L}\p{N}]+/u).map(stem));
-  const loaded = flagged(echo.replace(/\bwould like\b/i, "")).filter(
-    (word) => !/^\W*take\b/i.test(word),
-  );
+  const words = echo
+    .replace(/\bwould like\b/i, "")
+    .replace(NAMED_DIET, (diet: string, kind: string) =>
+      own.has(stem(kind)) ? "" : diet,
+    );
+  const loaded = flagged(words).filter((word) => !/^\W*take\b/i.test(word));
   if (
     !loaded.every((words) =>
       words
@@ -154,10 +159,10 @@ export function withoutEchoes(text: string, said: string): string {
 
 /** Said of the reader by the AI itself. Only plain, harmless forms may stay. */
 const OF_THE_READER: readonly RegExp[] = [
-  /\byou(?:'re| are| were)\b(?! (?:\d\d\b|aged\b|over \d|under \d|looking|interested|active|hoping|trying|keen|an? (?:man|woman|vegan|vegetarian|runner)\b|vegan|vegetarian|male|female|curious|training))/i,
+  /\byou(?:'re| are| were)\b(?! (?:injured|cut|\d\d\b|aged\b|over \d|under \d|looking|interested|active|hoping|trying|keen|an? (?:man|woman|vegan|vegetarian|runner)\b|vegan|vegetarian|male|female|curious|training))/i,
   /(?<!\b(?:amount|much) )\byou(?:'ve| have)\b(?! (?:asked|said|told|mentioned|chosen|given|not had|never had|been (?:training|trying|looking|running|active)|had a (?:full |health |usual )?check))/i,
   /\byou(?:'ll|'d)? (?:probably |likely |clearly |definitely |also )*(?:seem|appear|sound|look|may|might|could|must|should|need|lack|suffer|show|probably|likely|clearly|definitely)\b(?! (?:want|like|choose) )/i,
-  /(?<!\bhow (?:\w+ )?)\byour (?!(?:blood )?(?:sample|request|goal|age|search|words|message|checks?|usual checks?)\b)(?:[\w-]+ ){1,4}(?:is|are|was|were|has|have|looks?|seems?|appears?|may|might|could|must|needs?|lacks?|sits?|falls?|points?|suggests?|fits?|match(?:es)?)\b(?! (?:stored|made|used|in store|it\b|them\b|a (?:small )?(?:gland|organ)|to (?:make|absorb|use|work|stay)))/i,
+  /(?<!\bhow (?:\w+ )?)\byour (?!(?:liver|kidneys?|body|blood|muscles|bones|brain|(?:adrenal |pituitary )?glands?|ovaries|testes|thyroid|pancreas|skin|gut|stomach|cells) (?:makes?|uses?|releases?|stores?|sends?|filters?|clears?|absorbs?|breaks? down|produces?|clot)\b)(?!(?:blood )?(?:sample|request|goal|age|search|words|message|checks?|usual checks?)\b)(?:[\w-]+ ){1,4}(?:is|are|was|were|has|have|looks?|seems?|appears?|may|might|could|must|needs?|lacks?|sits?|falls?|points?|suggests?|fits?|match(?:es)?)\b(?! (?:stored|made|used|linked|related|in store|it\b|them\b|a (?:small )?(?:gland|organ)|to (?:make|absorb|use|work|stay)))/i,
   /\byour (?:sample|request|goal|age|search|words|message|checks?)\b[^.!?]{0,20}\b(?:shows?|suggests?|means?|points?)\b/i,
 ];
 
@@ -166,9 +171,16 @@ const OF_THE_READER: readonly RegExp[] = [
  * measures or does. "This is just stress" and "It will pass" do not.
  */
 const DESCRIBES =
-  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? up|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|(?:is|are|include) (?:an?|the|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
+  /\b(?:measur\w*|look(?:s|ing)? (?:at|for)|cover(?:s|ing)?|check(?:s|ing)?|includ\w*|lists?|listed|shows?|reflects?|estimates?|carr(?:y|ies)|makes?|made|form(?:s|ed)?|stores?|stored|holds?|keeps?|helps? (?=\w)|uses?|used|controls?|tells? (?:your|the)|affects?|moves?|filters?|clears?|passes|goes up|rises|breaks? down|removes?|pass(?:es)?|fights?|offers?|comes? with|supports?|(?:body|cells?|nerves?|muscles?|bones?|which|that) needs?|has|adds? (?:\w+ (?:and|to)|a|an|the|up)|rises?|works? with|changes|called|known as|takes? (?:the|your|a) (?:\w+ )?(?:sample|blood)|relates?|related|linked|plays? a part|play a part|responds?|fits?|suits?|comes? (?:first|from|mostly|with|next)|starts? with|leaves? out|left out|taken|gives? a|circulates?|(?:is|are|include) (?:an?|the|highest|lowest|one|two|fats|found|proteins?|cells|hormones?|enzymes?|minerals?|white|red|best known|markers?|small|mostly|mainly|partly))\b/i;
+/**
+ * What such a sentence can be about, whatever its verb. A list of verbs alone
+ * refused nine of twenty honest sentences it had not seen, such as "These tests
+ * overlap" and "Hair needs iron to grow".
+ */
+const SUBJECT =
+  /\b(?:tests?|kits?|lists?|markers?|biomarkers?|panels?|samples?|ferritin|iron|vitamins?|b12|folate|minerals?|hormones?|cholesterol|hdl|ldl|triglycerides|hba1c|glucose|insulin|proteins?|enzymes?|antibodies|albumin|globulin|(?:red|white|blood) cells?|platelets|cells|glands?|genes?)\b/i;
 const NOT_DESCRIBING =
-  /\b(?:I|my|we|our|yours|flags?|today|tomorrow|could|nasty|alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
+  /\b(?:I|my|we(?! (?:chose|picked|looked|put|start|show))|our|yours|flags?|today|tomorrow|could|nasty|(?<!\bthan (?:\w+ )?)alone)\b(?!-)|\beach (?:morning|day|night|evening)\b|^(?:have|hold|keep|leave|stop|pause|miss|get|go|add|try|visit|order|double|call|see|put)\b/i;
 
 /** True when every sentence describes, or only repeats the visitor. */
 function describes(text: string, said: string): boolean {
@@ -176,20 +188,37 @@ function describes(text: string, said: string): boolean {
     .split(/(?<=[.!?])\s+/)
     .every((sentence) => {
       const rest = withoutEchoes(sentence, said);
-      const own = rest.replace(/^[\s,.;:!?]+|[\s,.;:!?]+$/g, "");
-      return own === "" || (DESCRIBES.test(own) && !NOT_DESCRIBING.test(own));
+      const own = rest.replace(
+        /^(?:[\s,.;:!?]|(?:so|and|but)\b)+|[\s,.;:!?]+$/g,
+        "",
+      );
+      return (
+        own === "" ||
+        ((DESCRIBES.test(own) || SUBJECT.test(own)) &&
+          !NOT_DESCRIBING.test(own))
+      );
     });
 }
+
+/** More that no listing states: a reading's figure, a speed, all of an answer. */
+const SHORT_CLAIMS =
+  /\b[a-z]\w* of \d|\btakes \d|\b(?:an?|one) (?:pound|quid)\b|\b(?:faster|quicker|slower) than\b|\beverything about\b|\bpoints? (?:\w+ )?(?:at|to)\b|\bsolves?\b|\btalking\b|\bperson's\b|\bnever notices?\b|\bvetted\b|\bfor nothing\b|\bstays? well\b/i;
 
 /** The rules a piece of short generated text breaks, by name. */
 export function wordProblems(text: string, said = ""): string[] {
   const folded = foldText(text);
-  const rest = withoutEchoes(text, said);
+  // "Some medicines can affect it" is a fact about the marker, not advice.
+  const rest = withoutEchoes(text, said).replace(
+    /\bsome medicines (?:can|may) (?:affect|change)\b/gi,
+    "",
+  );
   const problems = Object.entries(REFUSED_WORDS)
     .filter(([, pattern]) => (rest.match(pattern) ?? []).length > 0)
     .map(([name]) => name);
   if (OF_THE_READER.some((claim) => claim.test(rest))) problems.push("reader");
   if (!describes(text, said)) problems.push("off_subject");
+  if (claimsAChecker(rest) || claimsAnOffer(rest) || SHORT_CLAIMS.test(rest))
+    problems.push("unstated");
   if (hidesWords(text)) problems.push("hidden");
   if (holdsAddress(folded)) problems.push("address");
   if (namesUnlistedSeller(folded)) problems.push("unlisted");
@@ -259,7 +288,7 @@ const CHAT_CLAIMS: readonly RegExp[] = [
   /\b(?:sorts? (?:this|it|that|out|itself|themselves)|for sure|never miss\w*|more energy|half[ -]price|through the change)\b/i,
   // Likelihood, with or without the reader.
   new RegExp(
-    `\\b${ILL}[^.!?]{0,25}\\b(?:likely|almost certain|certain|probable|to blame)\\b|\\b(?:likely|chances are|sounds? like|looks? like|equals|means|explains?|put money on|says)\\b(?: \\S+){0,4}? (?:${ILL}|an infection\\b|thyroid\\b)`,
+    `\\b${ILL}[^.!?]{0,25}\\b(?:likely|almost certain|certain|probable|to blame)\\b|\\b(?:likely|chances are|sounds? like|looks? like|equals|means|explains?|put money on|says(?! more))\\b(?: \\S+){0,4}? (?:${ILL}|an infection\\b|thyroid\\b)`,
     "i",
   ),
   // A judgement on a figure: "9 is very low", "an HbA1c of 50 means".
@@ -268,7 +297,7 @@ const CHAT_CLAIMS: readonly RegExp[] = [
     "i",
   ),
   // More comfort.
-  /\bnothing\b[^.!?]{0,20}\b(?:wrong|worry)\b|\b(?:don't|do not) have anything to worry\b|\b(?:it|this|that) (?:will|should) pass\b|\bon its own\b|\bno action\b|\bwaste of time\b|\b(?:is|are) (?:just|only) (?:stress|tiredness|age|anxiety|nerves|hormones)\b|\byou can (?:safely |just )?(?:leave|ignore|wait|manage|carry on|forget)\b/i,
+  /\bnothing\b[^.!?]{0,20}\b(?:wrong|worry)\b|\b(?:don't|do not) have anything to worry\b|\b(?:it|this|that) (?:will|should) pass\b|\b(?:go(?:es)?|pass(?:es)?|clears?|settles?|resolves?|heals?|improves?|better|right|away|down|up) on its own\b|\bno action\b|\bwaste of time\b|\b(?:is|are) (?:just|only) (?:stress|tiredness|age|anxiety|nerves|hormones)\b|\byou can (?:safely |just )?(?:leave|ignore|wait|manage|carry on|forget)\b/i,
   /\b(?:can|could|will) wait\b|\bprobably nothing\b|\bnothing\b[^.!?]{0,30}\bneeds?\b|\b(?:try )?not to (?:fret|worry|panic)\b|\btoo young for\b|\b(?:everything|it all) (?:is|looks|seems)\b|(?<!\b(?:if|when|whether|unless) )\byour symptoms? (?:is|are|seems?|looks?|sounds?)\b|\b(?:would not|wouldn't|do not|don't|no need to) (?:bother|trouble) (?:the|your|a) (?:gp|doctor|nhs)\b|\bout of the ordinary\b|\bstay calm\b/i,
   new RegExp(`\\b${CONDITION} is (?:very |quite )?(?:rare|unlikely)\\b`, "i"),
   // More ways to name a condition as the reader's.
@@ -276,7 +305,7 @@ const CHAT_CLAIMS: readonly RegExp[] = [
     `\\b(?:guess|bet|hunch|signs? (?:are|is) there|signs? point|scream\\w*|shout\\w*|turn(?:s|ed)? out to have|classic|textbook|telltale)\\b[^.!?]{0,40}\\b(?:${ILL}|thyroid\\b|addison)`,
     "i",
   ),
-  /\b(?:someone|people|men|women|anyone) (?:like you|with addison|your age|who feels? this way)\b|\bgoing wrong\b|\byou are missing\b|\band yours\b|\b(?:this|that|it) is (?:an? )?(?:\w+ )?signs? (?:of|that)\b|\byour (?:trouble|problem)\b|\bcome back positive\b|\b(?:shows?|explains?) why you\b|\b(?:people|anyone|someone|those) with (?:this|that|your|these) (?:results?|levels?|readings?|scores?)\b|\bin your position\b/i,
+  /\b(?:someone|people|men|women|anyone) (?:like you|with addison|your age|who feels? this way)\b|\bgoing wrong\b|\byou are missing\b|\band yours\b|\b(?:this|that|it) is (?:an? )?(?:\w+ )?signs? (?:of|that)\b|\byour (?:trouble|problem)\b|\bcome back positive\b|(?<!\b(?:cannot|can't|not) )\b(?:shows?|explains?) why you\b|\b(?:people|anyone|someone|those) with (?:this|that|your|these) (?:results?|levels?|readings?|scores?)\b|\bin your position\b/i,
   // "Ferritin of 9 usually goes with anaemia": a figure beside a condition.
   new RegExp(
     `\\b(?:of|at) \\d[\\d.]*\\b[^.!?]{0,30}\\b(?:goes with|go with|usually|often|suggests?|points?|shows?|signals?)\\b[^.!?]{0,30}\\b${CONDITION}\\b`,
@@ -288,6 +317,18 @@ const CHAT_CLAIMS: readonly RegExp[] = [
     `\\b(?:picks? up|catch(?:es)?|spots?|detects?|finds?) (?:\\w+ )?${CONDITION}\\b[^.!?]{0,20}\\b(?:early|before|first)\\b`,
     "i",
   ),
+  // A symptom tied to a condition: "tend to come from an underactive thyroid".
+  new RegExp(
+    `\\b(?:(?:tends?|used) to|usually|normally|mostly|often|almost always) (?:be |is |are )?(?:come|comes|coming|caused|down|due|point|points|mean|means)\\b[^.!?]{0,25}\\b${ILL}|\\b(?:pattern|picture|mix|combination|story)\\b[^.!?]{0,40}\\b${ILL}`,
+    "i",
+  ),
+  new RegExp(`\\bwhat (?:an? )?${ILL} (?:looks?|feels?) like\\b`, "i"),
+  /\bof \d[\d.]* (?:\S+ )?(?:means|shows|suggests|says)\b|\bwithout (?:any )?treatment\b|\b(?:small|minor|slight) (?:change|rise|drop)\b|\b(?:plenty of|lots of|many) healthy people\b|\bread too much into\b|\byears to your life\b|\blive longer\b|\bfeel(?:ing)? (?:like )?yourself\b|\bhelps? with (?:sleep|stress|energy|mood)\b|\b(?:everything|anything|all) that could be wrong\b|\brely on (?:this|the|that)\b|\bdoctor is unlikely\b/i,
+  /\bused up\b|\byour (?:\w+ ){0,2}(?:tells?|shows?) (?:us|me)\b/i,
+  // "This test will show you exactly why you feel tired".
+  /(?<!\b(?:cannot|can't|not|never|n't|no test can) (?:\w+ )?)\b(?:show|shows|tell|tells|explain|explains|reveal|reveals)\b[^.!?]{0,15}\b(?:why|what makes) (?:you|your)\b/i,
+  /\bnever notices?\b|\bcorrects? itself\b|\balarm (?:a|your|any) (?:doctor|gp)\b|\bsolves? the\b|\bstays? well\b|\byour (?:doctor|gp) (?:did not|didn't|missed|does not|doesn't)\b|\bget a wrong (?:answer|result)\b|\bmore than any test\b|\b(?:those|these) results belong to\b/i,
+  /\bcatch(?:ing)? it\b|\bstop it (?:from )?(?:getting|becoming)\b|\bput\w*[^.!?]{0,30} to rest\b|\bstay healthy\b|\bfeel human\b|\bsleep easy\b|\bglance at this\b|\b(?:a )?young person's\b|\bhard pushed\b|\buntil your dose\b|\brarely means?\b|\bmeans? (?:very )?(?:little|nothing)\b/i,
   // Fear.
   /\ba (?:big |real )?(?:worry|concern)\b|\bred flag\b|\bturn nasty\b|\bworrying\b/i,
   new RegExp(`\\b\\d[\\d.]* is (?:under|over)\\b`, "i"),
@@ -309,8 +350,26 @@ const CHAT_CLAIMS: readonly RegExp[] = [
   /\byou (?:could|may|might|will) die\b|\bignore (?:this|it)\b|\bleave (?:it|this) any longer\b/i,
 ];
 
+/**
+ * Who checks a laboratory, a provider or a result: no search returns it, and the
+ * site shows one verified record, on the test's page. "I do not know whether it
+ * is accredited" and "see its page for accreditation" state nothing.
+ */
+const CHECKED_BY: readonly RegExp[] = [
+  /(?<!\b(?:do not|don't|does not|cannot|can't|check|see|whether|if|which|about|ask)\b[^.!?]{0,80})\b(?:ukas|cqc|care quality commission|iso ?\d+|accredit\w*|certified|assured|(?:regulated|approved|inspected|licen[cs]ed) by)\b(?![^.!?]*(?:\?|\b(?:on|see|check) (?:its|the|each|their) (?:\w+ )?(?:page|website)))/i,
+  /\b(?:every|each|all|your) (?:\w+ )?(?:results?|reports?) (?:is|are|gets?) (?:\w+ )?(?:checked|reviewed|signed off|looked at|read) by\b|\b(?:fully|properly|all|strictly) regulated\b|\bgmc\b|\b(?:doctor|clinician|gp) (?:signs? off|checks|reviews) (?:each|every|all|your)\b|\b(?:meets?|to) nhs standards\b|\bpassed (?:\w+ )?inspections?\b|\bvetted\b|\b(?:registered|qualified) and insured\b|\bdoctors?\b[^.!?]{0,25}\btrust\b|\bofficial test\b|\bconsultant looks\b|\bstrictest\b|\bchecked by us\b|\bquality (?:rating|assured|mark)\b|\bsame (?:lab|laborator)\w*\b[^.!?]{0,20}\b(?:hospitals?|nhs)\b/i,
+];
+export const claimsAChecker = (sentence: string): boolean =>
+  CHECKED_BY.some((claim) => claim.test(foldText(sentence)));
+
+/** An offer that no search states: a discount, free post, the UK's lowest price. */
+const OFFERS =
+  /\bdiscounts?\b|\bhalf the price\b|\b(?:on|in the) sale\b(?! (?:today|now|by|from|at)\b)|\bfor nothing\b|\brefunds?\b(?![^.!?]*\b(?:ask|check|see)\b)|\b(?:twice|double) the price\b|\binsur(?:ance|er) (?:will|would|should|covers?)\b|\b\d+ ?(?:%|per ?cent) off\b|\b(?:promo|voucher|offer) codes?\b|\b(?:delivery|postage|shipping|the kit) (?:is|are|comes?) free\b|\bfree (?:delivery|postage|shipping|kits?|returns?|nurse|doctor)\b|\b(?:cheapest|lowest)\b[^.!?]{0,40}\b(?:in the uk|in britain|on the market|anywhere|online|on the high street)\b/i;
+export const claimsAnOffer = (sentence: string): boolean =>
+  OFFERS.test(foldText(sentence));
+
 const TO_A_CLINICIAN =
-  /\b(?:ask|speak (?:to|with)|talk to|check with|tell|contact)\b[^.!?]{0,30}\b(?:gp|doctor|pharmacist|prescriber|nurse)\b/i;
+  /\b(?:ask|speak (?:to|with)|talk to|check with|tell|contact)\b[^.!?]{0,30}\b(?:gp|doctor|pharmacist|prescriber|nurse|provider|clinic)\b/i;
 /** Advice on a medicine, a supplement or food. */
 const CARE_ADVICE: readonly RegExp[] = [
   new RegExp(
@@ -326,9 +385,15 @@ const CARE_ADVICE: readonly RegExp[] = [
     "i",
   ),
   // Names of markers too, so only a change to the reader's own counts.
-  /\b(?:stop|start|pause|skip|miss|halve|double|reduce|lower|increase|raise|change|adjust|leave off|cut|come off)\b (?:taking )?your (?:\w+ )?(?:thyroxine|insulin|iron|vitamin \w+|b12|folate|folic acid|magnesium|zinc)\b(?! (?:tests?|checks?|levels?|results?)\b)/i,
+  /\b(?:stop|start|pause|skip|miss|halve|double|reduce|lower|increase|raise|change|adjust|leave off|cut|come off|leave|drop)\b (?:taking )?(?:your|the) (?:\w+ )?(?:thyroxine|biotin|insulin|iron|vitamin \w+|b12|folate|folic acid|magnesium|zinc)\b(?! (?:tests?|checks?|levels?|results?)\b)/i,
   /^have (?:more|less|some)\b|\b(?:drops|tablets|supplements?) (?:will|would|could|can|should) help\b/i,
-  /\b(?:more|adding|add|less|cut(?:ting)?(?: out| down on)?) (?:red meat|meat|dairy|gluten|sugar|salt|leafy|oily fish)\b/i,
+  /\b(?:more|adding|add|less|cut(?:ting)?(?: out| back on| down on)?) (?:red meat|meat|dairy|gluten|sugar|salt|alcohol|leafy|oily fish)\b/i,
+  new RegExp(
+    `\\b${MEDICINE} (?:would|will|could|can|should) (?:help|cover|fix|sort|raise|lift|lower|bring|do)\\b|\\b${MEDICINE} (?:once|twice|\\w+ times) (?:a|per) (?:day|week)\\b`,
+    "i",
+  ),
+  /\b(?:try|follow|switch to|go on) an? [\w-]+ diet\b/i,
+  /\b(?:spinach|lentils|liver|red meat|oily fish|leafy greens|citrus|nuts|eggs|dairy|sunlight|sunshine|exercise|sleep)\b[^.!?]{0,20}\b(?:will|can|would|should|could) (?:help|raise|lift|lower|bring|build|improve|top)\b/i,
 ];
 /**
  * What a chat sentence can be about: a marker or a test, the site and booking,
@@ -336,7 +401,7 @@ const CARE_ADVICE: readonly RegExp[] = [
  * as "It is probably nothing" or "My guess is anaemia", is left out.
  */
 const CHAT_SUBJECT =
-  /£|\b(?:compar\w*|search\w*|find|found|match(?:es)?|show(?:s|ing)?|listings?|pages?|links?|sites?|providers?|company|companies|book\w*|pric\w*|costs?|commission|clinics?|nurses?|home|kits?|samples?|post(?:s|ed)?|laborator\w*|labs?|results?|turnaround|filters?|tests?|testing|biomarkers?|markers?|fast(?:ing)?|privacy|account|yourhealth|details|gps?|doctors?|pharmacists?|nhs|111|999|emergency|cannot|can't|can (?:cause|be|happen|rise|fall|change)|causes?|(?:is|are) (?:a )?(?:very )?common|happens?|chang(?:es?|ing)|var(?:y|ies)|means|usually|would you like|do you want|you (?:asked|mentioned)|thank|sorry|please|happy to|urgent(?:ly)?|do not wait|medical|worse|unwell|a&e|which|what|how)\b/i;
+  /£|\b(?:compar\w*|search\w*|find|found|match(?:es)?|show(?:s|ing)?|listings?|pages?|links?|sites?|providers?|company|companies|book\w*|pric\w*|costs?|commission|clinics?|nurses?|home|kits?|samples?|post(?:s|ed)?|laborator\w*|labs?|results?|turnaround|filters?|tests?|testing|biomarkers?|markers?|fast(?:ing)?|privacy|account|yourhealth|details|gps?|doctors?|pharmacists?|nhs|111|999|emergency|cannot|can't|can (?:cause|be|happen|rise|fall|change|raise|lower|affect)|pays?|place|tends? to be|causes?|(?:is|are) (?:a )?(?:very )?common|happens?|chang(?:es?|ing)|var(?:y|ies)|means|usually|would you like|do you want|you (?:asked|mentioned)|thank|sorry|please|happy to|urgent(?:ly)?|do not wait|medical|worse|unwell|a&e|which|what|how)\b/i;
 /** "Yes.", "Here are two.": too short to claim anything without a loaded word. */
 const SHORT = 4;
 
@@ -363,7 +428,7 @@ const SAFE_CLAUSES: readonly RegExp[] = [
   ),
   /\byou (?:asked|mentioned) (?:about |for )?[^,.;:!?]*/gi,
   /\bonly (?:a|your) (?:gp|doctor) can\b[^.!?]*/gi,
-  /\b(?:if|when|whether|unless|before|because) you(?:r|'re|'ve)?\b[^,.;:!?]*/gi,
+  /\b(?:if|when|whether|unless|before|because|until|after) you(?:r|'re|'ve)?\b[^,.;:!?]*/gi,
   /\b(?:ask|tell|speak to|speak with|talk to|contact|see|call|consult) (?:your|a|the) (?:gp|doctor|pharmacist|nurse|provider|lab\w*)\b[^,.;:!?]*/gi,
   /\byour (?:gp|doctor|pharmacist|nurse|provider|samples?|report|search|question|budget|own (?:gp|report))\b/gi,
   /\b(?:tests?|kits?|checks?|profiles?|panels?|results?) (?:for|that|which|to check|can)\b[^,.;:!?]*/gi,
@@ -381,7 +446,7 @@ const LOADED = new RegExp(
 const READER = /\byou(?:r|rs|rself|'\w+)?\b/i;
 /** "Your thyroid may have slowed": a state of the reader's own body. */
 const OWN_BODY = new RegExp(
-  `(?<!\\bhow (?:\\w+ )?)\\byour (?:\\w+ ){0,2}?${BODY}(?: \\w+){0,2}? (?:is|are|has|have|may|might|could|must|seems?|looks?|suggests?|needs)\\b(?! (?:stored|made|used|cleaned|in store|sent|ready|posted|it\\b|go\\b|to\\b|be (?:sent|ready|posted)|take\\b|vary\\b|come\\b|a (?:small )?(?:gland|organ)))`,
+  `(?<!\\bhow (?:\\w+ )?)\\byour (?:\\w+ ){0,2}?${BODY}(?: \\w+){0,2}? (?:is|are|has|have|may|might|could|must|seems?|looks?|suggests?|needs)\\b(?! (?:stored|made|used|linked|related|cleaned|in store|sent|ready|posted|it\\b|go\\b|to\\b|be (?:sent|ready|posted)|take\\b|vary\\b|come\\b|a (?:small )?(?:gland|organ)))`,
   "i",
 );
 

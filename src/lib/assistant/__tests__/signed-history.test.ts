@@ -29,6 +29,49 @@ describe("signed assistant history", () => {
       "user",
     ]);
   });
+  it("keeps a chat about a child so, past the messages it keeps", async () => {
+    const said = (text: string) => ({
+      ...user,
+      parts: [{ type: "text", text }],
+    });
+    const about = async (raw: unknown[]) => {
+      const result = await sanitiseSignedHistory(raw, secret);
+      return "messages" in result && result.aboutUnder18;
+    };
+    const child = said("An iron test for my 5 year old?");
+    const more = Array.from({ length: 30 }, () => said("How much is it?"));
+    expect(await about([child, ...more])).toBe(true);
+    // Another wording does not end it, whoever the test is then said to be for.
+    for (const next of ["for me please", "And one for me? I am 40."])
+      expect(await about([child, said(next)]), next).toBe(true);
+    expect(await about(more)).toBe(false);
+
+    // A page that sends only the newest messages still sends the signed mark.
+    const marked = {
+      ...(await reply()),
+      metadata: {
+        historyProof: await signAssistantReply(
+          secret,
+          "a",
+          ["Previous reply"],
+          Date.now(),
+          true,
+        ),
+      },
+    };
+    expect(await about([marked, ...more])).toBe(true);
+    const { under18: _, ...unmarked } = marked.metadata.historyProof;
+    for (const historyProof of [
+      unmarked,
+      { ...(await reply()).metadata.historyProof, under18: true },
+    ])
+      expect(
+        await sanitiseSignedHistory(
+          [{ ...marked, metadata: { historyProof } }, user],
+          secret,
+        ),
+      ).toEqual({ error: 400, reason: "invalid_assistant_reply" });
+  });
   it("rejects unsigned assistant replies", async () => {
     const result = await sanitiseSignedHistory(
       [
