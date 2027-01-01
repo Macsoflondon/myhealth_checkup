@@ -814,7 +814,7 @@ const categoryContent: Record<string, CategoryContent> = {
       {
         question: "What does CA125 test for?",
         answer:
-          "CA125 is a protein that often rises with ovarian cancer. Endometriosis, pregnancy and periods can raise it too. Doctors use it when symptoms suggest ovarian cancer. In a UK trial, screening women with it did not save lives.",
+          "CA125 is a protein that often rises with ovarian cancer. Endometriosis, pregnancy and periods can raise it too. Doctors use it when symptoms suggest ovarian cancer. In a UK trial, screening women with it did not cut deaths from ovarian cancer.",
       },
       {
         question: "How often should I test cancer markers?",

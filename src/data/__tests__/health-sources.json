@@ -953,7 +953,7 @@
   },
   {
     "file": "src/data/categoryContent.ts",
-    "text": "In a UK trial, screening women with it did not save lives.",
+    "text": "In a UK trial, screening women with it did not cut deaths from ovarian cancer.",
     "source": "https://www.cancerresearchuk.org/about-cancer/ovarian-cancer/getting-diagnosed/screening",
     "body": "Cancer Research UK",
     "read": "2027-01-01",
@@ -1441,7 +1441,7 @@
   },
   {
     "file": "src/pages/CancerBiomarkersReferencePage.tsx",
-    "text": "In a UK trial, screening women with it did not save lives",
+    "text": "In a UK trial, screening women with it did not cut deaths from ovarian cancer",
     "source": "https://www.cancerresearchuk.org/about-cancer/ovarian-cancer/getting-diagnosed/screening",
     "body": "Cancer Research UK",
     "read": "2027-01-01",

@@ -80,7 +80,7 @@ const biomarkerData = [
       "A raised result leads to an ultrasound scan of the tummy and pelvis",
     ],
     limitations: [
-      "In a UK trial, screening women with it did not save lives",
+      "In a UK trial, screening women with it did not cut deaths from ovarian cancer",
       "Endometriosis, pelvic inflammatory disease, pregnancy and periods can raise it",
       "Normal CA-125 doesn't rule out ovarian cancer",
     ],
