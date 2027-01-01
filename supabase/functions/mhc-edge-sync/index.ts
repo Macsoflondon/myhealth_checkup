@@ -32,6 +32,7 @@ import {
 import { readRetired } from "../_shared/scrape/listing-writes.ts";
 import {
   type PricePair,
+  priceRefused,
   pricesInDoubt,
   sameNameKey,
 } from "../_shared/scrape/listing-rules.ts";
@@ -364,6 +365,20 @@ Deno.serve(
           .map(({ row }) => row),
       );
       for (const { row, match } of read) {
+        const refused =
+          match && priceRefused({ held: match.price, next: Number(row.price) });
+        if (refused) {
+          review.add({
+            kind: "price",
+            message: refused,
+            url: String(row.url),
+            test_id: match.id,
+            test_name: match.test_name,
+          });
+          if (comingBack.includes(match))
+            comingBack.splice(comingBack.indexOf(match), 1);
+          continue;
+        }
         if (
           match?.["gp_review_included"] != null &&
           row["gp_review_included"] === null &&

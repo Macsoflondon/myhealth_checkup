@@ -2029,3 +2029,41 @@ Deno.test(
     assertEquals(result.log["status"], "success");
   },
 );
+
+Deno.test(
+  "one absurd Medical Diagnosis price is left for a person",
+  async () => {
+    const ids = ["a", "b", "c"];
+    const result = await run(
+      ids.map((slug) => ({
+        slug,
+        markers: ["Ferritin"],
+        extra: { price: 90 },
+      })),
+      Object.fromEntries(
+        ids.map((slug) => [
+          slug,
+          productPage(
+            slug,
+            ["Ferritin"],
+            "instock",
+            slug === "b" ? "9000.00" : "95.00",
+          ),
+        ]),
+      ),
+    );
+    assertEquals(
+      ids.map((id) => result.row(id)["price"]),
+      [95, 90, 95],
+    );
+    const items = (result.log["metadata"] as FakeRow)[
+      "review_items"
+    ] as FakeRow[];
+    assertEquals(
+      items.flatMap((item) =>
+        item["kind"] === "price" ? [item["test_id"]] : [],
+      ),
+      [result.row("b")["id"]],
+    );
+  },
+);

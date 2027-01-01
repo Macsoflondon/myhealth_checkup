@@ -22,6 +22,7 @@ import { productPicture, sharedPictures } from "./listing-image.ts";
 import {
   NEW_PRICE_IN_DOUBT,
   newPriceInDoubt,
+  priceRefused,
   pricesInDoubt,
   type Rename,
   sameNameKey,
@@ -882,6 +883,18 @@ export async function runStoreSync(run: StoreRun): Promise<{
       check.notCompared(row, "the price in the feed is in doubt");
       continue;
     }
+    const refused = priceRefused({ held: row.price, next: test.price });
+    if (refused) {
+      check.notCompared(row, "the price in the feed is in doubt");
+      review.add({
+        kind: "price",
+        message: refused,
+        url: test.url,
+        test_id: row.id,
+        test_name: row.test_name,
+      });
+      continue;
+    }
     const columns = columnsFor(row, test, test.price);
     const before = Number(row.price);
     if (before > 0 && Math.abs(test.price - before) / before > LARGE_PRICE_MOVE)
@@ -1082,6 +1095,18 @@ export async function runStoreSync(run: StoreRun): Promise<{
         message: `Not added at £${test.price}: ${NEW_PRICE_IN_DOUBT}.`,
         url: test.url,
         test_name: test.title,
+      });
+      continue;
+    }
+    const refused = row && priceRefused({ held: row.price, next: test.price });
+    if (refused) {
+      skip("its price is too far from the one we hold");
+      review.add({
+        kind: "price",
+        message: refused,
+        url: test.url,
+        test_id: row.id,
+        test_name: row.test_name,
       });
       continue;
     }

@@ -32,6 +32,7 @@ import {
 import { HeldPrices } from "../_shared/scrape/held-prices.ts";
 import {
   notATestTitle,
+  priceRefused,
   type Rename,
   sameNameKey,
 } from "../_shared/scrape/listing-rules.ts";
@@ -275,11 +276,20 @@ Deno.serve(
       const { price } = product;
       prices.take(row.price, price, {
         write: () => store(row, product, price, url),
-        leave: () =>
+        leave: (why) => {
           check.notCompared(
             { ...row, url },
             "the price on the page is in doubt",
-          ),
+          );
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+        },
       });
     };
 
@@ -608,8 +618,21 @@ Deno.serve(
         });
         continue;
       }
-      outcome.read();
       const [row] = before;
+      const refused =
+        row && priceRefused({ held: row.price, next: product.price });
+      if (refused) {
+        skip(product.name, "its price is too far from the one we hold");
+        review.add({
+          kind: "price",
+          message: refused,
+          url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+        continue;
+      }
+      outcome.read();
       const needsSection = !row || !row.source_section;
       const facts = factsOf(
         product,

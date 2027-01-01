@@ -678,3 +678,50 @@ Deno.test(
     ]);
   },
 );
+
+Deno.test(
+  "one absurd EDGE price is not written, and the test stays listed",
+  async () => {
+    const { tests, runs, status, database } = await run(
+      {
+        [RUNNER]: productPage("Male Runners", "£12900"),
+        [REDS]: productPage("RED-S", "£129"),
+        [NEW]: productPage("New", "£99"),
+      },
+      [
+        stored(RUNNER, { is_active: false }),
+        stored(REDS),
+        stored(NEW, { price: 99 }),
+      ],
+      undefined,
+      {
+        changes: [
+          {
+            provider_id: PROVIDER,
+            provider_test_id: RUNNER,
+            change_type: "delisted_auto",
+            created_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+      },
+    );
+    assertEquals(status, 200);
+    assertEquals(
+      tests.map((row) => [row["price"], row["is_active"]]),
+      [
+        [100, false],
+        [129, true],
+        [99, true],
+      ],
+    );
+    // It did not come back, so no record says so.
+    assertEquals(database.tables["product_change_log"]?.length, 1);
+    const items = (runs[0]?.["metadata"] as FakeRow)[
+      "review_items"
+    ] as FakeRow[];
+    assertEquals(
+      items.map((item) => [item["kind"], item["test_id"]]),
+      [["price", RUNNER]],
+    );
+  },
+);

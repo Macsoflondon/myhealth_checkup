@@ -12,18 +12,22 @@ import {
   NEW_PRICE_IN_DOUBT,
   newPriceInDoubt,
   type PricePair,
+  priceRefused,
   pricesInDoubt,
 } from "./listing-rules.ts";
 import type { RunOutcome } from "./run-outcome.ts";
 
 interface HeldWrite {
   write: () => Promise<void>;
-  /** Called instead when the prices of the run are in doubt. */
-  leave?: () => void;
+  /**
+   * Called instead when the prices of the run are in doubt, or with a sentence
+   * for a person when only this one is.
+   */
+  leave?: (why?: string) => void;
 }
 
 export class HeldPrices {
-  private held: HeldWrite[] = [];
+  private held: Array<HeldWrite & { refused: string | null }> = [];
   private readonly pairs: PricePair[] = [];
   /** Why no price of this run is written, once settle() has decided. */
   doubt: string | null = null;
@@ -54,8 +58,9 @@ export class HeldPrices {
   }
 
   take(stored: unknown, next: number, held: HeldWrite): void {
-    this.pairs.push({ held: stored, next });
-    this.held.push(held);
+    const pair = { held: stored, next };
+    this.pairs.push(pair);
+    this.held.push({ ...held, refused: priceRefused(pair) });
   }
 
   /**
@@ -84,6 +89,8 @@ export class HeldPrices {
   private async run(): Promise<void> {
     const { held } = this;
     this.held = [];
-    for (const { write } of held) await write();
+    for (const { write, leave, refused } of held)
+      if (refused) leave?.(refused);
+      else await write();
   }
 }

@@ -587,8 +587,17 @@ Deno.serve(
       };
       prices.take(listed.price, price, {
         write,
-        leave: () =>
-          check.notCompared(listed, "the price on the page is in doubt"),
+        leave: (why) => {
+          check.notCompared(listed, "the price on the page is in doubt");
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: listed.id,
+              test_name: listed.test_name,
+            });
+        },
       });
     }
     if (await prices.settle(outcome)) for (const add of newcomers) await add();

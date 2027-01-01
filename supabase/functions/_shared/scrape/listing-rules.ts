@@ -149,6 +149,17 @@ const FEW_PRICES = 3;
 /** Pounds and pence are 100 times apart: so few tests need no more proof. */
 const PLAINLY_ANOTHER_UNIT = 50;
 
+/**
+ * Why the price of this one test is not written in a run whose other prices are
+ * right, or null when it may be. No product sells for fifty times more or less
+ * than it did: the provider made a slip, or we read another amount.
+ */
+export function priceRefused(pair: PricePair): string | null {
+  return timesApart(pair) > PLAINLY_ANOTHER_UNIT
+    ? `The provider's price went from £${Number(pair.held)} to £${pair.next}. That is too far to be right, so it was not written. Check the page.`
+    : null;
+}
+
 /** A stored price and the one a run read for the same test. */
 export interface PricePair {
   held: unknown;
@@ -192,16 +203,17 @@ function oneAmountForAll(
  * Why none of these prices is written, or null when they may be. Two things
  * put a run in doubt: most tests moved to one amount, or more than half of the
  * prices look like another unit, and they are more than three or each of them
- * is plainly one.
+ * is plainly one. More than three that plainly are one need no majority.
  */
 export function pricesInDoubt(read: readonly PricePair[]): string | null {
   const same = oneAmountForAll(read);
   if (same)
     return `${same.tests} of ${read.length} tests with different prices now all read as £${same.amount}: we may be reading another amount on the page, so no price was written and no test was added`;
   const moved = read.map(timesApart).filter((times) => times > OTHER_UNIT);
-  return moved.length > read.length / 2 &&
-    (moved.length > FEW_PRICES ||
-      moved.every((times) => times > PLAINLY_ANOTHER_UNIT))
+  const plain = moved.filter((times) => times > PLAINLY_ANOTHER_UNIT).length;
+  return plain > FEW_PRICES ||
+    (moved.length > read.length / 2 &&
+      (moved.length > FEW_PRICES || plain === moved.length))
     ? `${moved.length} of ${read.length} prices are over ${OTHER_UNIT} times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added`
     : null;
 }

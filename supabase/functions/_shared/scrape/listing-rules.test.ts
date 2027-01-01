@@ -2,6 +2,7 @@ import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   automaticallyRetired,
   notATestTitle,
+  priceRefused,
   pricesInDoubt,
   providerRename,
   sameNameKey,
@@ -158,6 +159,25 @@ Deno.test("prices in another unit are seen in both directions", () => {
       `${held} to ${next}`,
     );
 });
+
+Deno.test(
+  "one price in another unit is refused, and four put a run in doubt",
+  () => {
+    const right = pairs(100, 49, 45);
+    assertEquals(
+      priceRefused({ held: "49.00", next: 4900 }),
+      "The provider's price went from £49 to £4900. That is too far to be right, so it was not written. Check the page.",
+    );
+    assertEquals(typeof priceRefused({ held: 49, next: 0.49 }), "string");
+    assertEquals(priceRefused({ held: 10, next: 500 }), null);
+    assertEquals(priceRefused({ held: null, next: 4900 }), null);
+    assertEquals(pricesInDoubt([...pairs(3, 49, 4900), ...right]), null);
+    assertEquals(
+      typeof pricesInDoubt([...pairs(4, 49, 4900), ...right]),
+      "string",
+    );
+  },
+);
 
 Deno.test(
   "one amount for most tests is doubted, unless they cost about the same before",

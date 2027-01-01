@@ -1875,3 +1875,51 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "one absurd price in a feed is not written, nor brings a hidden test back",
+  async () => {
+    const at = (id: string, price: string) =>
+      medichecks(id, [KIT, BLOOD, "info_biomarkers_2"], {
+        variants: [{ title: "Default Title", price, available: true }],
+      });
+    const result = await run(
+      "medichecks",
+      [at("a", "4900.00"), at("b", "45.00"), at("off", "4900.00")],
+      [
+        stored("a", "medichecks"),
+        stored("b", "medichecks"),
+        stored("off", "medichecks", { is_active: false }),
+      ],
+      {
+        page: 1,
+        changes: [
+          {
+            provider_id: "medichecks",
+            provider_test_id: "off",
+            change_type: "delisted_auto",
+            created_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+      },
+    );
+    assertEquals(
+      ["a", "b", "off"].map((id) => [
+        result.row(id)["price"],
+        result.row(id)["is_active"],
+      ]),
+      [
+        [49, true],
+        [45, true],
+        [49, false],
+      ],
+    );
+    assertEquals(result.status, "success");
+    assertEquals(
+      (
+        (result.log["metadata"] as FakeRow)["review_items"] as FakeRow[]
+      ).flatMap((item) => (item["kind"] === "price" ? [item["test_id"]] : [])),
+      ["a", "off"],
+    );
+  },
+);

@@ -1001,7 +1001,17 @@ Deno.serve(
       };
       prices.take(row.price, price, {
         write,
-        leave: () => notCompared("the price on the page is in doubt"),
+        leave: (why) => {
+          notCompared("the price on the page is in doubt");
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+        },
       });
     }
     await prices.settle(outcome);

@@ -744,3 +744,37 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "one absurd price among right ones is not written, and a person is told",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const result = await run(
+      ids.map((id) => storedTest(id, id, `Test ${id}`)),
+      Object.fromEntries([
+        ["/product-category/all", listing(...ids)],
+        ...ids.map((id) => [
+          `/product/${id}`,
+          productPage(`Test ${id}`, id === "c" ? "0.39" : "45.00"),
+        ]),
+      ]),
+    );
+    assertEquals(
+      ids.map((id) => result.row(id)["price"]),
+      [45, 45, 39, 45, 45],
+    );
+    assertEquals("last_validated_at" in result.row("c"), false);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[])
+        .filter((item) => item["kind"] === "price")
+        .map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "c",
+          "The provider's price went from £39 to £0.39. That is too far to be right, so it was not written. Check the page.",
+        ],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+  },
+);

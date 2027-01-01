@@ -925,3 +925,24 @@ Deno.test(
     );
   },
 );
+
+Deno.test("one absurd price at Randox is left for a person", async () => {
+  const ids = ["home/a", "home/b", "home/c"];
+  const result = await run(
+    ids.map((id) => storedTest(id, id)),
+    ids,
+    Object.fromEntries(
+      ids.map((id) => [id, page(id, { price: id === "home/b" ? 4000 : 46 })]),
+    ),
+  );
+  assertEquals(
+    ids.map((id) => result.row(id)["price"]),
+    [46, 40, 46],
+  );
+  assertEquals(
+    (result.metadata["review_items"] as FakeRow[]).flatMap((item) =>
+      item["kind"] === "price" ? [item["test_id"]] : [],
+    ),
+    ["home/b"],
+  );
+});
