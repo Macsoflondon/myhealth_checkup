@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -125,6 +132,102 @@ describe("the security scan gate", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  /**
+   * Runs the job's two steps as GitHub does, with a stand-in for curl, and
+   * returns all that leaves the job: what it prints and the file it uploads.
+   */
+  const runJob = (findings: unknown[], answer: Record<string, unknown>) => {
+    const dir = mkdtempSync(join(tmpdir(), "scan-job-"));
+    try {
+      for (const folder of ["bin", "temp", "work/scripts"])
+        mkdirSync(join(dir, folder), { recursive: true });
+      const id = "00000000-0000-4000-8000-000000000001";
+      writeFileSync(
+        join(dir, "answer"),
+        JSON.stringify({ snapshot_id: id, ...answer }),
+      );
+      writeFileSync(join(dir, "stored"), JSON.stringify([{ id, findings }]));
+      writeFileSync(
+        join(dir, "bin/curl"),
+        `#!/bin/bash
+for ((i = 1; i <= $#; i++)); do [ "\${!i}" = -o ] && j=$((i + 1)) && out="\${!j}"; done
+case "$*" in
+  *functions/v1/security-scan-snapshot*) cp "${dir}/answer" "$out" ;;
+  *) cp "${dir}/stored" "$out"; printf 200 ;;
+esac
+`,
+        { mode: 0o755 },
+      );
+      for (const script of [
+        "check-security-scan.mjs",
+        "security-scan-baseline.json",
+      ])
+        copyFileSync(`scripts/${script}`, join(dir, "work/scripts", script));
+      // The key's form has its own check.
+      writeFileSync(
+        join(dir, "work/scripts/check-supabase-service-key.mjs"),
+        "",
+      );
+      const steps = readFileSync(".github/workflows/security-scan.yml", "utf8")
+        .split(/^ {2}supabase-advisor:$/m)[1]!
+        .split(/^ {8}run: \|$/m)
+        .slice(1)
+        .map((step) => step.split(/^ {0,9}\S/m)[0]!.replace(/^ {10}/gm, ""));
+      expect(steps).toHaveLength(2);
+      let printed = "";
+      let status: number | null = 0;
+      for (const step of steps) {
+        if (status !== 0) break;
+        const done = spawnSync("bash", ["-eo", "pipefail", "-c", step], {
+          cwd: join(dir, "work"),
+          encoding: "utf8",
+          env: {
+            ...process.env,
+            PATH: `${dir}/bin:${process.env["PATH"]}`,
+            RUNNER_TEMP: join(dir, "temp"),
+            SUPABASE_URL: "https://project.example.test",
+            SUPABASE_SERVICE_ROLE_KEY: "made-up-key",
+          },
+        });
+        status = done.status;
+        printed += `${done.stdout}${done.stderr}`;
+      }
+      printed += readFileSync(join(dir, "work/scan.json"), "utf8");
+      return { status, printed };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it("lets no finding's name and no key out of the job, which fails", () => {
+    const { status, printed } = runJob(
+      [finding("rls_disabled:public.members", "error")],
+      {
+        total_findings: 1,
+        error_count: 1,
+        warn_count: 0,
+        diff: { added: ["rls_disabled:public.members"] },
+      },
+    );
+    expect(status).toBe(1);
+    expect(printed).toContain("1 finding nobody has accepted (1 at error");
+    expect(printed).not.toMatch(/members|rls_disabled|made-up-key/);
+  });
+
+  it("passes the same way when every finding is accepted", () => {
+    const keys = Object.keys(baseline.accepted);
+    const { status, printed } = runJob(
+      keys.map((key) => finding(key)),
+      {
+        total_findings: keys.length,
+        error_count: 0,
+        warn_count: keys.length,
+      },
+    );
+    expect(printed).toContain("ok: every finding of the scan is accepted.");
+    expect(status).toBe(0);
   });
 
   it("accepts warnings only, each with a reason", () => {
