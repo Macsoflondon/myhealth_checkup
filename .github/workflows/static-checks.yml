@@ -86,7 +86,7 @@ jobs:
           failed=""
           ran=0
           # Every suite in the folder runs, so a new one needs no line here.
-          # preview-replay needs nix, and the Supabase Preview check does its job.
+          # preview-replay needs its own server: the next job runs it.
           for script in scripts/sql-tests/run-*.sh; do
             suite="$(basename "${script}" .sh)"
             suite="${suite#run-}"
@@ -110,3 +110,35 @@ jobs:
             exit 1
           fi
           echo "${ran} suites passed."
+
+  # The suites above build the part of the schema they test. This builds all of
+  # it, from every migration, and asks what only the whole can answer: no
+  # function open to everyone but the four that must be, row level security on
+  # every table a visitor may read, Crux Control's figures open to an admin, the
+  # health check on real tables, the generated types, and that a copy of the
+  # database calls nobody. The Supabase Preview check proves only that the
+  # migrations run. Until 01/01/2027 one developer's machine held these rules.
+  #
+  # It reads no secret and reaches no Supabase project: the script starts its
+  # own server without a network port, with a stand-in for pg_net.
+  whole-database:
+    name: Rules on the whole database
+    # Named, not "latest": the packages below are built for this release.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      # PostgreSQL's own archive, which ubuntu's package adds. Production runs
+      # version 17. The archive keeps the newest 17.x only, so no closer pin holds.
+      - name: Install PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common patch
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-17 postgresql-17-cron postgresql-17-pgvector
+      - name: Build the database from every migration and check its rules
+        env:
+          PREVIEW_REPLAY_APT: /
+        run: bash scripts/sql-tests/run-preview-replay.sh

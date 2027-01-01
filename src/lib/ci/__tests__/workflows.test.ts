@@ -207,6 +207,22 @@ describe("GitHub workflows", () => {
     expect(naming(/:\s*write\b|write-all|pull_request_target/)).toEqual([]);
   });
 
+  it("installs no package before a step that holds a secret", () => {
+    // A package runs as the job's user: it could put its own psql, node or
+    // curl in front of the one that a later step gives the secret to.
+    const early = workflows.flatMap(({ file, code }) =>
+      code
+        .split(/^ {2}(?=[\w-]+:\n {4})/m)
+        .filter((job) => {
+          const last = job.lastIndexOf("${{ secrets.");
+          const installs = job.search(/\bbun install\b|\bbunx\b|\bnpx\b/);
+          return installs >= 0 && installs < last;
+        })
+        .map((job) => `${file}: ${job.split(":")[0]}`),
+    );
+    expect(early).toEqual([]);
+  });
+
   it("uploads and shows nothing that is not public already", () => {
     // Anyone signed in to GitHub can read a public repository's job logs and
     // artifacts. Each upload is listed here with what makes it safe. A new one
@@ -244,6 +260,45 @@ describe("GitHub workflows", () => {
         /\bset -\w*x|bash -\w*x|xtrace|ACTIONS_STEP_DEBUG|curl [^\n]*-v\b/,
       ),
     ).toEqual([]);
+  });
+
+  it("asks the whole database its rules, on every pull request and on main", () => {
+    // Only the whole schema can say that no function is open to everyone and
+    // that every table a visitor may read has row level security. Until
+    // 01/01/2027 one developer's machine ran the script that asks.
+    const checks = workflows.find(({ file }) => file === "static-checks.yml")!;
+    expect(checks.code).toMatch(/^ {2}pull_request:\n/m);
+    expect(checks.code).toMatch(/^ {2}push:\n {4}branches: \[main\]/m);
+    const job = checks.code.split(/^ {2}whole-database:\n/m)[1]!;
+    expect(job).toMatch(
+      /run: bash scripts\/sql-tests\/run-preview-replay\.sh\n/,
+    );
+    expect(job).toMatch(/PREVIEW_REPLAY_APT: \/\n/);
+    // The server with the stand-ins, so nothing can be sent, and no secret.
+    expect(job).not.toMatch(/secrets\.|supabase\.co/);
+    const script = readFileSync(
+      "scripts/sql-tests/run-preview-replay.sh",
+      "utf8",
+    );
+    for (const rule of [
+      "public.system_health_check()",
+      "security-records.test.sql",
+      "phr-record.test.sql",
+      "check-types-match-live.mjs",
+      'jobs ""',
+    ])
+      expect(script).toContain(rule);
+    // The rules that hold for the whole schema alone.
+    const records = readFileSync(
+      "scripts/sql-tests/security-records.test.sql",
+      "utf8",
+    );
+    for (const rule of [
+      "no function is executable by everyone",
+      "Crux Control''s figures still open",
+      "every table a visitor holds a right on has row level security on",
+    ])
+      expect(records).toContain(rule);
   });
 
   it("builds main as well as each pull request", () => {

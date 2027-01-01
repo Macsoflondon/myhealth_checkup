@@ -4,7 +4,8 @@
 # the replay adaptations in 20261216030325, 20261014120000 and 20261214043659. It starts
 # and removes its own server, which has no network listener, never runs pg_cron jobs and
 # has a stand-in for pg_net that queues requests without sending them. It also runs the
-# health check on the finished schema. Needs nix and `patch`.
+# health check on the finished schema. Needs `patch`, and either nix or PostgreSQL 17 from
+# apt.postgresql.org: PREVIEW_REPLAY_APT=/ says where apt put it, as the GitHub job does.
 #   bash scripts/sql-tests/run-preview-replay.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -15,9 +16,14 @@ LIST="20261228103300_price_sync_one_feed_page_list.sql"
 STOP=20261216030325
 FEEDS=20261014120000
 
-BIN="$(nix build --impure --no-link --print-out-paths --file "${HERE}/preview-replay.nix" | tail -1)/bin"
-export PATH="${BIN}:${PATH}"
 TMP="$(mktemp -d /tmp/preview-replay.XXXX)"; chmod 755 "${TMP}"
+trap 'rm -rf "${TMP}"' EXIT
+if [ -n "${PREVIEW_REPLAY_APT:-}" ]; then
+  BIN="$(bash "${HERE}/preview-replay-server.sh" "${TMP}/server" "${PREVIEW_REPLAY_APT}")"
+else
+  BIN="$(nix build --impure --no-link --print-out-paths --file "${HERE}/preview-replay.nix" | tail -1)/bin"
+fi
+export PATH="${BIN}:${PATH}"
 AS=(); if [ "$(id -u)" = 0 ]; then AS=(setpriv --reuid=65534 --clear-groups); fi
 unset PGDATABASE PGPASSWORD PGSERVICE PGOPTIONS
 export PGHOST="${TMP}/pg" PGPORT=5597 PGUSER=postgres PGSSLMODE=disable PGDATABASE=postgres
@@ -43,7 +49,7 @@ fresh() {
   "${AS[@]}" pg_ctl -D "${TMP}/pg/d" -l "${TMP}/pg/log" -w -o "-p ${PGPORT} -k ${TMP}/pg \
     -c listen_addresses='' -c shared_preload_libraries=pg_cron,pg_stat_statements \
     -c cron.launch_active_jobs=off -c pgsodium.enable_event_trigger=off -c wal_level=logical \
-    -c fsync=off -c max_locks_per_transaction=1024" start >/dev/null
+    -c jit=off -c fsync=off -c max_locks_per_transaction=1024" start >/dev/null
   sql -U supabase_admin -c "create role postgres superuser login createrole createdb replication bypassrls"
   sql -f "${HERE}/preview-replay-platform.sql" >/dev/null
 }
