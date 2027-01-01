@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import baseline from "../../../../scripts/security-scan-baseline.json";
-import { judgeScan } from "../../../../scripts/check-security-scan.mjs";
+import {
+  judgeScan,
+  publicLines,
+} from "../../../../scripts/check-security-scan.mjs";
 
 const accepted = { "rls_no_policy:public.known": "Server only." };
 const finding = (key: string, level = "warn") => ({ key, level, title: key });
@@ -24,6 +27,7 @@ describe("the security scan gate", () => {
     expect(judge([finding("rls_no_policy:public.known")])).toEqual({
       problems: [],
       gone: [],
+      named: 0,
     });
   });
 
@@ -61,7 +65,42 @@ describe("the security scan gate", () => {
     expect(judge([])).toEqual({
       problems: [],
       gone: ["rls_no_policy:public.known"],
+      named: 0,
     });
+  });
+
+  // The repository is public, so its job logs and artifacts are too. Until
+  // 01/01/2027 the job printed each open finding and uploaded the stored scan.
+  it("prints how many findings are open, never which", () => {
+    const verdict = judge(
+      [
+        finding("rls_no_policy:public.known"),
+        finding("definer_search_path:loose"),
+        finding("rls_disabled:public.members", "error"),
+      ],
+      { error_count: 1 },
+    );
+    expect(verdict.named).toBe(2);
+    const printed = publicLines(verdict).join("\n");
+    expect(printed).toContain("2 findings nobody has accepted (1 at error");
+    expect(printed).toContain("Crux Control under Security diff");
+    for (const secret of ["loose", "members", "rls_disabled", "definer_"])
+      expect(printed).not.toContain(secret);
+    // One finding reads as one.
+    expect(
+      publicLines(judge([finding("definer_search_path:loose")])).join("\n"),
+    ).toContain("1 finding nobody has accepted (0 at error");
+  });
+
+  it("still prints a fault of the scan itself, and an accepted key that is gone", () => {
+    expect(publicLines(judgeScan(null, null, accepted))).toEqual([
+      "::error::The scan could not be read in full.",
+    ]);
+    // The count says one error and the stored scan names none.
+    expect(publicLines(judge([], { error_count: 1 }))).toEqual([
+      expect.stringContaining("rls_no_policy:public.known is accepted"),
+      "::error::The scan counted 1 errors.",
+    ]);
   });
 
   it("accepts warnings only, each with a reason", () => {
@@ -78,5 +117,23 @@ describe("the security scan gate", () => {
     );
     expect(workflow).toContain("node scripts/check-security-scan.mjs");
     expect(workflow).not.toContain("added_count");
+  });
+
+  it("keeps the stored scan out of the workspace, the log and the artifact", () => {
+    const workflow = readFileSync(
+      ".github/workflows/security-scan.yml",
+      "utf8",
+    ).replace(/^\s*#.*$/gm, "");
+    // Read into the runner's own folder, which no step uploads.
+    expect(workflow).toMatch(/-o "\$RUNNER_TEMP\/stored-scan\.json"/);
+    expect(workflow).toContain(
+      'check-security-scan.mjs scan.json "$RUNNER_TEMP/stored-scan.json"',
+    );
+    expect(workflow).not.toMatch(/findings\.json/);
+    expect(workflow).not.toMatch(/\b(?:cat|tee|echo)\b[^\n]*stored-scan/);
+    const uploads = workflow.split("actions/upload-artifact").slice(1);
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]).toMatch(/\bpath: scan\.json\n/);
+    expect(uploads[0]).not.toMatch(/RUNNER_TEMP|stored-scan/);
   });
 });

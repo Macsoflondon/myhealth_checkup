@@ -76,15 +76,19 @@ jobs:
           # the accepted ones in scripts/security-scan-baseline.json.
           id=$(jq -r '.snapshot_id // empty' scan.json)
           if ! [[ "$id" =~ ^[0-9a-f-]{36}$ ]]; then echo "::error::The scan answered without its id."; exit 1; fi
-          curl -sS --fail-with-body "$SUPABASE_URL/rest/v1/security_scan_snapshots?id=eq.$id&select=id,findings" \
-            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            -o findings.json || { cat findings.json 2>/dev/null; echo "::error::The stored scan could not be read."; exit 1; }
-          node scripts/check-security-scan.mjs scan.json findings.json
+          # This repository is public, so its logs and artifacts are too. The
+          # stored scan names every weakness that is open now: it is read into
+          # a file outside the workspace, never printed and never uploaded.
+          # Only the answer's status reaches the log.
+          status=$(curl -sS -o "$RUNNER_TEMP/stored-scan.json" -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/security_scan_snapshots?id=eq.$id&select=id,findings" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY") || status="no answer"
+          if [ "$status" != "200" ]; then echo "::error::The stored scan could not be read (answer: $status)."; exit 1; fi
+          node scripts/check-security-scan.mjs scan.json "$RUNNER_TEMP/stored-scan.json"
+      # scan.json holds counts only (see the function's answer).
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: supabase-advisor-snapshot
-          path: |
-            scan.json
-            findings.json
+          path: scan.json
           retention-days: 30
