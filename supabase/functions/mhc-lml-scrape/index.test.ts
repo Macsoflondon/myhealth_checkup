@@ -703,3 +703,44 @@ Deno.test(
     );
   },
 );
+
+Deno.test(
+  "a shop that moved every address and prints pence is not read as pounds",
+  async () => {
+    const ids = ["a", "b", "c", "d"];
+    const shop = (price: string) =>
+      Object.fromEntries([
+        [
+          "/product-category/all",
+          listing("new", ...ids.map((id) => `${id}-2`)),
+        ],
+        ["/product/new", productPage("Test new", price)],
+        ...ids.map((id) => [
+          `/product/${id}-2`,
+          productPage(`Test ${id}`, price),
+        ]),
+      ]);
+    const rows = () => ids.map((id) => storedTest(id, id, `Test ${id}`));
+    const pence = await run(rows(), shop("3900.00"));
+    assertEquals(
+      ids.map((id) => pence.row(id)["price"]),
+      [39, 39, 39, 39],
+    );
+    assertEquals(pence.named("Test new"), undefined);
+    assertEquals(
+      (pence.log["errors"] as FakeRow[]).some(({ message }) =>
+        String(message).startsWith("4 of 4 prices are over 3 times"),
+      ),
+      true,
+    );
+    const pounds = await run(rows(), shop("45.00"));
+    assertEquals(
+      [
+        pounds.row("a")["price"],
+        pounds.row("a")["url"],
+        pounds.named("Test new")?.["price"],
+      ],
+      [45, `${ORIGIN}/product/a-2`, 45],
+    );
+  },
+);

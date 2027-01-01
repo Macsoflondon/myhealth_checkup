@@ -8,7 +8,12 @@
 // such queue.
 //
 // Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
-import { type PricePair, pricesInDoubt } from "./listing-rules.ts";
+import {
+  NEW_PRICE_IN_DOUBT,
+  newPriceInDoubt,
+  type PricePair,
+  pricesInDoubt,
+} from "./listing-rules.ts";
 import type { RunOutcome } from "./run-outcome.ts";
 
 interface HeldWrite {
@@ -26,6 +31,26 @@ export class HeldPrices {
   /** Listed tests whose page gave a price. */
   get read(): number {
     return this.pairs.length;
+  }
+
+  /**
+   * Why a product we do not list waits, or null when it may be added. The tests
+   * read so far must not be in doubt, and one that is read beside none is
+   * compared with every price we hold for the provider.
+   */
+  refusesNew(
+    price: number,
+    catalogue: ReadonlyArray<{ price?: unknown }>,
+  ): string | null {
+    if (pricesInDoubt(this.pairs))
+      return "the prices read in this run are in doubt";
+    return newPriceInDoubt(
+      price,
+      this.read,
+      catalogue.map((row) => Number(row.price)),
+    )
+      ? NEW_PRICE_IN_DOUBT
+      : null;
   }
 
   take(stored: unknown, next: number, held: HeldWrite): void {

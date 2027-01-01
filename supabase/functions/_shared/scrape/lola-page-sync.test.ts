@@ -1752,3 +1752,24 @@ Deno.test(
     assertEquals([sale.updates.length, sale.done.doubts], [30, []]);
   },
 );
+
+Deno.test(
+  "a new product waits when no listed page was read to check its price",
+  async () => {
+    const added = async (held: number) => {
+      const d = newDeps(true);
+      const report = await runLolaPageSync({
+        ...d.value,
+        deadline: 300_000,
+        rows: [1, 2, 3, 4].map((n) => row(`x${n}`, `gone-${n}`, held + n)),
+      });
+      return [
+        d.inserted.map((r) => r.provider_test_id),
+        report.review_items.filter(({ kind }) => kind === "price").length,
+      ];
+    };
+    // Every price held is under 20 pounds: 100 may be in another unit.
+    assertEquals(await added(13), [["apo-b"], 1]);
+    assertEquals(await added(40), [["apo-b", "new-panel"], 0]);
+  },
+);

@@ -1042,6 +1042,17 @@ Deno.serve(
         });
         continue;
       }
+      const waits = prices.refusesNew(p.price, catalogue);
+      if (waits) {
+        skip(name, waits);
+        review.add({
+          kind: "price",
+          message: `Not added at £${p.price}: ${waits}.`,
+          url,
+          test_name: name,
+        });
+        continue;
+      }
       const facts: ListingFacts = {
         name,
         handle: url.replace(/\/+$/, "").split("/").pop() ?? "",

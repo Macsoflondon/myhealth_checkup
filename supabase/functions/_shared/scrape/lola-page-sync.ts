@@ -1435,6 +1435,17 @@ export async function runLolaPageSync(
       new Date(deps.now()).toISOString(),
       category,
     );
+    const waits = prices.refusesNew(row.price, deps.rows);
+    if (waits) {
+      skip(handle, waits);
+      report.review_items.push({
+        kind: "price",
+        message: `Not added at £${row.price}: ${waits}.`,
+        url: row.url,
+        test_name: row.test_name,
+      });
+      continue;
+    }
     const entry: LolaNewProductEntry = {
       handle,
       test_name: row.test_name,

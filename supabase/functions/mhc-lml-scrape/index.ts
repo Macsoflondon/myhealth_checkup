@@ -597,6 +597,17 @@ Deno.serve(
         });
         continue;
       }
+      const waits = prices.refusesNew(product.price, stored);
+      if (waits) {
+        skip(product.name, waits);
+        review.add({
+          kind: "price",
+          message: `Not added at £${product.price}: ${waits}.`,
+          url,
+          test_name: product.name,
+        });
+        continue;
+      }
       outcome.read();
       const [row] = before;
       const needsSection = !row || !row.source_section;
@@ -689,6 +700,8 @@ Deno.serve(
           test_name: product.name,
         });
     }
+    // Tests found at a new address, held back when their prices are in doubt.
+    if (!prices.doubt) await prices.settle(outcome);
     await markChecked();
     for (const move of moved)
       review.add({

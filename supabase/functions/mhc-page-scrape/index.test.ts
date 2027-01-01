@@ -1958,3 +1958,27 @@ Deno.test(
     assertEquals(ran.log["status"], "partial");
   },
 );
+
+Deno.test(
+  "a new profile waits when no listed page was read to check its price",
+  async () => {
+    const ids = ["a", "b", "c", "d"];
+    const tests = ids.map((slug) => ({ slug, markers: ["Ferritin"] }));
+    const last = (price: string) =>
+      run(
+        tests,
+        {
+          ...Object.fromEntries(ids.map((slug) => [slug, 503])),
+          [NEW_PROFILE]: productPage(
+            "Thyroid Plus",
+            ["Ferritin"],
+            "instock",
+            price,
+          ),
+        },
+        { ...lastPart, alsoOnSale: [NEW_PROFILE] },
+      );
+    assertEquals(newRow(await last("15600.00")), undefined);
+    assertEquals(newRow(await last("156.00"))?.["price"], 156);
+  },
+);
