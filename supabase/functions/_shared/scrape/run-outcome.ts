@@ -13,7 +13,8 @@
 //  - any other page that gave nothing makes the run "partial" and is named;
 //  - a run that could not read its source, or read no page, is an "error".
 //
-// Imports nothing, so Deno and Vitest both load it.
+// Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
+import { PRICES_HELD } from "./listing-rules.ts";
 
 export type RunStatus = "success" | "partial" | "error";
 
@@ -41,6 +42,8 @@ export const NO_PRICE = `The provider shows this test without a price. ${HIDDEN_
 
 export class RunOutcome {
   private readonly problems: RunProblem[] = [];
+  /** Why the run held its prices back, when it did. */
+  private held: RunProblem[] = [];
   private problemCount = 0;
   private readCount = 0;
   private goneCount = 0;
@@ -72,11 +75,14 @@ export class RunOutcome {
   /** Something else went wrong, such as a refused write. */
   problem(problem: RunProblem): void {
     this.problemCount++;
-    if (this.problems.length < MAX_PROBLEMS)
-      this.problems.push({
-        ...problem,
-        message: problem.message.slice(0, MESSAGE_LENGTH),
-      });
+    const kept = {
+      ...problem,
+      message: problem.message.slice(0, MESSAGE_LENGTH),
+    };
+    // Why no price was written comes first, however many pages failed before
+    // it: past the limit it would be dropped, and the run would look ordinary.
+    if (kept.message.includes(PRICES_HELD)) this.held = [kept];
+    else if (this.problems.length < MAX_PROBLEMS) this.problems.push(kept);
   }
 
   /** The feed, sitemap or stored catalogue could not be read at all. */
@@ -124,7 +130,10 @@ export class RunOutcome {
 
   /** For scrape_runs.errors: at most 50, the count is in the metadata. */
   get errors(): RunProblem[] {
-    return [...this.doubts, ...this.problems].slice(0, MAX_PROBLEMS);
+    return [...this.held, ...this.doubts, ...this.problems].slice(
+      0,
+      MAX_PROBLEMS,
+    );
   }
 
   /** Merge into scrape_runs.metadata. */

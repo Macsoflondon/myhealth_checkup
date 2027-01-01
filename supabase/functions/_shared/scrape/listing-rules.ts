@@ -160,6 +160,14 @@ export function priceRefused(pair: PricePair): string | null {
     : null;
 }
 
+/**
+ * How every sentence about a held run ends. Crux Control and the alert email
+ * find a held run by "no price was written" in its problems
+ * (private.sync_problem() and runProblem() in price-sync-message.ts). Change it
+ * here and there together.
+ */
+export const PRICES_HELD = "no price was written and no test was added";
+
 /** A stored price and the one a run read for the same test. */
 export interface PricePair {
   held: unknown;
@@ -208,13 +216,13 @@ function oneAmountForAll(
 export function pricesInDoubt(read: readonly PricePair[]): string | null {
   const same = oneAmountForAll(read);
   if (same)
-    return `${same.tests} of ${read.length} tests with different prices now all read as £${same.amount}: we may be reading another amount on the page, so no price was written and no test was added`;
+    return `${same.tests} of ${read.length} tests with different prices now all read as £${same.amount}: we may be reading another amount on the page, so ${PRICES_HELD}`;
   const moved = read.map(timesApart).filter((times) => times > OTHER_UNIT);
   const plain = moved.filter((times) => times > PLAINLY_ANOTHER_UNIT).length;
   return plain > FEW_PRICES ||
     (moved.length > read.length / 2 &&
       (moved.length > FEW_PRICES || plain === moved.length))
-    ? `${moved.length} of ${read.length} prices are over ${OTHER_UNIT} times higher or lower than the ones we hold: their format may have changed, so no price was written and no test was added`
+    ? `${moved.length} of ${read.length} prices are over ${OTHER_UNIT} times higher or lower than the ones we hold: their format may have changed, so ${PRICES_HELD}`
     : null;
 }
 

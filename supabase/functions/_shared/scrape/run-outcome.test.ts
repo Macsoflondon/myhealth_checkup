@@ -1,3 +1,4 @@
+import { pricesInDoubt } from "./listing-rules.ts";
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { runAnswer, RunOutcome } from "./run-outcome.ts";
 
@@ -143,3 +144,25 @@ Deno.test(
     assertEquals("pages_without_price" in run(1, 0).metadata(), false);
   },
 );
+
+Deno.test("a held run says so first, in the words its readers look for", () => {
+  // private.sync_problem() and runProblem() (Crux Control) search for these
+  // words. A change here is a change there.
+  const WORDS = "no price was written";
+  const shop = [39, 59, 99, 149];
+  for (const doubt of [
+    pricesInDoubt(shop.map((held) => ({ held, next: held * 100 }))),
+    pricesInDoubt(shop.map((held) => ({ held, next: 60 }))),
+  ]) {
+    assertEquals(doubt?.includes(WORDS), true, String(doubt));
+    const outcome = new RunOutcome();
+    outcome.read();
+    // More failed pages than a run's log holds, as Lola Health can have.
+    for (let i = 0; i < 60; i++) outcome.unread({ message: `page ${i}` });
+    outcome.problem({ message: doubt ?? "" });
+    assertEquals(outcome.errors.length, 50);
+    assertEquals(outcome.errors[0]?.message, doubt);
+    assertEquals(outcome.metadata().problem_count, 61);
+    assertEquals(outcome.status, "partial");
+  }
+});
