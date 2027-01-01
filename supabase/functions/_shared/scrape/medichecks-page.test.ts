@@ -95,6 +95,85 @@ Deno.test(
   },
 );
 
+/**
+ * The list items of twelve real product pages below their breadcrumb, in the
+ * page's order, each once. An old reader took them for biomarkers on 21/07/2026
+ * (provider_test_history.biomarkers_list).
+ */
+const AFTER = [
+  "Expert support",
+  "Tailored recommendations",
+  "Dr Tina Ghela Digital Clinician Lead",
+  "Dr Susanna Hayter Digital Clinician",
+];
+const [CHOICE, REPORT] = [
+  "Convenient testing options",
+  "Bespoke doctor’s report",
+];
+const time = (days: number) => `Results in ${days} working days (estimated)`;
+const REAL_PAGES: ReadonlyArray<[string, string[], true | null]> = [
+  ["Advanced Iron", [time(2), CHOICE, REPORT, ...AFTER], true],
+  ["Coeliac", [time(2), CHOICE, REPORT, ...AFTER], true],
+  ["Core Health", [time(3), CHOICE, REPORT, ...AFTER], true],
+  ["Female Fertility IQ", [time(4), REPORT, CHOICE], true],
+  ["Iron and FBC", [time(2), CHOICE, REPORT, ...AFTER], true],
+  ["Male Fertility IQ", [time(4), REPORT, CHOICE], true],
+  ["Optimal Health", [time(4), CHOICE, REPORT, ...AFTER], true],
+  ["qFIT Bowel Cancer Screening", [time(4), CHOICE, REPORT, ...AFTER], true],
+  [
+    "Skin IQ",
+    [time(16), CHOICE, REPORT, "Stay well hydrated before your test."],
+    true,
+  ],
+  [
+    "Weight Loss Injection (GLP-1) Monitoring",
+    [time(5), CHOICE, REPORT, ...AFTER],
+    true,
+  ],
+  [
+    "Root Cause Profile",
+    [
+      "Results estimated in 8 working days",
+      CHOICE,
+      "Expert support",
+      "Tailored recommendations",
+    ],
+    null,
+  ],
+  [
+    "Testosterone",
+    [
+      time(2),
+      CHOICE,
+      "Track testosterone over time",
+      "Actionable next steps",
+      "Accredited lab testing",
+    ],
+    null,
+  ],
+];
+
+Deno.test("the lists of twelve real pages are read as they stand", () => {
+  for (const [name, items, expected] of REAL_PAGES) {
+    const page = (tag: string) =>
+      medichecksShell(
+        `<ol><li><a href="/">Home</a></li><li>/ ${name}</li></ol><h1>${name}</h1><div>${items
+          .map((item) => `<${tag}>${item}</${tag}>`)
+          .join("")}</div>`,
+      );
+    assertEquals(medichecksPageReview(page("li")), expected, name);
+  }
+  // The same bullets, without a line between them.
+  assertEquals(
+    medichecksPageReview(
+      medichecksShell(
+        `<h1>Iron</h1><div><span>${time(2)}</span><span>${REPORT}</span><span>${CHOICE}</span></div>`,
+      ),
+    ),
+    true,
+  );
+});
+
 Deno.test("a list that is not broken into lines is read the same", () => {
   const joined = (...bullets: string[]) =>
     medichecksShell(

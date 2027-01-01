@@ -9,6 +9,11 @@
 // anywhere. So the bullet is the statement, and its absence says nothing: such
 // a test stays not stated.
 //
+// The list items of twelve product pages, read on 21/07/2026 and kept in
+// provider_test_history, say the same: ten hold the bullet beside "Convenient
+// testing options" and "Results in 4 working days (estimated)", and two hold
+// the others without it. They are a test in medichecks-page.test.ts.
+//
 // The same bullet can stand on the card of another product, or name an extra
 // with a price. So it counts only in the first list of the page that holds one
 // of the bullets beside it, and only above the first link to another product:
@@ -40,7 +45,7 @@ const PRODUCT_LINK = /<a\b[^>]*\bhref=["'][^"']*\/products\/([^"'/?#]+)/gi;
 const CANONICAL =
   /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["'][^"']*\/products\/([^"'/?#]+)/i;
 /** The bullets that stand beside the doctor's report in the product's list. */
-const BESIDE = String.raw`results estimated in \d+(?:\s*(?:-|\u2013|to)\s*\d+)? (?:working )?days?|convenient testing options|free delivery`;
+const BESIDE = String.raw`results (?:estimated )?in \d+(?:\s*(?:-|\u2013|to)\s*\d+)? (?:working )?days?(?: \(estimated\))?|convenient testing options|free delivery`;
 const BESIDE_BULLET = new RegExp(`^(?:${BESIDE})$`, "i");
 /** Struck out: the page shows it and takes it back. */
 const STRUCK_OUT = /<(s|del|strike)(?=[\s>])[^>]*>[\s\S]*?<\/\1>/gi;
@@ -90,7 +95,7 @@ const ON_TOP = /£|^\W*(?:add|optional|extra|not included|available)\b/i;
  */
 function bulletsOf(line: string): string[] {
   const parts = line
-    .replace(new RegExp(String.raw`\b(?:${BESIDE})\b`, "gi"), "\n$&\n")
+    .replace(new RegExp(String.raw`\b(?:${BESIDE})(?!\w)`, "gi"), "\n$&\n")
     .split("\n")
     .map((part) => part.trim().replace(LIST_MARK, ""))
     .filter(Boolean);
