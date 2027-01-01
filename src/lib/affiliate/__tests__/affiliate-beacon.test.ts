@@ -135,7 +135,8 @@ describe("a test that is delisted or cannot be read", () => {
     const w = world(async (id) => ({
       id,
       provider_id: "randox",
-      url: "https://randoxhealth.com/en-GB/in-clinic/x",
+      // Its address alone would not give it away.
+      url: "https://www.medichecks.com/products/x",
     }));
     expect((await w.post()).status).toBe(400);
     expect(w.rows).toEqual([]);
