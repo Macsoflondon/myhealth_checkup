@@ -12,8 +12,15 @@
 -- What it does: replaces the function. An empty amount no longer replaces a
 -- stored one, and neither does an empty status. An amount that is given, 0
 -- included, does. A new conversion with no status is pending. The same holds for two
--- rows of one conversion inside one file. Arguments, answer,
--- rights and everything else are those of 20261001120000.
+-- rows of one conversion inside one file.
+--   (Review pass 4) A network can send a reversal as a row of its own with a
+-- negative amount. Whatever its status says, such a row is a reversal: it never
+-- counts as a conversion and never lowers a total by itself. It reverses the
+-- sale with the same reference, whole, and the sale keeps its own amounts. The
+-- answer gains reversals_alone, the references of the reversed rows that had
+-- no sale to reverse, so the page can say so. Of two rows with one date, the
+-- reversed one is the later. Arguments, rights and everything else are those of
+-- 20261001120000.
 --
 -- Live data: no row changes. affiliate_conversions held 0 rows on 31/12/2026.
 --
@@ -28,6 +35,7 @@ as $$
 declare
   v_total integer := 0;
   v_matched integer := 0;
+  v_alone jsonb;
 begin
   if not public.has_role(auth.uid(), 'admin') then
     raise exception 'Admin role required' using errcode = '42501';
@@ -41,8 +49,12 @@ begin
       nullif(lower(trim(r->>'status')), '') as status,
       nullif(r->>'order_value_gbp', '')::numeric as order_value_gbp,
       nullif(r->>'commission_gbp', '')::numeric as commission_gbp,
-      (r->>'converted_at')::timestamptz as converted_at
+      (r->>'converted_at')::timestamptz as converted_at,
+      -- The page joins the rows of one file first, and says when it did.
+      coalesce((r->>'sale_in_file')::boolean, false) as sale_in_file
     from jsonb_array_elements(p_rows) r
+  ), rows_read as (
+    select *, coalesce(order_value_gbp < 0, false) or coalesce(commission_gbp < 0, false) as is_negative from src
   ), dedup as (
     -- One row per (provider_id, network_reference). If duplicates exist and only
     -- one carries a valid click id, max(click_raw) over the partition keeps it.
@@ -50,17 +62,26 @@ begin
     select distinct on (provider_id, network_reference)
       max(click_raw) over (partition by provider_id, network_reference) as click_raw,
       provider_id, network_reference,
-      (array_agg(status) filter (where status is not null) over newest_first)[1] as status,
-      (array_agg(order_value_gbp) filter (where order_value_gbp is not null) over newest_first)[1] as order_value_gbp,
-      (array_agg(commission_gbp) filter (where commission_gbp is not null) over newest_first)[1] as commission_gbp,
+      case when bool_or(is_negative) over newest_first then 'reversed'
+           else (array_agg(status) filter (where status is not null) over newest_first)[1] end as status,
+      (array_agg(order_value_gbp) filter (where order_value_gbp >= 0) over newest_first)[1] as order_value_gbp,
+      (array_agg(commission_gbp) filter (where commission_gbp >= 0) over newest_first)[1] as commission_gbp,
+      (array_agg(-order_value_gbp) filter (where order_value_gbp < 0) over newest_first)[1] as order_value_taken_back,
+      (array_agg(-commission_gbp) filter (where commission_gbp < 0) over newest_first)[1] as commission_taken_back,
+      bool_or(sale_in_file or not (is_negative or status is not distinct from 'reversed')) over newest_first as sale_in_file,
       converted_at
-    from src
+    from rows_read
     where provider_id <> '' and network_reference <> ''
-    window newest_first as (partition by provider_id, network_reference order by converted_at desc
+    window newest_first as (partition by provider_id, network_reference
+      order by converted_at desc, (is_negative or status is not distinct from 'reversed') desc
       rows between unbounded preceding and unbounded following)
     order by provider_id, network_reference, converted_at desc
   ), resolved as (
-    select d.provider_id, d.network_reference, d.order_value_gbp, d.commission_gbp, d.converted_at, c.click_id,
+    select d.provider_id, d.network_reference, d.converted_at, c.click_id,
+      -- What was taken back is the amount only where no sale gives one.
+      coalesce(d.order_value_gbp, held.order_value_gbp, d.order_value_taken_back) as order_value_gbp,
+      coalesce(d.commission_gbp, held.commission_gbp, d.commission_taken_back) as commission_gbp,
+      not d.sale_in_file and held.network_reference is null as had_no_sale,
       -- Left out is not pending: the status already held stays.
       coalesce(d.status, held.status, 'pending') as status
     from dedup d
@@ -82,9 +103,13 @@ begin
       imported_at = now()
     returning click_id
   )
-  select count(*), count(click_id) into v_total, v_matched from up;
+  select count(*), count(click_id),
+    (select coalesce(jsonb_agg(network_reference order by network_reference), '[]'::jsonb)
+     from resolved where status = 'reversed' and had_no_sale)
+  into v_total, v_matched, v_alone from up;
 
-  return jsonb_build_object('imported', v_total, 'matched', v_matched, 'unmatched', v_total - v_matched);
+  return jsonb_build_object('imported', v_total, 'matched', v_matched, 'unmatched', v_total - v_matched,
+    'reversals_alone', v_alone);
 end;
 $$;
 revoke all on function public.import_affiliate_conversions(jsonb) from public, anon;

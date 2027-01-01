@@ -96,6 +96,36 @@ describe("what a network export can hold", () => {
       "Row 4: its amounts are in USD, not pounds.",
     ]);
   });
+  it("reads a row with a negative amount as the reversal of its sale", () => {
+    const sale = "R1,10/02/2026,confirmed,10,100";
+    for (const [name, lines] of Object.entries({
+      later: [sale, "R1,12/02/2026,confirmed,-10,"],
+      "first in the file, same date": ["R1,10/02/2026,,-2,", sale],
+      "before its sale": ["R1,09/02/2026,pending,-10,-100", sale],
+      "by its status alone, same date": ["R1,10/02/2026,reversed,,", sale],
+    })) {
+      const { rows } = read(
+        `Reference,Date,Status,Commission,Order Value\n${lines.join("\n")}`,
+      );
+      expect(rows, name).toHaveLength(1);
+      expect(rows[0], name).toMatchObject({
+        status: "reversed",
+        commission_gbp: 10,
+        order_value_gbp: 100,
+        sale_in_file: true,
+      });
+    }
+    // Under another reference it cannot be joined, and is never a sale.
+    const apart = read(
+      "Reference,Date,Status,Commission\nR1,10/02/2026,confirmed,10\nR1-R,12/02/2026,confirmed,-10\nR1-R,12/02/2026,,-10",
+    ).rows;
+    expect(
+      apart.map((row) => [row.network_reference, row.status, row.sale_in_file]),
+    ).toEqual([
+      ["R1", "confirmed", undefined],
+      ["R1-R", "reversed", undefined],
+    ]);
+  });
   it("dates a sale by its own date, not its click's, whichever comes first", () => {
     const { rows } = read(
       "Click Date,Reference,Transaction Date\n30/01/2026,R1,01/02/2026",
