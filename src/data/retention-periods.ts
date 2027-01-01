@@ -9,7 +9,6 @@ export const RETENTION = {
   clickCode: "3 hours",
   requestCode: "2 days",
   aiRecord: "400 days",
-  functionRecord: "30 days",
   pageSpeed: "90 days",
   securityReports: "30 days",
   unconfirmedSignUp: "30 days",

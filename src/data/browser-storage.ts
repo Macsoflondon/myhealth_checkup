@@ -109,15 +109,15 @@ export const BROWSER_STORAGE: readonly BrowserStorageGroup[] = [
     ],
   },
   {
-    title: "To count how the test finder is used",
+    title: "To count use of the test finder and booking links",
     intro: "We set this only if you accept statistics cookies.",
     items: [
       {
         name: "mhc_session_id",
         kind: "Session storage",
         purpose:
-          "A random code that groups the steps you take in the test finder.",
-        when: "When you use the test finder, after you accept",
+          "A random code that groups what you do in the test finder and the booking links you open from a test card.",
+        when: "When you use the test finder or a booking link, after you accept",
         setBy: "src/lib/funnelTracking.ts",
       },
     ],
