@@ -29,6 +29,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { refusalSentence } from "@/lib/function-refusal";
 import { logger } from "@/lib/logger";
+import { RETENTION } from "@/data/retention-periods";
 
 const CATEGORIES = [
   { value: "complaint", label: "Complaint about a listing or experience" },
@@ -342,8 +343,9 @@ const ComplaintsPage: React.FC = () => {
                       </p>
                     )}
                     <p className="text-xs text-muted-foreground">
-                      We keep your message and contact details for 24 months
-                      from the day we receive them, then delete them.
+                      We keep your message and contact details for{" "}
+                      {RETENTION.feedbackForm} from the day we receive them,
+                      then delete them.
                     </p>
 
                     {serverError && (
@@ -441,7 +443,8 @@ const ComplaintsPage: React.FC = () => {
                         rel="noopener noreferrer"
                         className="underline text-primary"
                       >
-                        Information Commissioner's Office (ICO)
+                        Information Commission (formerly the Information
+                        Commissioner's Office, ICO)
                       </a>
                     </li>
                   </ul>
