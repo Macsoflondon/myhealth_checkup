@@ -65,6 +65,7 @@ create policy "Admins can view subscriber records" on public.newsletter_subscrib
   for select to authenticated using (public.has_role((select auth.uid()), 'admin'::public.app_role));
 create trigger set_newsletter_subscribers_updated_at before update on public.newsletter_subscribers
   for each row execute function public.update_updated_at_column();
+revoke all on public.newsletter_subscribers from anon;
 grant insert, select, update, delete on public.newsletter_subscribers to authenticated, service_role;
 insert into public.newsletter_subscribers (email, source, status, consent_ip, consent_user_agent, subscribed_at) values
   ('first@example.test', 'footer', 'active', '203.0.113.1', 'Browser/1', '2026-04-20 10:00+00'),

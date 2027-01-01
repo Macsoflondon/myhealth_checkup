@@ -1,4 +1,4 @@
--- Scenario checks for migrations 20261231224547 to 20261231224551.
+-- Scenario checks for migrations 20261231224547 to 20261231224551 and 20261231224605.
 -- Run through run-cc-security.sh only. Never load into a real project.
 -- Everything happens in one transaction that is rolled back at the end.
 \set ON_ERROR_STOP 1
@@ -165,7 +165,30 @@ select t.ok((select position(:'net1' in message || provider_id) = 0 and message 
 insert into public.protected_call_log (function_name, status, ip_address)
 select 'os-plugins', 'denied', :'net1' from generate_series(1, 3);
 select t.ok((select count(*) = 1 from public.scraper_alerts), 'more refused calls in the same hour add no second alert');
--- Two networks are two callers.
+-- An hour later the next one may be told again, and only the last 15 minutes count.
+select t.as_owner();
+update public.scraper_alerts set created_at = now() - interval '61 minutes';
+alter table public.protected_call_log disable trigger user;
+update public.protected_call_log set created_at = now() - interval '16 minutes';
+alter table public.protected_call_log enable trigger user;
+insert into public.protected_call_log (function_name, status, ip_address) values ('os-plugins', 'denied', :'net1');
+select t.ok((select count(*) = 1 from public.scraper_alerts), 'refused calls older than 15 minutes are not counted');
+insert into public.protected_call_log (function_name, status, ip_address)
+select 'os-plugins', 'denied', :'net1' from generate_series(1, 4);
+select t.ok((select count(*) = 2 from public.scraper_alerts), 'an alert over an hour old does not hide a new burst');
+update public.scraper_alerts set created_at = now() - interval '61 minutes';
+insert into public.protected_call_log (function_name, status, ip_address)
+select 'os-plugins', 'denied', :'net1' from generate_series(1, 14);
+select t.ok((select array_agg(current_count || ' ' || severity order by current_count::text) = array['19 warning', '5 warning', '5 warning']
+  from public.scraper_alerts), 'a burst that goes on is told once an hour');
+update public.scraper_alerts set created_at = now() - interval '61 minutes';
+insert into public.protected_call_log (function_name, status, ip_address, user_agent, details)
+values ('os-plugins', 'denied', :'net1', repeat('u', 600), jsonb_build_object('note', repeat('d', 9000)));
+select t.ok((select count(*) = 1 from public.scraper_alerts where severity = 'critical' and current_count = 20), 'twenty refused calls are critical');
+select t.ok((select user_agent = repeat('u', 512) and details ->> 'truncated' = 'true' and length(details ->> 'preview') = 1024
+  from public.protected_call_log where length(user_agent) > 100), 'a long browser name and a long detail are cut');
+delete from public.scraper_alerts where id not in (select id from public.scraper_alerts order by created_at limit 1);
+select t.as_server();
 insert into public.protected_call_log (function_name, status, ip_address)
 select 'os-plugins', 'denied', :'net2' from generate_series(1, 4);
 select t.ok((select count(*) = 1 from public.scraper_alerts), 'another network starts its own count');
@@ -335,11 +358,12 @@ select t.ok(t.change('acknowledged') is null and t.change('assigned') is null
   and t.change('resolved', ' The page was fixed ') is null, 'an admin acknowledges, takes and resolves an incident');
 select t.ok(t.change('acknowledged') = 'Nothing changed: this incident is now resolved.',
   'an incident closed since the list was read is not opened again by a press on Acknowledge');
-select t.ok(t.change('reopened', ' a ') = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
+select t.ok(t.change('reopened', ' ab ') = 'Say why, in at least 3 characters.'
+  and t.change('reopened', null) = 'Say why, in at least 3 characters.', 'a reopening needs its reason');
 select t.ok(t.change('suppressed', 'quiet') = 'This change is not known', 'nothing else can be asked for');
 select t.as_owner();
 select t.ok((select status = 'resolved' and assignee_id = :'admin' and acknowledged_by = :'admin' and resolved_by = :'admin'
-  and resolved_at is not null and resolution_note = 'The page was fixed' from public.soc_incidents where id = :'one'),
+  and acknowledged_at = now() and resolved_at = now() and resolution_note = 'The page was fixed' from public.soc_incidents where id = :'one'),
   'the incident holds who did what');
 select t.sign_in(:'admin');
 select t.ok(t.change('reopened', 'It is back') is null and t.change('unassigned') is null, 'it is reopened and let go');
@@ -361,6 +385,8 @@ select t.ok(t.change('acknowledged') = 'Admin role required', 'nor can a member'
 select t.as_visitor();
 select t.ok(t.refused(format('select public.admin_change_incident(%L, %L)', :'one', 'acknowledged')), 'nor a visitor');
 select t.as_owner();
+select t.ok(not has_function_privilege('anon', 'public.admin_change_incident(uuid, text, text)', 'execute'),
+  'who may not even call the function');
 
 rollback;
 \echo ALL PASSED

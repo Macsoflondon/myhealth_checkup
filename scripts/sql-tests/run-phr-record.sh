@@ -3,7 +3,7 @@
 # phr-record.test.sql: consent, reading, two-factor, deletion and retention. The record's
 # own tables, functions and policies come from the real files. Only the older tables beside
 # them have stand-ins (phr-record-stubs.sql). run-preview-replay.sh runs the same test on the
-# whole schema, but it needs nix, so GitHub leaves it out.
+# whole schema. This one needs no PostgreSQL 17, so it is the quick one to run.
 #
 # Needs a disposable PostgreSQL 14+ server you can create databases on.
 # Point libpq at it with the usual variables, e.g.

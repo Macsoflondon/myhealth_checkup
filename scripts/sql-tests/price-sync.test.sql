@@ -212,5 +212,31 @@ select pg_temp.check(public.mhc_process_manual_runs() = 1, 'a request under 30 m
 select pg_temp.check((select error like 'It waited more than 30 minutes%' and request_id is null from pg_temp.jobs('sports-blood-tests')), 'an older one is dropped with a reason');
 select pg_temp.check((select count(*) from net.requests) = 1, 'nothing late reaches a provider');
 
+-- The newest sync and the newest request decide, whatever older ones are kept.
+delete from public.mhc_manual_runs;
+delete from public.scrape_runs;
+insert into public.scrape_runs (provider_id, scraper_function, status, started_at, finished_at, tests_seen, metadata) values
+  ('randox', 'mhc-randox-scrape', 'success', now() - interval '6 hours', now() - interval '5 hours 59 minutes', 7, '{"offset": 80}'),
+  ('randox', 'mhc-randox-scrape', 'success', now() - interval '14 minutes', now() - interval '13 minutes', 30, '{"offset": 0}'),
+  ('randox', 'mhc-randox-scrape', 'success', now() - interval '12 minutes', now() - interval '9 minutes', 14, '{"offset": 40}');
+select pg_temp.check((select (c ->> 'tests_seen')::int = 44 and (c ->> 'runs')::int = 2
+  and (c ->> 'started_at')::timestamptz between now() - interval '15 minutes' and now() - interval '13 minutes'
+  and (c ->> 'finished_at')::timestamptz > now() - interval '10 minutes' from pg_temp.cycle('randox') c),
+  'the last sync runs from its first start to its last end, and a part only an older one had is not in it');
+select pg_temp.check((public.admin_request_price_sync('randox') -> 'skipped' -> 0 ->> 'reason') like 'Prices were synced at %', 'a sync twelve minutes ago holds one back though an older one is kept');
+delete from public.scrape_runs;
+insert into public.mhc_manual_runs (provider_id, job_name, requested_at, run_after, sent_at) values
+  ('randox', 'mhc-randox', now() - interval '2 days', now() - interval '2 days', now() - interval '2 days'),
+  ('randox', 'mhc-randox', now() - interval '14 minutes', now() - interval '14 minutes', now() - interval '14 minutes');
+select pg_temp.check((public.admin_request_price_sync('randox') -> 'skipped' -> 0 ->> 'reason') like 'A manual sync was requested at %', 'so does a request fourteen minutes ago');
+-- A feed page asked for ten minutes ago that left no copy is fetched again. One asked for a minute ago is waited for.
+delete from net._http_response;
+update public.mhc_feed_requests set requested_at = now() - interval '1 minute';
+select pg_temp.check((public.admin_request_price_sync('clinilabs') ->> 'feeds_refreshing')::boolean = false
+  and (select bool_and(run_after > now() + interval '50 seconds') from pg_temp.jobs('clinilabs')), 'a fetch a minute old has its two minutes, and the sync waits for it');
+delete from public.mhc_manual_runs;
+update public.mhc_feed_requests set requested_at = now() - interval '10 minutes';
+select pg_temp.check((public.admin_request_price_sync('clinilabs') ->> 'feeds_refreshing')::boolean, 'a page that left no copy is fetched again');
+
 select pg_temp.check((select count(*) from cron.job where jobname = 'mhc-manual-runs' and schedule = '* * * * *') = 1, 'queue processor scheduled every minute');
 \echo ALL PASSED

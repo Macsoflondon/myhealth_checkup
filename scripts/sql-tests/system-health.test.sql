@@ -97,6 +97,7 @@ select public.fake_answer(200, '<html>real</html>', 500);
 select public.system_health_check();
 select public.check_that(pg_temp.last_mail()->>'alert_type' = 'system_recovered', 'run 6 sends a recovery');
 select public.check_that(jsonb_array_length(pg_temp.last_mail()->'lines') = 2, 'run 6 recovery lists both');
+select public.check_that((select bool_and(l ~ ' works again\. It had failed since \d\d/\d\d/\d{4} \d\d:\d\d\.$') from jsonb_array_elements_text(pg_temp.last_mail()->'lines') l), 'run 6 each says since when it had failed');
 select public.check_that((pg_temp.state('price_sync:medichecks')).alert_count = 0 and (pg_temp.state('price_sync:medichecks')).failing_since is null, 'run 6 the problem is closed');
 select pg_temp.mails() as before6 \gset
 select public.fake_answer(200, '<html>real</html>', 500);
@@ -147,6 +148,29 @@ select public.check_that(pg_temp.reminded(1, '25 hours', '11 hours') = 1, 'one e
 select public.check_that(pg_temp.reminded(1, '23 hours', '23 hours') = 0, 'nothing goes before a day has passed');
 select public.check_that(pg_temp.reminded(4, '167 hours', '167 hours') = 0, 'nor, after three days of reminders, before a week has');
 select public.check_that(pg_temp.reminded(4, '169 hours', '157 hours') = 2 and pg_temp.reminded(4, '169 hours', '155 hours') = 1, 'a weekly one takes only those due within 12 hours');
+
+-- What each answer says of the site and of the AI test finder. Undone at the end.
+begin;
+create function pg_temp.says(p_probe text, p_status integer, p_headers jsonb, p_content text, p_timed_out boolean) returns text language plpgsql as $$
+begin
+  delete from net._http_response where id = -7;
+  insert into net._http_response (id, status_code, headers, content, timed_out) values (-7, p_status, p_headers, p_content, p_timed_out);
+  update public.system_health_probes set request_id = case when probe_id = p_probe then -7 else -8 end, requested_at = now();
+  perform public.system_health_check();
+  return (select case when s.consecutive_failures = 0 then 'ok' else s.detail end from public.system_health_state s where s.check_id = p_probe);
+end $$;
+\set apex 'site:https://myhealthcheckup.co.uk/'
+select public.check_that(pg_temp.says(:'apex', 200, '{}', null, false) = 'ok' and pg_temp.says(:'apex', 301, '{}', '', false) = 'ok', 'a page or a redirect is the site answering, with or without a text');
+select public.check_that(pg_temp.says(:'apex', null, '{}', null, true) = 'The request timed out.', 'a site that never answers is a failure');
+select public.check_that(pg_temp.says(:'apex', null, '{}', null, false) = 'The request timed out.', 'and so is an answer with no status');
+select public.check_that(pg_temp.says(:'apex', 503, '{}', '', false) = 'The host had a fault.' and pg_temp.says(:'apex', 404, '{}', '', false) = 'The host was not found.', 'an error page is a failure without any word of Lovable''s');
+select public.check_that(pg_temp.says(:'apex', 200, '{"x-lovable-serve-error": "dwl_no_hash"}', '', false) like '%no published build%', 'Lovable''s own error is one whatever the status');
+select public.check_that(pg_temp.says('ai_engine', s, '{}', '{}', false) = 'ok', format('the AI test finder works when it answers %s', s)) from unnest(array[200, 400, 401, 429]) s;
+select public.check_that(pg_temp.says('ai_engine', 404, '{}', '', false) = 'The AI test finder was not found.', 'and not when it is gone');
+insert into public.system_health_probes values ('site:https://left.example.test/', -8, now());
+select public.system_health_check();
+select public.check_that((select count(*) = 6 and bool_and(probe_id not like '%left%') from public.system_health_probes), 'an address no longer listed is forgotten, and the six stay');
+rollback;
 
 -- A probe nobody answered for over five minutes counts as a failure; one still
 -- pending gives no verdict.

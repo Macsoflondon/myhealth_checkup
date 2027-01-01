@@ -60,7 +60,8 @@ select check_that(
   and refused($$insert into public.consumer_complaints (reference, category, name, email, message, consent_given_at)
                 values ('R-ANON', 'complaint', 'A', 'a@example.test', 'twenty characters or more', now())$$),
   'a visitor can neither read nor write complaints');
-select check_that(refused('select public.admin_consumer_complaints()'), 'a visitor cannot call the admin list');
+select check_that(refused('select public.admin_consumer_complaints()')
+  and not has_function_privilege('anon', 'public.admin_consumer_complaints(integer)', 'execute'), 'a visitor cannot call the admin list');
 reset role;
 
 -- A signed-in admin reads through the function only.
@@ -183,6 +184,20 @@ select check_that(
   and (select l.new_value from public.admin_activity_log l order by l.created_at desc, l.id limit 1) ->> 'first_seen_now' = '2',
   'each view reports what an admin had seen before it, then marks the rest');
 
+-- One nobody was told about, older than all the others: first, whatever the limit.
+insert into public.consumer_complaints (reference, category, name, email, message, consent_given_at, created_at)
+values ('MHC-LATE', 'complaint', 'Lil', 'lil@example.test', 'This one was missed by everybody.', now(), now() - interval '9 days');
+set role authenticated;
+create temp table third_view as select public.admin_consumer_complaints(3) as v;
+reset role;
+select check_that(
+  (select (v ->> 'total')::int = 5 and (v ->> 'not_notified')::int = 3 and (v ->> 'untold')::int = 1 from third_view)
+  and (select array_agg(r ->> 'reference' order by n) from third_view, jsonb_array_elements(v -> 'rows') with ordinality t(r, n))
+    = array['MHC-LATE', 'MHC-D', 'MHC-C']
+  and (select first_seen_at > now() - interval '1 minute' from public.consumer_complaints where reference = 'MHC-LATE'),
+  'an untold complaint comes first however old, then the newest');
+delete from public.consumer_complaints where reference = 'MHC-LATE';
+
 -- An empty table answers with zeros and an empty list.
 create temp table held as select * from public.consumer_complaints;
 delete from public.consumer_complaints;
@@ -244,6 +259,9 @@ select check_that(
   breaks(pg_temp.erase(:'one', 'Asked by KingFisher77@example.test today'), '22023')
   and breaks(pg_temp.erase(:'one', 'Asked by zoe on the phone'), '22023')
   and breaks(pg_temp.erase(:'one', 'Mrs Hart wrote to support'), '22023')
+  and breaks(pg_temp.erase(:'one', 'Zoe wrote to support'), '22023')
+  and breaks(pg_temp.erase(:'one', 'kingfisher77@example.test asked'), '22023')
+  and breaks(pg_temp.erase(:'one', 'MHC-ERASE-1 as asked'), '22023')
   and breaks(pg_temp.erase(:'one', 'Erase mhc-erase-1 as asked'), '22023'),
   'a reason that names the person is refused');
 reset role;
@@ -322,6 +340,14 @@ select check_that(
   and refused($$select public.newsletter_unsubscribe(gen_random_uuid())$$),
   'a signed-in member can run none of the three steps');
 reset role;
+-- The table refuses them too, so the calls above cannot tell which one did.
+select check_that(
+  (select count(*) = 3 and bool_and(not has_function_privilege('anon', p.oid, 'execute')
+      and not has_function_privilege('authenticated', p.oid, 'execute')
+      and has_function_privilege('service_role', p.oid, 'execute'))
+     from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('newsletter_request_confirmation', 'newsletter_confirm', 'newsletter_unsubscribe')),
+  'the three steps are for the functions'' role only');
 
 -- ── 7. Newsletter: sign up, confirm, unsubscribe, sign up again ────────────
 set role service_role;
@@ -357,7 +383,7 @@ select check_that(
 insert into steps (step, ok) select 'confirm', public.newsletter_confirm(repeat('2', 64), '203.0.113.9', repeat('u', 600));
 select check_that(
   (select ok from steps where step = 'confirm')
-  and (select n.status = 'active' and n.confirmed_at is not null and n.confirm_links = '{}' and n.confirm_expires_at is null
+  and (select n.status = 'active' and n.confirmed_at > now() - interval '1 minute' and n.confirm_links = '{}' and n.confirm_expires_at is null
       and n.consent_ip = '203.0.113.9' and char_length(n.consent_user_agent) = 512 and n.unsubscribed_at is null
      from public.newsletter_subscribers n where n.email = 'new.person@example.test'),
   'a link makes the address active and records where the consent came from');
@@ -406,6 +432,7 @@ select check_that(
   (select ok from steps where step = 'unsubscribe') and (select not ok from steps where step = 'undo by old link')
   and (select ok from steps where step = 'unsubscribe twice') and (select not ok from steps where step = 'unknown unsubscribe')
   and (select n.status = 'unsubscribed' and n.confirm_links = '{}' and n.unsubscribed_at = (select unsubscribed_at from left_at)
+      and n.unsubscribed_at > now() - interval '1 minute'
      from public.newsletter_subscribers n where n.email = 'second@example.test'),
   'the unsubscribe link works at once, a second press changes nothing, and an older confirmation link cannot undo it');
 select check_that(
