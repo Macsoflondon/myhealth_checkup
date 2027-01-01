@@ -15,6 +15,7 @@ export interface Verdict {
 }
 
 export declare const missingNames: (reason: string) => string[];
+export declare const addedNames: (sql: string) => Set<string>;
 export declare const judge: (
   report: object,
   event: string,
