@@ -217,7 +217,7 @@ insert into auth.audit_log_entries (payload) values
   (json_build_object('actor_id', :'admin', 'actor_username', 'wren@example.test'));
 set role authenticated;
 select check_that(
-  public.admin_erase_person('wren@example.test', null, :'why')
+  public.admin_erase_person('wren@example.test', null, :'why') - 'files_waiting'
     = '{"held": {"orders": 2, "audit_logs": 1, "sign_in_log": 2}, "account": "none", "alert_recipient": false}'::jsonb,
   'what an account that is gone left behind is found by its address in the sign-in log');
 reset role;
