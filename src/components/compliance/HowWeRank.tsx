@@ -2,6 +2,7 @@ import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-t
 import React from "react";
 import { Link } from "@/lib/router-compat";
 import SponsoredBadge from "@/components/compliance/SponsoredBadge";
+import { MAX_RATING_AGE_DAYS } from "@/services/provider-ratings-service";
 import {
   TrendingUp,
   Clock,
@@ -64,7 +65,8 @@ const CADENCE: readonly Item[] = [
   {
     icon: FileSearch,
     title: "Review scores",
-    body: "The overall score a provider states on its own website, with the review platform it names there. Checked about every 6 hours and hidden after 60 days without a successful check. We do not verify the score, and it never affects how results are ordered: scores from different platforms are not comparable. Providers that state no score show none.",
+    // The period is the rule's own figure, so the sentence cannot drift from it.
+    body: `The overall score a provider states on its own website, with the review platform it names there. Checked about every 6 hours and hidden after ${MAX_RATING_AGE_DAYS} days without a successful check. We do not verify the score, and it never affects how results are ordered: scores from different platforms are not comparable. Providers that state no score show none.`,
   },
   {
     icon: FileSearch,

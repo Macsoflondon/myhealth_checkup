@@ -25,8 +25,9 @@ vi.mock("@/integrations/supabase/client", () => ({
           ? [
               {
                 provider_id: "medichecks",
+                is_provider_stated: true,
                 source: "trustpilot",
-                source_url: null,
+                source_url: "https://provider.example/",
                 rating: 4.4,
                 review_count: 4000,
                 checked_at: rating.checked_at,

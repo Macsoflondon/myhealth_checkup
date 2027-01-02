@@ -1,40 +1,21 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
-import { queryStub } from "@/test/query-stub";
-
-const world = vi.hoisted(() => ({ ratings: [] as unknown[] }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: {
-    from: queryStub(() => ({ data: world.ratings, error: null })).from,
-  },
-}));
+import { expect, it } from "vitest";
 import { CategoryFilters } from "../CategoryFilters";
 
-const show = () =>
+// A rating is the score a provider states on its own website, on the platform
+// it names. Scores from different platforms are not comparable, so no page
+// orders tests by them (provider-ratings-service.ts).
+it("offers no order by rating", () => {
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <CategoryFilters sort="popular" onSortChange={() => {}} resultCount={3} />
-    </QueryClientProvider>,
+    <CategoryFilters sort="popular" onSortChange={() => {}} resultCount={3} />,
   );
-
-it("offers the order by rating only while a rating can be shown", async () => {
-  const page = show();
-  await new Promise((done) => setTimeout(done, 20));
-  expect(screen.queryByRole("option", { name: "Highest rated" })).toBeNull();
-  page.unmount();
-  world.ratings = [
-    {
-      provider_id: "medichecks",
-      source: "trustpilot",
-      source_url: null,
-      rating: 4.5,
-      review_count: 10,
-      checked_at: new Date().toISOString(),
-    },
-  ];
-  show();
   expect(
-    await screen.findByRole("option", { name: "Highest rated" }),
-  ).toBeTruthy();
+    screen.getAllByRole("option").map((option) => option.textContent),
+  ).toEqual([
+    "Most popular",
+    "Price: Low → High",
+    "Price: High → Low",
+    "Most biomarkers",
+    "Fastest results",
+  ]);
 });

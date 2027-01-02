@@ -33,8 +33,18 @@ const files = execFileSync(
 const NAMED =
   /\brated (?:at )?[1-5]\.\d\b|\bTrustpilot (?:score|rating)(?: of|:)? [1-5]\.\d\b/i;
 
+/**
+ * The one file that reads a provider's page for the score it states. Its
+ * comments quote the ways a page words one ("Feefo 4.7/5"). No page of the site
+ * can import it: it is an edge function's own file.
+ */
+const PAGE_READER =
+  "supabase/functions/refresh-trustpilot-ratings/provider-pages.ts";
+
 const holding = (pattern: RegExp): string[] =>
-  files.filter((file) => pattern.test(readFileSync(file, "utf8")));
+  files.filter(
+    (file) => file !== PAGE_READER && pattern.test(readFileSync(file, "utf8")),
+  );
 
 describe("ratings", () => {
   it("are not typed into the code", () => {
