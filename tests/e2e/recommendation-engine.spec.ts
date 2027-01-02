@@ -34,19 +34,31 @@ async function answerFunction(page: Page, status: number, body: unknown) {
   return sent;
 }
 
-async function fillAndSubmit(page: Page) {
+async function openEngine(page: Page) {
   await page.goto("/recommendations", { waitUntil: "domcontentloaded" });
   const engine = page.getByTestId("ai-recommendation-engine").first();
   // The heading was once white on white, so it must be visible.
   await expect(
     engine.getByRole("heading", { name: /AI wellness recommendations/i }),
   ).toBeVisible({ timeout: 20_000 });
-  const submit = engine.getByRole("button", {
-    name: /Get wellness recommendations/i,
-  });
-  // Typing before hydration is lost, so retry until React enables the button.
+  return {
+    engine,
+    submit: engine.getByRole("button", {
+      name: /Get wellness recommendations/i,
+    }),
+    agree: engine.getByRole("checkbox", {
+      name: /I agree that you can send/i,
+    }),
+  };
+}
+
+async function fillAndSubmit(page: Page) {
+  const { engine, submit, agree } = await openEngine(page);
+  // Typing or ticking before hydration is lost, so retry until React enables
+  // the button. It waits for the words and for the visitor's agreement.
   await expect(async () => {
     await engine.locator("textarea").fill(WISH);
+    await agree.check({ timeout: 1_000 });
     await expect(submit).toBeEnabled({ timeout: 1_000 });
   }).toPass({ timeout: 20_000 });
   await submit.click();
@@ -75,5 +87,32 @@ test.describe("AI wellness recommendations", () => {
     const results = await fillAndSubmit(page);
     await expect(results).toContainText(/couldn't analyse your request/i);
     await expect(results).toContainText(/healthcare professional/i);
+  });
+
+  test("nothing is sent until the visitor ticks the box", async ({ page }) => {
+    const sent = await answerFunction(page, 200, ANSWER);
+    const { engine, submit, agree } = await openEngine(page);
+    const reason = engine.getByText(
+      "Tick the box to agree before we send anything.",
+    );
+    // The button keeps focus and can be pressed. A press before hydration
+    // does nothing, so press until the page says, in red, why it waits.
+    await expect(async () => {
+      await engine.locator("textarea").fill(WISH);
+      await submit.click({ force: true });
+      await expect(reason).toHaveClass(/text-destructive/, { timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(agree).not.toBeChecked();
+    await expect(submit).toBeDisabled();
+    await expect(page.getByTestId("ai-recommendation-results")).toHaveCount(0);
+    expect(sent).toHaveLength(0);
+
+    await agree.check();
+    await expect(reason).toHaveCount(0);
+    await submit.click();
+    await expect(page.getByTestId("ai-recommendation-results")).toContainText(
+      ANSWER.analysis,
+    );
+    expect(sent).toHaveLength(1);
   });
 });

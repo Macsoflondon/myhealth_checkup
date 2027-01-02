@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { AI_TOOL_COMPANY } from "@/lib/ai/ai-consent";
 
 /**
  * Keeps the browser tests running and true. Until 30/12/2026 the workflow
@@ -223,5 +224,24 @@ describe("browser tests", () => {
     expect(readFileSync(`${DIR}/helpers/test.ts`, "utf8")).toContain(
       'context.route("**/functions/v1/**"',
     );
+  });
+
+  it("agree before an AI tool sends, and prove it sends nothing without", () => {
+    // The consent box arrived on 01/01/2027 and the recommendation spec did
+    // not tick it, so its button stayed off and both tests failed. On a pull
+    // request that failure was listed under "needs the migrations", because
+    // the page had also read a column the live database lacked, and the run
+    // stayed green. Only a run on a database with the migrations showed it.
+    const tools = Object.keys(AI_TOOL_COMPANY);
+    const answering = specs.filter(({ text }) =>
+      tools.some((tool) => text.includes(`functions/v1/${tool}`)),
+    );
+    expect(answering.map(({ file }) => file)).toContain(
+      `${DIR}/recommendation-engine.spec.ts`,
+    );
+    for (const { file, text } of answering) {
+      expect(text, file).toContain("I agree that you can send");
+      expect(text, file).toContain("toHaveLength(0)");
+    }
   });
 });
