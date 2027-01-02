@@ -109,6 +109,9 @@ test.describe("AI wellness recommendations", () => {
 
     await agree.check();
     await expect(reason).toHaveCount(0);
+    // Words typed before hydration never reach React, and the button then
+    // waits for them. The page answers now, so type them again.
+    await engine.locator("textarea").fill(WISH);
     await submit.click();
     await expect(page.getByTestId("ai-recommendation-results")).toContainText(
       ANSWER.analysis,
