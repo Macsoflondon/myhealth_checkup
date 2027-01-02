@@ -9,7 +9,9 @@
 - [ ] After `20270102114100` reaches live: verify column permissions on `provider_tests` and policies on `provider_biomarker_products` as a signed-out visitor.
 - [x] Provider ratings: owner decided on 02/01/2027 that there will be no Trustpilot key. Replaced with the score each provider states on its own website.
 - [x] Owner confirmed publish and approved `docs/access-rules-review-2027-01-02-provider-stated-ratings.sql` as one new migration; prepared `20270102125200` for the GitHub integration with executable SQL and rollback unchanged and `scripts/sql-tests/run-provider-stated-ratings.sh` pointed at the final file.
-- [ ] After `20270102125200` reaches live and `refresh-trustpilot-ratings` runs once (manually or at 02:50): verify signed-out reads and that `checked_at` moves for the four providers that state a score.
+- [x] `20270102125200` is on live: signed-out reads checked, and the 12:54 UTC run on 02/01/2027 stored all four scores.
+- [x] Ratings are read on every run instead of once a day; text, comments and tests updated.
+- [ ] Waiting for the owner: deploy `refresh-trustpilot-ratings`, approve `docs/access-rules-review-2027-01-02-ratings-every-6-hours.sql` (minute 52 of every sixth hour), then publish.
 
 ## 31 December category toolbar
 

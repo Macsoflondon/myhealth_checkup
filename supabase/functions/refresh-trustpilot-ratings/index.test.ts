@@ -34,11 +34,8 @@ async function refresh(
   options: {
     token?: string;
     caller?: Caller;
-    /** Providers whose one visit of today was already made. */
-    visited?: Record<
-      string,
-      { last_status: string; last_error: string | null }
-    >;
+    /** Providers with no row in the table. */
+    missing?: string[];
     columnMissing?: boolean;
     answer?: (url: URL) => Response | null;
   } = {},
@@ -46,7 +43,7 @@ async function refresh(
   const asked: Array<{ url: string; agent: string | null; redirect: string }> =
     [];
   const results: Write[] = [];
-  const claims: string[] = [];
+  const attempts: string[] = [];
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
     options.caller ?? {},
@@ -66,21 +63,20 @@ async function refresh(
                   IDS.map((provider_id) => ({
                     provider_id,
                     is_provider_stated: false,
-                    last_status: "not_checked",
-                    last_error: null,
-                    ...options.visited?.[provider_id],
                   })),
                 );
           const id = url.searchParams.get("provider_id")!.replace("eq.", "");
           const row = (await request.json()) as Record<string, unknown>;
-          if (url.searchParams.has("or")) {
-            assertStringIncludes(
-              url.searchParams.get("or")!,
-              `last_attempt_at.lt.${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
-            );
-            claims.push(id);
+          if (row["last_status"] === "started") {
+            // The row is found by its provider alone: no filter on the time of
+            // the last check may keep a run from reading the page.
+            assertEquals([...url.searchParams.keys()].sort(), [
+              "provider_id",
+              "select",
+            ]);
+            attempts.push(id);
             return Response.json(
-              options.visited?.[id] ? [] : [{ provider_id: id }],
+              options.missing?.includes(id) ? [] : [{ provider_id: id }],
             );
           }
           results.push({ id, row });
@@ -115,7 +111,7 @@ async function refresh(
         ? Response.json({}, { status: 401 })
         : null,
   );
-  return { ...result!, asked, results, claims };
+  return { ...result!, asked, results, attempts };
 }
 
 const rowOf = (results: Write[], id: string) =>
@@ -275,38 +271,78 @@ Deno.test(
   },
 );
 
-Deno.test("a second run on the same day asks no provider again", async () => {
-  const ok = { last_status: "ok", last_error: null };
-  const visited = Object.fromEntries(IDS.map((id) => [id, ok]));
-  const again = await refresh({ visited });
+Deno.test(
+  "a second run six hours later reads every provider again, once",
+  async () => {
+    const first = await refresh();
+    const second = await refresh({
+      answer: (url) =>
+        url.href === "https://www.medichecks.com/"
+          ? new Response(
+              saved[url.hostname]!.replace(/4\.7(\s*\/\s*5)/g, "4.6$1"),
+            )
+          : null,
+    });
+    for (const run of [first, second]) {
+      assertEquals([run.status, run.body["rated"]], [200, IDS]);
+      assertEquals(run.attempts, IDS);
+      for (const id of IDS)
+        assertEquals(
+          run.asked.filter((call) => call.url === PROVIDER_PAGES[id]!.url)
+            .length,
+          1,
+        );
+    }
+    // The new score and a later check date are stored, not skipped.
+    assertEquals(
+      [first, second].map((run) => rowOf(run.results, "medichecks")["rating"]),
+      [4.7, 4.6],
+    );
+    for (const id of IDS)
+      assertEquals(
+        String(rowOf(second.results, id)["checked_at"]) >
+          String(rowOf(first.results, id)["checked_at"]),
+        true,
+      );
+  },
+);
+
+Deno.test(
+  "a failed run does not stop the next one, or carry its error into it",
+  async () => {
+    const down = await refresh({
+      answer: (url) =>
+        url.hostname === "www.medichecks.com"
+          ? new Response("", { status: 503 })
+          : null,
+    });
+    assertEquals(down.status, 502);
+    const next = await refresh();
+    assertEquals([next.status, next.body["rated"]], [200, IDS]);
+    assertEquals(rowOf(next.results, "medichecks")["last_error"], null);
+  },
+);
+
+Deno.test("a provider without a row is named and not visited", async () => {
+  const { status, body, asked } = await refresh({ missing: ["clinilabs"] });
+  assertEquals(status, 502);
   assertEquals(
-    [again.status, again.asked, again.results, again.body["skipped"]],
-    [200, [], [], IDS],
+    body["error"],
+    "Ratings were not fully refreshed. clinilabs: it has no row in the ratings table.",
   );
-  // A failure earlier today is still a failure, not a healthy second run.
-  const failed = await refresh({
-    visited: {
-      ...visited,
-      medichecks: {
-        last_status: "page_unavailable",
-        last_error: "its page did not answer",
-      },
-    },
-  });
-  assertEquals([failed.status, failed.asked], [502, []]);
-  assertStringIncludes(
-    String(failed.body["error"]),
-    "medichecks: already checked today, and its page did not answer",
+  assertEquals(
+    asked.some((call) => call.url.includes("clinilabs")),
+    false,
   );
 });
 
 Deno.test(
   "before the database change it asks nobody and stores nothing",
   async () => {
-    const { status, body, asked, results, claims } = await refresh({
+    const { status, body, asked, results, attempts } = await refresh({
       columnMissing: true,
     });
-    assertEquals([status, asked, results, claims], [503, [], [], []]);
+    assertEquals([status, asked, results, attempts], [503, [], [], []]);
     assertStringIncludes(String(body["error"]), "has not been applied");
   },
 );
@@ -323,7 +359,7 @@ Deno.test(
     for (const [token, caller, status] of cases) {
       const result = await refresh({ token, caller });
       assertEquals(
-        [result.status, result.asked, result.claims, result.results],
+        [result.status, result.asked, result.attempts, result.results],
         [status, [], [], []],
       );
     }

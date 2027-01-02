@@ -207,7 +207,7 @@ describe("Crawls tab", () => {
     expect(screen.queryByText(/No price sync has run/)).toBeNull();
   });
 
-  it("leaves the weekly ratings refresh out of the price sync runs", async () => {
+  it("leaves the old ratings refresh out of the price sync runs", async () => {
     const q = queryStub(() => none);
     db.from.mockImplementation(q.from);
     renderControl(<CrawlsSection />);

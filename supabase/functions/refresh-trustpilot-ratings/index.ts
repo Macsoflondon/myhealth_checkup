@@ -7,8 +7,8 @@
 // statement and is shown as that. The function keeps its old name because the
 // cron job, the function logs and the health check call it by that name.
 //
-// Each provider's page is asked for at most once a day (UTC), with no second
-// try, and only when the site's robots.txt allows it.
+// Every run reads each provider's page once, with no second try, and only when
+// the site's robots.txt allows it.
 //
 // Nothing is estimated: when a score cannot be read, the last one stays with its
 // own checked_at, the reason goes to last_status and last_error, and the site
@@ -16,8 +16,9 @@
 // (src/services/provider-ratings-service.ts). Any provider it could not read is
 // an error answer that names it.
 //
-// Called daily by the cron job refresh-provider-ratings, or by an admin with
-// two-step sign-in.
+// Called every six hours by the cron job refresh-provider-ratings, after that
+// cycle's price syncs and independent of them, or by an admin with two-step
+// sign-in.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { verifyAdminCaller } from "../_shared/admin-access.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
@@ -131,7 +132,7 @@ Deno.serve(
     // and never stores a score that an older page would name wrongly.
     const before = await db
       .from("provider_ratings")
-      .select("provider_id, is_provider_stated, last_status, last_error")
+      .select("provider_id, is_provider_stated")
       .in("provider_id", Object.keys(PROVIDER_PAGES));
     if (before.error)
       return before.error.code === UNDEFINED_COLUMN
@@ -144,14 +145,12 @@ Deno.serve(
           )
         : json({ error: "The ratings table could not be read." }, 500);
 
-    const today = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`;
     const rated: string[] = [];
-    const skipped: string[] = [];
     const problems: string[] = [];
     for (const [providerId, page] of Object.entries(PROVIDER_PAGES)) {
-      // Takes today's one visit before making it, so two runs cannot both go.
+      // Recorded before the visit, so a run that is cut off leaves a trace.
       const started = new Date().toISOString();
-      const claim = await db
+      const attempt = await db
         .from("provider_ratings")
         .update({
           last_attempt_at: started,
@@ -160,19 +159,13 @@ Deno.serve(
           updated_at: started,
         })
         .eq("provider_id", providerId)
-        .or(`last_attempt_at.is.null,last_attempt_at.lt.${today}`)
         .select("provider_id");
-      if (claim.error) {
+      if (attempt.error) {
         problems.push(`${providerId}: the check could not be recorded`);
         continue;
       }
-      if (claim.data.length === 0) {
-        const row = before.data.find((r) => r.provider_id === providerId);
-        if (row?.last_status === "ok") skipped.push(providerId);
-        else
-          problems.push(
-            `${providerId}: already checked today, ${row ? `and ${row.last_error ?? "no result was stored"}` : "or it has no row"}`,
-          );
+      if (attempt.data.length === 0) {
+        problems.push(`${providerId}: it has no row in the ratings table`);
         continue;
       }
 
@@ -210,10 +203,9 @@ Deno.serve(
         {
           error: `Ratings were not fully refreshed. ${problems.join(". ")}.`,
           rated,
-          skipped,
         },
         502,
       );
-    return json({ ok: true, checked: rated.length, rated, skipped });
+    return json({ ok: true, checked: rated.length, rated });
   }),
 );

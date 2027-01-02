@@ -20,7 +20,7 @@ export interface PriceSyncRun {
   errors: unknown;
 }
 
-// scrape_runs also holds the weekly ratings refresh, which reads no prices.
+// scrape_runs also holds an old ratings refresh (09/11/2026), which read no prices.
 const PRICE_SYNCS = "mhc-%";
 
 export async function fetchPriceSyncRuns(limit = 20): Promise<PriceSyncRun[]> {

@@ -1,10 +1,10 @@
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * How long a stored rating is shown. Ratings are refreshed daily, so one that is
- * two months old has failed about sixty checks in a row, and past this point we
- * can no longer say the provider still states it. Every place that shows a
- * rating reads it through this file.
+ * How long a stored rating is shown. Ratings are checked every six hours, so one
+ * that is two months old has failed about 240 checks in a row, and past this
+ * point we can no longer say the provider still states it. Every place that
+ * shows a rating reads it through this file.
  */
 export const MAX_RATING_AGE_DAYS = 60;
 
