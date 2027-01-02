@@ -5,6 +5,8 @@
 // was saved, or at the last alert. provider_price_changes holds every change,
 // so a missed or failed run loses nothing: the next one finds the same drop.
 
+import { COMPANY_LINE } from "../_shared/company.ts";
+
 export interface PriceAlert {
   id: string;
   user_id: string;
@@ -101,7 +103,7 @@ export function alertEmail(test: ListedTest, drop: PriceDrop) {
   ];
   const why =
     "You asked us to email you when this price came down. To stop these emails, reply and tell us.";
-  const company = "YOURHEALTH CHECKUP LTD (Company No. 16589056)";
+  const company = COMPANY_LINE;
   return {
     subject: `Price change: ${name.slice(0, 150)}`,
     text: [...parts, `See the test: ${link}`, why, company].join("\n\n"),

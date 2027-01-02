@@ -35,6 +35,8 @@ interface CookiebotConsentState {
 
 interface CookiebotGlobal {
   consent?: CookiebotConsentState;
+  /** Opens the banner again so the visitor can change or withdraw a choice. */
+  renew?: () => void;
 }
 
 declare global {
@@ -65,6 +67,51 @@ function getConsent(): CookiePreferences {
 export function hasConsent(category: ConsentCategory): boolean {
   return getConsent()[category] === true;
 }
+
+/**
+ * Runs `start` once the visitor has accepted the category: at once when they
+ * already have, otherwise when the banner reports it. Nothing runs before.
+ * Returns a cleanup function.
+ */
+export function onConsent(
+  category: ConsentCategory,
+  start: () => void,
+): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const events = ["CookiebotOnConsentReady", "CookiebotOnAccept"] as const;
+  const stop = () => {
+    for (const name of events) window.removeEventListener(name, check);
+  };
+  const check = () => {
+    if (!hasConsent(category)) return;
+    stop();
+    start();
+  };
+  for (const name of events) window.addEventListener(name, check);
+  check();
+  return stop;
+}
+
+/**
+ * Opens the cookie settings. Resolves false when they did not appear, so the
+ * page can say so instead of leaving a button that does nothing.
+ */
+export async function openCookieSettings(): Promise<boolean> {
+  const cookiebot = window.Cookiebot;
+  if (!cookiebot?.renew) return false;
+  cookiebot.renew();
+  await new Promise((resolve) => window.setTimeout(resolve, 1500));
+  const dialog = document.getElementById("CybotCookiebotDialog");
+  return dialog !== null && dialog.getBoundingClientRect().height > 0;
+}
+
+/**
+ * First script in the page head. Says "denied" for every optional signal, in
+ * every country, before any other script runs. Lovable's visit counter reads
+ * this and holds back clicks and other actions; Cookiebot pushes the update
+ * when the visitor answers the banner.
+ */
+export const CONSENT_DEFAULTS_SCRIPT = `window.dataLayer=window.dataLayer||[];(function(){window.dataLayer.push(arguments)})("consent","default",{analytics_storage:"denied",ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",functionality_storage:"denied",personalization_storage:"denied",wait_for_update:500});`;
 
 const COOKIEBOT_CBID = "8a435b14-6f4f-4015-93f4-f2ffe5d6f9ff";
 export const COOKIEBOT_SCRIPT_ID = "Cookiebot";

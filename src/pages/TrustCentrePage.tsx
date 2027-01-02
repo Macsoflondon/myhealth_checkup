@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import PageBanner from "@/components/sections/PageBanner";
 import { Link } from "@/lib/router-compat";
+import { DATA_LAWS } from "@/lib/legal/site-statements";
 
 const TrustCentrePage = () => {
   return (
@@ -63,9 +64,9 @@ const TrustCentrePage = () => {
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   The application is hosted on Lovable's managed platform with a
-                  Supabase (PostgreSQL) database in London. Database and edge
-                  function access is restricted to authorised service
-                  credentials.
+                  Supabase (PostgreSQL) backend. The database is in London.
+                  Database and edge function access is restricted to authorised
+                  service credentials.
                 </CardContent>
               </Card>
 
@@ -76,9 +77,10 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  Member accounts are not open yet. Administrative actions
-                  require multi-factor authentication (AAL2). Role-based access
-                  is enforced server-side via PostgreSQL row-level security
+                  Accounts sign in with an email address and password. New
+                  accounts are closed at present. Administrative actions require
+                  multi-factor authentication (AAL2). Role-based access is
+                  enforced server-side via PostgreSQL row-level security
                   policies.
                 </CardContent>
               </Card>
@@ -103,12 +105,12 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  We set statistics cookies only after you accept them. We
-                  measure page speed without waiting for your answer. See our{" "}
+                  Optional cookies and storage are used only after you accept
+                  them. See our{" "}
                   <Link to="/cookies" className="underline">
                     Cookie policy
                   </Link>{" "}
-                  for the full list and the companies behind it.
+                  for everything the website stores in your browser.
                 </CardContent>
               </Card>
 
@@ -168,9 +170,8 @@ const TrustCentrePage = () => {
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground space-y-2">
                 <p>
-                  We operate under UK GDPR and the Data Protection Act 2018. We
-                  record what the UKAS and CQC public registers show for each
-                  provider. See{" "}
+                  {DATA_LAWS} We record what the UKAS and CQC public registers
+                  show for each provider. See{" "}
                   <Link to="/how-we-rank" className="underline">
                     How we rank
                   </Link>{" "}

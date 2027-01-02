@@ -22,6 +22,12 @@ vi.mock("@/components/layout/Header", () => ({ default: () => null }));
 vi.mock("@/components/layout/Footer", () => ({ default: () => null }));
 vi.mock("@/components/sections/PageBanner", () => ({ default: () => null }));
 vi.mock("react-helmet-async", () => ({ Helmet: () => null }));
+// The page links to the privacy policy. A router link needs a router.
+vi.mock("@/lib/router-compat", () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => (
+    <a href={to}>{children}</a>
+  ),
+}));
 // The real control opens a popover, which this test has no need of.
 vi.mock("@/components/ui/select", () => ({
   Select: ({

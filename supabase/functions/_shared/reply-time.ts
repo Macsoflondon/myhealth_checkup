@@ -15,6 +15,12 @@ export const DATA_REQUEST_LIMIT =
   "without undue delay and within one month of receiving it (UK GDPR Article 12)";
 
 /**
+ * The limit the law sets for acknowledging a complaint about how we handle
+ * personal data (Data Protection Act 2018, section 164A).
+ */
+export const DATA_COMPLAINT_LIMIT = "within 30 days of receiving it";
+
+/**
  * llms.txt with its complaints line brought up to date. The /llms.txt route
  * answers with this, and reply-time.test.tsx keeps the line in
  * src/discovery/llms.txt the same.

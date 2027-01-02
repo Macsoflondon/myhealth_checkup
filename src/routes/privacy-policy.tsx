@@ -7,7 +7,7 @@ export const Route = createFileRoute("/privacy-policy")({
     buildRouteHead({
       title: "Privacy policy | YourHealth Checkup",
       description:
-        "How YourHealth Checkup collects, uses and protects your personal data under UK GDPR and the Data Protection Act 2018.",
+        "What personal data YourHealth Checkup uses, why, who receives it, how long we keep it and how to use your rights.",
       path: "/privacy-policy",
     }),
   component: PrivacyPolicyPage,

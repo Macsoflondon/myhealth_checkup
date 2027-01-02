@@ -9,7 +9,7 @@ interface TrustItem {
 }
 
 const fixedItems: TrustItem[] = [
-  { label: "GDPR compliant", markerClassName: "bg-brand-turquoise" },
+  { label: "No paid rankings", markerClassName: "bg-brand-turquoise" },
   { label: "Transparent pricing", markerClassName: "bg-brand-pink" },
   { label: "No GP referral needed", markerClassName: "bg-brand-navy" },
 ];

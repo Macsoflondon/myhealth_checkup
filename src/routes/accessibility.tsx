@@ -7,7 +7,7 @@ export const Route = createFileRoute("/accessibility")({
     buildRouteHead({
       title: "Accessibility statement | YourHealth Checkup",
       description:
-        "Our commitment to accessible design, the standards we follow and how to report an accessibility problem.",
+        "What we tested for accessibility, what does not meet WCAG 2.2 AA yet and how to report a problem.",
       path: "/accessibility",
     }),
   component: AccessibilityPage,

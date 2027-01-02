@@ -1,9 +1,15 @@
 /** The words a visitor reads, drawn: a broken join or an empty list shows here. */
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BROWSER_STORAGE } from "@/data/browser-storage";
+import { STORED_ITEMS } from "@/lib/legal/browser-storage";
+
+const session = vi.hoisted(() => ({ stored: false }));
+vi.mock("@/lib/stored-session", async (original) => ({
+  ...(await original<typeof import("@/lib/stored-session")>()),
+  hasStoredSession: () => session.stored,
+}));
 
 vi.mock("@/components/layout/Header", () => ({ default: () => null }));
 vi.mock("@/components/layout/Footer", () => ({ default: () => null }));
@@ -27,22 +33,45 @@ const wordsOf = async (
   );
   return (container.textContent ?? "").replace(/\s+/g, " ");
 };
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  session.stored = false;
+});
 
 describe("the legal pages as a visitor reads them", () => {
-  it("the cookie page shows every item it lists, and where pictures come from", async () => {
+  it("the cookie page shows every item it lists, with who sets it and why", async () => {
     const text = await wordsOf(() => import("@/pages/CookiePolicyPage"));
-    for (const { items } of BROWSER_STORAGE)
-      for (const { name, purpose } of items) {
-        expect(text).toContain(name);
-        expect(text).toContain(purpose);
-      }
-    expect(text).toContain(
-      "from consent.cookiebot.com and consentcdn.cookiebot.com. We do not load it while you are signed in.",
+    expect(STORED_ITEMS.length).toBeGreaterThan(15);
+    for (const { name, purpose, setBy, lasts } of STORED_ITEMS)
+      for (const shown of [name, purpose, setBy, lasts])
+        expect(text).toContain(shown);
+    // The sign-in counter went with the old sign-in code on 01/01/2027.
+    expect(text).not.toContain("login_attempts");
+  });
+
+  // The banner never loads while a session is in the browser's storage, so
+  // the button cannot open it. The page says why.
+  it("the cookie page tells a signed-in person why the settings stay shut", async () => {
+    session.stored = true;
+    const { default: Page } = await import("@/pages/CookiePolicyPage");
+    render(<Page />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change my cookie choice" }),
     );
-    expect(text).toContain("www.medichecks.com");
-    expect(text).not.toContain("mhc-os-range");
-    expect(text).not.toContain("supabase.co");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "We do not load the cookie banner while you are signed in. Sign out to change your choice.",
+    );
+  });
+
+  it("the cookie page says so when the settings do not open", async () => {
+    const { default: Page } = await import("@/pages/CookiePolicyPage");
+    render(<Page />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Change my cookie choice" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "The cookie settings did not open.",
+    );
   });
 
   it("the privacy page states each period in a whole sentence", async () => {
@@ -50,15 +79,15 @@ describe("the legal pages as a visitor reads them", () => {
       () => import("@/components/compliance/PrivacyPolicy"),
     );
     for (const sentence of [
-      "We delete that code within 3 hours.",
-      "Click records are deleted automatically after 24 months.",
-      "We delete the stored copy after 24 months, and we can delete it sooner if you ask.",
-      "The link works for 7 days.",
+      "24 months. The scrambled code: within 3 hours.",
+      "We delete the stored copy after 24 months, and sooner if you ask.",
+      "The link to confirm works for 7 days.",
       "we delete your address 30 days after the link runs out.",
-      "We delete these records after 90 days.",
-      "and delete them after 30 days.",
-      "We delete these codes within 2 days.",
+      "Page speed: 90 days.",
+      "Blocked script reports: 30 days.",
+      "The scrambled codes: within 2 days.",
       "We delete that record within 400 days.",
+      "Clean-up runs once a day, so a record can stay up to a day longer.",
     ])
       expect(text).toContain(sentence);
   });

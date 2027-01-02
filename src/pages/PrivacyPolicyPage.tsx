@@ -12,7 +12,7 @@ const PrivacyPolicyPage = () => {
       <main className="flex-grow bg-white">
         <PageBanner
           title="Privacy policy"
-          subtitle="How we collect, use, and protect your personal data in compliance with UK GDPR."
+          subtitle="What we do with your personal data, why, and the choices you have."
         />
         <PrivacyPolicy />
       </main>

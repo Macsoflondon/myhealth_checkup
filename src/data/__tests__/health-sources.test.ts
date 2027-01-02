@@ -96,9 +96,13 @@ const FILES = [
 /** Admin pages, generic controls, and words for a program or a model. */
 const NOT_PUBLIC_COPY =
   /\/(?:__tests__|admin|auth|control|os|ui|ai-elements|mcp|assistant)\/|\.(?:test|spec|d)\.|\/pages\/(?:Admin|Control)|\/routes\/(?:admin|control|api)\b/;
-/** Company, legal and partner pages: figures about the company and the law. */
+/**
+ * Company, legal and partner pages: figures about the company and the law.
+ * src/lib/legal holds the words those pages share, such as how long a cookie
+ * lasts.
+ */
 const NOT_HEALTH_COPY =
-  /\/(?:AboutUsPage|MedicalReviewPage|ComplaintsPage|CookiePolicyPage|LegalPage|TermsConditionsPage|PartnersPage|PrivacyPolicy|FairTradingPolicy|ModernSlaveryStatement|AffiliateDisclosure|HowWeRank|SponsoredBadge)\.tsx$/;
+  /\/(?:AboutUsPage|MedicalReviewPage|ComplaintsPage|CookiePolicyPage|LegalPage|TermsConditionsPage|PartnersPage|PrivacyPolicy|FairTradingPolicy|ModernSlaveryStatement|AffiliateDisclosure|HowWeRank|SponsoredBadge)\.tsx$|\/lib\/legal\//;
 
 const NUMBER =
   "(?:\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|few)";

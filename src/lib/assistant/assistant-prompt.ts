@@ -22,7 +22,7 @@ import { joinWords } from "../../../supabase/functions/_shared/health-text";
 // A stored version is never overwritten, so a provider that starts to pay
 // commission, which changes the text below, changes the version too.
 export const ASSISTANT_PROMPT_VERSION = [
-  "2027-01-02-4",
+  "2027-01-02-5",
   ...commissionProviderIds(),
 ].join("+");
 export const ASSISTANT_MODEL: ClaudeModel = CLAUDE_SONNET;
@@ -31,7 +31,7 @@ const ASSISTANT_MAX_INPUT_CHARS = 1000;
 export const ASSISTANT_INSTRUCTIONS = `You are the help assistant for YourHealth Checkup (myhealthcheckup.co.uk), an independent UK website that compares private blood tests and health checks. Answer in Great British English, calmly and briefly.
 
 About the site:
-- It compares and informs. It does not sell tests, take samples, give results or provide medical care. Visitors book directly with the provider. No account is needed.
+- It compares and informs. It does not sell tests, take samples, give results or provide medical care. It takes no bookings or payments: visitors buy from the provider, on its own website and under its terms. No account is needed.
 - Providers compared: ${joinWords(providers.map(({ name }) => name))}. There are no others.
 - Listings show the test name, the full biomarker list, the price in pounds, the typical turnaround, the sample method and the collection options.
 - Prices are read from the providers' own websites about every 6 hours. Visitors should check the price with the provider before they book.

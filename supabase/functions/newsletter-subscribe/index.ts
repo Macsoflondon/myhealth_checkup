@@ -20,6 +20,7 @@
 // sign-up works on, and so does one that arrived although the email service
 // never answered us.
 import { clientIp as trustedClientIp } from "../_shared/client-ip.ts";
+import { COMPANY_LINE } from "../_shared/company.ts";
 import {
   BRAND_SENDER_NAME,
   sendEmail,
@@ -134,7 +135,7 @@ function confirmationEmail(token: string, unsubscribeToken: string) {
       `The link works once, for ${CONFIRM_DAYS} days.`,
       "If you did not ask for this, you need do nothing. To stop all emails from us, follow this link:",
       unsubscribe,
-      "YOURHEALTH CHECKUP LTD (Company No. 16589056)",
+      COMPANY_LINE,
     ].join("\n\n"),
     html: `
 <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:600px;margin:0 auto;color:#333;font-size:16px;line-height:1.6;">
@@ -146,7 +147,7 @@ function confirmationEmail(token: string, unsubscribeToken: string) {
     <p style="margin:0 0 24px;"><a href="${confirm}" style="display:inline-block;background:#22c0d4;color:#081129;font-weight:700;text-decoration:none;padding:12px 20px;border-radius:8px;">Confirm subscription</a></p>
     <p style="margin:0 0 16px;">The link works once, for ${CONFIRM_DAYS} days.</p>
     <p style="margin:0;color:#666;font-size:13px;">If you did not ask for this, you need do nothing. To stop all emails from us, <a href="${unsubscribe}" style="color:#666;">unsubscribe here</a>.</p>
-    <p style="margin:24px 0 0;color:#666;font-size:13px;">YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
+    <p style="margin:24px 0 0;color:#666;font-size:13px;">${COMPANY_LINE}</p>
   </div>
 </div>`,
   };

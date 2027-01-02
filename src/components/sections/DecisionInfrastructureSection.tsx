@@ -10,7 +10,7 @@ const POINTS: readonly string[] = [
   "We say beside booking links whether providers pay us commission.",
   "We only list providers that meet our full compliance criteria.",
   "Prices come from provider websites and are checked about every 6 hours.",
-  "UK GDPR compliant. We collect only what we need.",
+  "You need no account to compare tests. Our privacy policy lists what we collect.",
 ];
 
 export const DecisionInfrastructureSection = () => (

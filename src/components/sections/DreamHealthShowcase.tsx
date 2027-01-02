@@ -120,7 +120,7 @@ const DreamHealthShowcase = () => {
         <div className="mt-6 flex justify-center">
           <button
             onClick={() => navigate("/find-test")}
-            className="text-brand-navy hover:text-white font-semibold px-7 py-3.5 rounded-full text-sm sm:text-base shadow-lg transition-colors bg-brand-turquoise hover:bg-brand-pink focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-[#e70d69] focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+            className="text-brand-navy hover:text-white font-semibold px-7 py-3.5 rounded-full text-sm sm:text-base shadow-lg transition-colors bg-[#22bed3] hover:bg-brand-pink focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-4 focus-visible:ring-[#e70d69] focus-visible:ring-offset-2 focus-visible:ring-offset-white"
           >
             Get my test match
           </button>

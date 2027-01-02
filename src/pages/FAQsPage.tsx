@@ -55,7 +55,7 @@ const faqCategories = [
       },
       {
         q: "Do I need to register before ordering?",
-        a: "No registration is required to browse and compare tests. However, you'll need to register with your chosen provider during the booking process.",
+        a: "No registration is required to browse and compare tests. However, you'll need to register with your chosen provider when you buy from it.",
       },
       {
         q: "What's the difference between home kits and clinic visits?",
@@ -217,8 +217,8 @@ const faqCategories = [
     icon: <Shield className="h-5 w-5" />,
     faqs: [
       {
-        q: "How does the booking process work?",
-        a: "Compare tests on our platform, choose your preferred provider, then click 'Book Now' to be directed to their secure booking system.",
+        q: "How do I book a test?",
+        a: "Compare tests on our platform, choose your preferred provider, then click 'Book Now' to go to its website. You book with the provider and pay it there. We take no bookings or payments.",
       },
       {
         q: "Are prices fixed?",

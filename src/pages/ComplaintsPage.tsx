@@ -26,6 +26,9 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { refusalSentence } from "@/lib/function-refusal";
+import { CONSUMER_HELP_URL } from "@/lib/legal/site-statements";
+import { Link } from "@/lib/router-compat";
+import { COMPANY } from "../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import SupportSLA from "@/components/compliance/SupportSLA";
 import { logger } from "@/lib/logger";
@@ -331,10 +334,16 @@ const ComplaintsPage: React.FC = () => {
                         htmlFor="consent"
                         className="text-sm leading-snug font-normal"
                       >
-                        I consent to YOURHEALTH CHECKUP LTD processing the
-                        information above for the sole purpose of responding to
-                        my submission, in line with the UK GDPR and the Data
-                        Protection Act 2018.
+                        I agree that YOURHEALTH CHECKUP LTD uses the information
+                        above, including any health details I give, to answer my
+                        message. Our{" "}
+                        <Link
+                          to="/privacy-policy"
+                          className="underline underline-offset-2"
+                        >
+                          privacy policy
+                        </Link>{" "}
+                        explains how.
                       </Label>
                     </div>
                     {errors.consent && (
@@ -386,17 +395,18 @@ const ComplaintsPage: React.FC = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground space-y-2">
-                  <p>You can escalate to:</p>
+                  <p>You can contact:</p>
                   <ul className="list-disc pl-5 space-y-1">
                     <li>
                       <a
-                        href="https://www.gov.uk/government/organisations/competition-and-markets-authority"
+                        href={CONSUMER_HELP_URL}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="underline text-primary"
                       >
-                        Competition and Markets Authority (CMA)
+                        Citizens Advice consumer service
                       </a>
+                      , which passes cases to Trading Standards
                     </li>
                     <li>
                       <a
@@ -407,6 +417,7 @@ const ComplaintsPage: React.FC = () => {
                       >
                         Advertising Standards Authority (ASA)
                       </a>
+                      , about our advertising
                     </li>
                     <li>
                       <a
@@ -418,6 +429,7 @@ const ComplaintsPage: React.FC = () => {
                         Information Commission (formerly the Information
                         Commissioner's Office, ICO)
                       </a>
+                      , about your personal data
                     </li>
                   </ul>
                 </CardContent>
@@ -450,8 +462,8 @@ const ComplaintsPage: React.FC = () => {
                     </a>
                   </p>
                   <p>
-                    YOURHEALTH CHECKUP LTD · Company No. 16589056 · Clapham, SW
-                    London, UK
+                    {COMPANY.name} · Company No. {COMPANY.number} ·{" "}
+                    {COMPANY.registeredOffice}
                   </p>
                 </CardContent>
               </Card>

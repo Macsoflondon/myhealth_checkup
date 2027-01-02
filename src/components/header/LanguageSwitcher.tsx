@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import i18nInstance from "@/i18n/config";
+import i18nInstance, { chooseLanguage } from "@/i18n/config";
 
 // All languages with GB English as the base
 const languages = [
@@ -43,7 +43,7 @@ const useActiveLanguage = (): Language => {
 };
 
 const changeAppLanguage = (languageCode: string) => {
-  void i18nInstance.changeLanguage(languageCode);
+  chooseLanguage(languageCode);
   document.documentElement.lang =
     languageCode === "en" ? "en-GB" : languageCode;
   document.documentElement.dir = languageCode === "ar" ? "rtl" : "ltr";

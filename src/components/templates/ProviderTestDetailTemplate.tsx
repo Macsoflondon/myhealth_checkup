@@ -201,7 +201,7 @@ const NoTestState = ({
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-white py-12">
+    <main className="min-h-screen bg-white py-12">
       <div className="container mx-auto px-4 max-w-5xl">
         <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -219,7 +219,7 @@ const NoTestState = ({
           </CardContent>
         </Card>
       </div>
-    </div>
+    </main>
   );
 };
 
@@ -592,7 +592,7 @@ function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-4">
                     <h3 className="type-card-title">{offer.label}</h3>
-                    <span className="shrink-0 font-bold text-primary">
+                    <span className="shrink-0 font-bold text-brand-navy">
                       {routePriceText(offer)}
                     </span>
                   </div>

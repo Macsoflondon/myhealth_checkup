@@ -33,6 +33,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { isUuid } from "@/lib/is-uuid";
 import { getProviderContact } from "@/constants/providerContacts";
+import { COMPANY } from "../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -146,13 +147,7 @@ const ContactPage = () => {
               name: "YourHealth Checkup",
               legalName: "YOURHEALTH CHECKUP LTD",
               email: "support@myhealthcheckup.co.uk",
-              address: {
-                "@type": "PostalAddress",
-                streetAddress: "2/369 Clapham Road",
-                addressLocality: "London",
-                postalCode: "SW9 9BT",
-                addressCountry: "GB",
-              },
+              address: COMPANY.address,
               areaServed: "GB",
             },
             isPartOf: {
@@ -396,7 +391,7 @@ const ContactPage = () => {
               </Card>
             </div>
 
-            {/* Row 2: Email Support + Office Address */}
+            {/* Row 2: Email Support + Registered office */}
             <div className="grid lg:grid-cols-2 gap-6 mt-6">
               <Card className="text-[#081129]">
                 <CardHeader>
@@ -424,15 +419,13 @@ const ContactPage = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <MapPin className="h-5 w-5" />
-                    Office Address
+                    Registered office
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <address className="not-italic">
                     <p className="font-medium">YOURHEALTH CHECKUP LTD</p>
-                    <p>2/369 Clapham Road</p>
-                    <p>SW London, SW9 9BT</p>
-                    <p>United Kingdom</p>
+                    <p>{COMPANY.registeredOffice}</p>
                   </address>
                   <p className="text-sm mt-4 text-muted-foreground">
                     Company Registration: 16589056 (England & Wales)

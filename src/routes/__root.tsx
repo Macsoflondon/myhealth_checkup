@@ -37,10 +37,12 @@ import { rootIndexingMeta } from "@/lib/seo/route-head";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import {
+  CONSENT_DEFAULTS_SCRIPT,
   COOKIEBOT_SCRIPT_ID,
   leaveThirdPartyScriptsOnSignIn,
   loadCookiebotWhenIdle,
 } from "@/lib/consent";
+import { COMPANY } from "../../supabase/functions/_shared/company";
 import { isAdminSurfacePath, isTrackingFreePath } from "@/lib/security-headers";
 import { AutoReveal } from "@/components/common/AutoReveal";
 
@@ -109,7 +111,8 @@ const ORG_JSONLD = JSON.stringify({
       },
       description:
         "UK private blood-test comparison platform. Compare provider-listed prices, biomarkers, collection options and typical turnaround times. Information only, not medical care.",
-      address: { "@type": "PostalAddress", addressCountry: "GB" },
+      legalName: COMPANY.name,
+      address: COMPANY.address,
       sameAs: ["https://twitter.com/myhealthcheckup"],
     },
     {
@@ -209,6 +212,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "manifest", href: "/manifest.json" },
       ],
       scripts: [
+        // Before anything else: every optional signal starts as refused.
+        { children: CONSENT_DEFAULTS_SCRIPT },
         // Cookiebot is not in the server-rendered head. RootShell loads
         // it after hydration: see loadCookiebot() in src/lib/consent.ts.
         { type: "application/ld+json", children: ORG_JSONLD },

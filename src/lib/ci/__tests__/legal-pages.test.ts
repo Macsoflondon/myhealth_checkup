@@ -9,9 +9,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN_STORAGE, BROWSER_STORAGE } from "@/data/browser-storage";
+import { STORED_ITEMS } from "@/lib/legal/browser-storage";
 import { RETENTION } from "../../../../supabase/functions/_shared/retention-periods";
 import { buildContentSecurityPolicy } from "@/lib/security-headers";
+import { keysStoredBy, keysWritten, PASSED_IN } from "./helpers/stored-keys";
 
 const files = (dir: string, kind = /\.tsx?$/): string[] =>
   readdirSync(dir, { recursive: true, encoding: "utf8" })
@@ -40,7 +41,7 @@ const LEGAL_PAGES = [
   "src/components/compliance/HowWeRank.tsx",
   "src/components/compliance/SupportSLA.tsx",
   "src/components/layout/Footer.tsx",
-  "src/data/browser-storage.ts",
+  "src/lib/legal/browser-storage.ts",
   "src/pages/AboutUsPage.tsx",
   "src/pages/AccessibilityPage.tsx",
   "src/pages/ComplaintsPage.tsx",
@@ -53,86 +54,48 @@ const LEGAL_PAGES = [
   "src/pages/TrustCentrePage.tsx",
 ];
 
-const listed = [
-  ...BROWSER_STORAGE.flatMap((group) => group.items),
-  ...ADMIN_STORAGE,
-];
-const namesSetBy = (file: string) =>
-  listed.filter((item) => item.setBy === file).map((item) => item.name);
-
-/** Keys that reach setItem through a parameter, and where they come from. */
-const PASSED_IN: Record<string, readonly string[]> = {
-  "src/hooks/useIdleSessionTimeout.ts": [
-    "mhc.session.startedAt",
-    "mhc.session.lastActivity",
-  ],
-  "src/services/UserPreferencesService.ts": [
-    "myhealthcheckup-favorite-order-<account>",
-    "myhealthcheckup-order-sort-<account>",
-  ],
-};
-
-/** The keys a source writes to browser storage. "?" for one it cannot name. */
-export const keysWritten = (source: string): string[] =>
-  [...source.matchAll(/\.setItem\(([^,]+),/g)].map(([, argument = ""]) => {
-    const key = argument.trim();
-    const literal = /^["'`]([^"'`$]+)["'`]$/.exec(key);
-    if (literal) return literal[1]!;
-    if (!/^\w+$/.test(key)) return "?";
-    const held = new RegExp(`\\bconst ${key}\\s*=\\s*["'\`]([^"'\`$]+)["'\`]`);
-    return held.exec(source)?.[1] ?? "?";
-  });
+const item = (name: string) =>
+  STORED_ITEMS.find((entry) => entry.name === name);
 
 /** Ways to keep something on a device that no file here uses. */
 const OTHER_STORAGE =
   /document\.cookie\s*=|cookieStore\.set|indexedDB\.open|caches\.open|(?:local|session)Storage\s*(?:\[[^\]]+\]|\.(?!getItem|setItem|removeItem|length|key\b|clear)\w+)\s*=(?!=)/;
 
+const CONSENT_CHECK = /if \(!hasConsent\("analytics"\)\) return/;
+
+// policy-pages.test.tsx holds the list equal to the keys the code writes.
+// These tests check what that comparison cannot show.
 describe("what the cookie page says we keep on a device", () => {
   const source = files("src");
 
-  it("lists every key the code writes, and none it does not", () => {
-    for (const file of source) {
-      const written = keysWritten(read(file)).flatMap((key) =>
-        key === "?" ? (PASSED_IN[file] ?? [`${file}: unknown key`]) : [key],
-      );
-      if (written.length === 0) continue;
-      expect([...new Set(written)].sort(), file).toEqual(
-        namesSetBy(file).sort(),
-      );
-    }
-  });
-
   it("lists what a library writes for us, under the name it uses", () => {
-    expect(read("src/i18n/config.ts")).toContain(
-      `lookupLocalStorage: "${namesSetBy("src/i18n/config.ts")[0]}"`,
-    );
     const client = read("src/integrations/supabase/client.ts");
     const project = /https:\/\/([a-z0-9]+)\.supabase\.co/.exec(client)?.[1];
-    expect(namesSetBy("src/integrations/supabase/client.ts")).toEqual([
-      `sb-${project}-auth-token`,
-    ]);
+    expect(item(`sb-${project}-auth-token`)?.external).toBe(true);
+
     expect(read("src/router.tsx")).toContain("scrollRestoration: true");
+    const scroll = STORED_ITEMS.find(({ name }) =>
+      name.startsWith("tsr-scroll-restoration"),
+    );
     expect(
       read("node_modules/@tanstack/router-core/dist/esm/scroll-restoration.js"),
-    ).toContain(`"${namesSetBy("src/router.tsx")[0]}"`);
-    // Every listed item was compared in this test or the one above.
-    const libraries = [
-      "src/i18n/config.ts",
-      "src/integrations/supabase/client.ts",
-      "src/router.tsx",
-      "src/lib/consent.ts",
-    ];
-    for (const { name, setBy } of listed)
-      expect(
-        libraries.includes(setBy) || keysWritten(read(setBy)).length > 0,
-        name,
-      ).toBe(true);
+    ).toContain(`"${scroll?.name}"`);
+
+    // The language detector reads the key and never writes it. Until
+    // 02/01/2027 it wrote the browser's language on every visit.
+    const i18n = read("src/i18n/config.ts");
+    expect(i18n).toContain("lookupLocalStorage: LANGUAGE_KEY");
+    expect(i18n).toContain("caches: []");
+    const language = /const LANGUAGE_KEY = "([^"]+)"/.exec(i18n)?.[1] ?? "";
+    expect(item(language)?.category).toBe("asked-for");
   });
 
   it("the passed-in keys are the ones in use", () => {
     const timeout = read("src/hooks/useIdleSessionTimeout.ts");
-    for (const key of PASSED_IN["src/hooks/useIdleSessionTimeout.ts"]!)
+    for (const key of PASSED_IN["src/hooks/useIdleSessionTimeout.ts"]!) {
       expect(timeout).toContain(`"${key}"`);
+      expect(item(key)?.category, key).toBe("necessary");
+    }
     const used = new Set(
       source
         .filter((file) => !file.endsWith("UserPreferencesService.ts"))
@@ -147,42 +110,77 @@ describe("what the cookie page says we keep on a device", () => {
     expect([...used].sort()).toEqual(["setFavoriteOrder", "setOrderSort"]);
   });
 
+  it("names every key that reaches storage through a parameter", () => {
+    const unknown = source.flatMap((file) =>
+      keysStoredBy(file, read(file)).filter((key) => key.includes(": ")),
+    );
+    expect(unknown).toEqual([]);
+  });
+
   it("the code uses no other kind of storage", () => {
     expect(source.filter((file) => OTHER_STORAGE.test(read(file)))).toEqual([]);
   });
 
   // Until 01/01/2027 a helper pushed events to window.dataLayer and to gtag,
   // Plausible and PostHog if a page had them, with no consent check. No page
-  // loads one, and the cookie page says no analytics company is used.
+  // loads one. The one use left is the first script of each page, which tells
+  // the hosting company's visit counter that every optional signal starts as
+  // refused.
   it("hands no event to an analytics company's script", () => {
     const hands =
       /\bdataLayer\b|\bgtag\s*\(|\bwindow\.(?:gtag|plausible|posthog|_paq|fbq|clarity|hj)\b/;
-    expect(source.filter((file) => hands.test(read(file)))).toEqual([]);
+    const defaults =
+      /export const CONSENT_DEFAULTS_SCRIPT = `([^`]+)`;/.exec(
+        read("src/lib/consent.ts"),
+      )?.[1] ?? "";
+    expect(defaults).toContain('("consent","default",{');
+    expect(defaults).not.toContain("granted");
+    expect(defaults.match(/_storage:"denied"|ad_\w+:"denied"/g)).toHaveLength(
+      6,
+    );
+    expect(
+      source.filter((file) => hands.test(read(file).replace(defaults, ""))),
+    ).toEqual([]);
   });
 
-  it("only what says so waits for consent", () => {
-    const waits = source.filter((file) =>
-      /if \(!hasConsent\("analytics"\)\) return/.test(read(file)),
+  it("only what says so waits for consent, and all of it does", () => {
+    const waits = source
+      .filter((file) => CONSENT_CHECK.test(read(file)))
+      .sort();
+    expect(waits).toEqual([
+      "src/lib/funnelTracking.ts",
+      "src/lib/webVitals.ts",
+    ]);
+    // The keys those files write are the list's statistics items, which the
+    // page says are stored only after the visitor accepts.
+    expect(
+      waits.flatMap((file) => keysStoredBy(file, read(file))).sort(),
+    ).toEqual(
+      STORED_ITEMS.filter(({ category }) => category === "analytics")
+        .map(({ name }) => name)
+        .sort(),
     );
-    expect(waits).toEqual(["src/lib/funnelTracking.ts"]);
-    const group = BROWSER_STORAGE.find(({ intro }) =>
-      intro.includes("only if you accept"),
-    );
-    expect(group?.items.map(({ setBy }) => setBy)).toEqual(waits);
   });
 
-  // The privacy page says that measuring page speed keeps nothing on the
-  // device. Until 01/01/2027 a tab code went into session storage from the
-  // first page, before the visitor had answered the cookie banner.
-  it("the page speed code keeps nothing on the device", () => {
+  // Until 02/01/2027 the page speed code kept a code for the tab in session
+  // storage from the first page, before the visitor had answered the banner.
+  it("the page speed code measures nothing before the visitor accepts", () => {
     const code = read("src/lib/webVitals.ts");
-    expect(keysWritten(code)).toEqual([]);
-    expect(code).not.toMatch(
-      /\b(?:sessionStorage|localStorage|indexedDB)\b|document\.cookie/,
+    // Nothing starts until the banner reports the answer.
+    expect(code).toContain(
+      'onConsent("analytics", () => void startMeasuring())',
     );
-    expect(read("src/components/compliance/PrivacyPolicy.tsx")).toContain(
-      "We keep nothing on your device for this",
+    expect(
+      code.match(/\b(?:startMeasuring|sessionHash)\(\)/g)?.length,
+      "only the consent callback starts measuring, and only that reads the code",
+    ).toBe(4);
+    // A visitor can withdraw the choice while the page is open.
+    expect(code).toMatch(CONSENT_CHECK);
+    // A code left by an earlier visit goes when there is no consent.
+    expect(code).toMatch(
+      /if \(!hasConsent\("analytics"\)\) \{\s*try \{\s*sessionStorage\.removeItem\(SESSION_KEY\)/,
     );
+    expect(keysWritten(code)).toEqual(["mhc.rum.session"]);
   });
 
   it("sees a key written in each way", () => {
@@ -191,6 +189,9 @@ describe("what the cookie page says we keep on a device", () => {
       keysWritten('const K = "b";\nsessionStorage.setItem(\n K,\n v)'),
     ).toEqual(["b"]);
     expect(keysWritten("localStorage.setItem(`x-${id}`, v)")).toEqual(["?"]);
+    expect(keysStoredBy("src/a.ts", "localStorage.setItem(key, v)")).toEqual([
+      "src/a.ts: unknown key",
+    ]);
     for (const line of [
       'document.cookie = "a=1"',
       'localStorage.theme = "dark"',
@@ -212,10 +213,22 @@ const COMPANIES: [RegExp, RegExp][] = [
   [/social media integration|social sharing/i, /facebook|twitter/],
 ];
 const policy = buildContentSecurityPolicy("myhealthcheckup.co.uk", "/");
+/** A sentence that says the site does not use what it names. */
+const DENIES = /\b(?:no|not|never|nor|none)\b/i;
+/**
+ * What a page wrongly says about a company: that the site uses one the
+ * security policy keeps out, or does not use one the policy lets in.
+ */
 const notAllowed = (text: string): string[] =>
-  COMPANIES.flatMap(([name, host]) =>
-    name.test(text) && !host.test(policy) ? [name.exec(text)![0]] : [],
-  );
+  text
+    .split(/(?<=[.!?])\s+/)
+    .flatMap((sentence) =>
+      COMPANIES.flatMap(([name, host]) =>
+        name.test(sentence) && DENIES.test(sentence) === host.test(policy)
+          ? [name.exec(sentence)![0]]
+          : [],
+      ),
+    );
 
 const CONSENT_BY_USE =
   /by using (?:the|our|this) (?:website|site|service)s?, you (?:agree|consent) to [^.]*cookie/i;
@@ -224,6 +237,16 @@ describe("the companies the legal pages name", () => {
   it("are none that the security policy keeps out", () => {
     for (const page of LEGAL_PAGES)
       expect(notAllowed(words(read(page))), page).toEqual([]);
+  });
+
+  it("tells a denial from a claim", () => {
+    expect(notAllowed("We use Google Analytics to count visits.")).toEqual([
+      "Google Analytics",
+    ]);
+    expect(notAllowed("We load no live chat scripts.")).toEqual([]);
+    expect(notAllowed("We use Stripe. We load no advertising.")).toEqual([
+      "Stripe",
+    ]);
   });
 
   it("are all those a page runs code from or sends data to", () => {
@@ -315,6 +338,15 @@ describe("how long the legal pages say we keep a record", () => {
     expect(RETENTION.unconfirmedSignUp).toBe(
       `${rules.get("newsletter_subscribers")} days`,
     );
+    // The four the privacy policy states for security records.
+    expect(RETENTION.functionCalls).toBe(
+      `${rules.get("edge_function_logs")} days`,
+    );
+    expect(RETENTION.protectedCalls).toBe(
+      `${rules.get("protected_call_log")} days`,
+    );
+    expect(RETENTION.roleChanges).toBe(`${rules.get("role_audit_log")} days`);
+    expect(RETENTION.auditRecords).toBe(`${rules.get("audit_logs")} days`);
     // 731 days: never short of 24 calendar months.
     expect(rules.get("consumer_complaints")).toBe(731);
     expect(RETENTION.feedbackForm).toBe("24 months");

@@ -29,15 +29,15 @@ const HowItWorks = () => {
             },
             {
               step: "3",
-              title: "Book your test",
-              description: "Book and pay on the provider's own website",
+              title: "Book with the provider",
+              description: "On its own website, where you also pay",
               icon: CheckCircle,
             },
             {
               step: "4",
               title: "Get results",
               description:
-                "The provider sends your results. Each test shows its own result time",
+                "From the provider. Each test shows its typical result time",
               icon: Award,
             },
           ].map((item, index) => (

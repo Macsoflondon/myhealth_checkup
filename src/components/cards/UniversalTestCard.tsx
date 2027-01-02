@@ -982,7 +982,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
               handleOpen();
             }}
             // Transparent 44px hit area around the small visual pill.
-            className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none focus-visible:opacity-100 focus-visible:duration-0 ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
+            className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:duration-0 ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
             style={{
               background: "transparent",
               border: "none",

@@ -26,7 +26,12 @@ import {
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
-import { DATA_REQUEST_LIMIT, REPLY_TIME } from "../_shared/reply-time.ts";
+import { COMPANY_LINE } from "../_shared/company.ts";
+import {
+  DATA_COMPLAINT_LIMIT,
+  DATA_REQUEST_LIMIT,
+  REPLY_TIME,
+} from "../_shared/reply-time.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const RATE_LIMIT_MAX = 5; // max submissions per IP
@@ -268,23 +273,26 @@ Deno.serve(
                   "Hello,",
                   `We have your message. Your reference is ${reference}.`,
                   `We reply to every submission ${REPLY_TIME}.`,
-                  `If you have made a data protection request, by law we must answer it ${DATA_REQUEST_LIMIT}.`,
-                  "If our reply does not settle the matter, you can take it to the Competition and Markets Authority, the Advertising Standards Authority or the Information Commission (formerly the Information Commissioner's Office).",
+                  `If you have made a data protection request, by law we must answer it ${DATA_REQUEST_LIMIT}. If you have complained about how we use your personal data, by law we must acknowledge it ${DATA_COMPLAINT_LIMIT}. This email is that acknowledgement.`,
+                  "If you are unhappy with our answer, you can contact the Citizens Advice consumer service on 0808 223 1133, which passes cases to Trading Standards. You can also contact the Advertising Standards Authority (ASA) about our advertising, or the Information Commission's Office (ICO) about your personal data.",
                   "To add anything, reply to this email and quote your reference.",
-                  "Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)",
+                  `Compliance team, ${COMPANY_LINE}`,
                 ].join("\n\n"),
                 html: `
         <p>Hello,</p>
         <p>We have your message. Your reference is <strong>${reference}</strong>.</p>
         <p>We reply to every submission <strong>${REPLY_TIME}</strong>.</p>
         <p>If you have made a data protection request, by law we must answer it
-           <strong>${DATA_REQUEST_LIMIT}</strong>.</p>
-        <p>If our reply does not settle the matter, you can take it to the
-           Competition and Markets Authority, the Advertising Standards
-           Authority or the Information Commission (formerly the Information
-           Commissioner's Office).</p>
+           <strong>${DATA_REQUEST_LIMIT}</strong>. If you have complained
+           about how we use your personal data, by law we must acknowledge it
+           ${DATA_COMPLAINT_LIMIT}. This email is that acknowledgement.</p>
+        <p>If you are unhappy with our answer, you can contact the Citizens
+           Advice consumer service on 0808 223 1133, which passes cases to
+           Trading Standards. You can also contact the Advertising Standards
+           Authority (ASA) about our advertising, or the Information
+           Commission's Office (ICO) about your personal data.</p>
         <p>To add anything, reply to this email and quote your reference.</p>
-        <p>Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
+        <p>Compliance team, ${COMPANY_LINE}</p>
       `,
               },
               sender,
@@ -339,7 +347,8 @@ Deno.serve(
             : "The person was NOT emailed an acknowledgement. Acknowledge by hand."
         }
         Reply ${REPLY_TIME}. By law, answer a data protection request
-        ${DATA_REQUEST_LIMIT}. The complaint is also in Crux Control,
+        ${DATA_REQUEST_LIMIT}. Acknowledge a data protection complaint
+        ${DATA_COMPLAINT_LIMIT}. The complaint is also in Crux Control,
         Complaints.
       </p>
     `,
