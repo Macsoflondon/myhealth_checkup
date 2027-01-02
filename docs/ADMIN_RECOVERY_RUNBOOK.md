@@ -10,7 +10,7 @@
 
 1. A second admin signs in to Crux Control with two-step sign-in and opens **Security → Security scan diff → Issue admin recovery token**.
 2. They enter the locked-out admin's email and confirm. The `admin-recovery` function emails a single-use token to that address. The issuing admin never sees the token. It works for 15 minutes.
-3. The locked-out admin opens `/admin/recovery` and enters the token, their email and a new password of 12 characters or more. The function resets the password and removes their two-step devices and unused backup codes. They sign in and enrol a new device straight away.
+3. The locked-out admin opens `/admin/recovery` and enters the token, their email and a new password of 12 characters or more. The function resets the password, signs the account out of every browser, and removes their two-step devices and unused backup codes. They sign in and enrol a new device straight away.
 
 Rules the function keeps:
 
@@ -22,6 +22,7 @@ Rules the function keeps:
 - A request past the ten is refused with "Too many recovery attempts from this network" before anything is looked up. The first such refusal in the hour is logged (reason `too_many_attempts`). The ones after it are not, so a flood of requests cannot fill the log.
 - Ten failed attempts on one account in an hour are also the limit, whatever network they come from. Each failure after that is refused with "Too many failed recovery attempts for this account" and logged (reason `too_many_failed_attempts`). A valid token is never refused for failures made by someone else.
 - When a two-step device cannot be removed, the answer says how many are left. The password is already changed and the token is spent, so ask for a new token and redeem again.
+- The admin role ends with the session. A browser that was signed in before the recovery can no longer read or change anything in Crux Control, and goes to the sign-in page when the page next checks its session, or when its access token runs out. Nobody is sent a message about it.
 
 ## 2. What must be true first: the sending domain
 
@@ -54,6 +55,8 @@ A drill that stops at step 3 or step 4 is a finding. Treat it as an incident unt
 | "Too many recovery attempts from this network"               | Wait an hour or use another network. The limit is ten attempts an hour from one address.                                                                              |
 | "Too many failed recovery attempts for this account"         | The token or email you entered did not match, and the account has had ten failed attempts this hour. A correct token still works. Check both, or ask for a new token. |
 | "The password was changed, but N of M two-step devices …"    | Ask for a new token and redeem again. The first token is spent.                                                                                                       |
+| "… could not be signed out of other browsers …"              | The password is new and the devices are still there. Ask for a new token and redeem again. If it happens twice, use the last row of this table.                       |
+| "… may still be signed in on another browser …"              | Sign in with the new password, then sign out. That signs the account out everywhere. Then sign in and set up a device.                                                |
 | "That password was not accepted …"                           | Choose another password, 12 to 72 characters, and use the same token again before its 15 minutes end.                                                                 |
 | "The password could not be changed …"                        | The sign-in service failed. Ask for a new token and redeem again. The first token is spent.                                                                           |
 | "Target account is not an active admin"                      | The account is suspended or has lost the admin role. Recovery restores access. It never grants it.                                                                    |

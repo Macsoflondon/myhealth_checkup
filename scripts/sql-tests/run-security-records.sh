@@ -2,7 +2,7 @@
 # Who may read and write security records: the change log, the function log,
 # security scans, alert recipients, backup codes, the health data read log,
 # scraper alerts, has_role, the two helpers that hold the service key, and views
-# a visitor may select.
+# a visitor may select, and the sessions an admin recovery ends.
 #
 # Replays migrations 20261231224504 to 20261231224514 and 20261231224557 (twice,
 # to prove they re-run cleanly) on a throwaway database that holds what production held on
@@ -37,7 +37,7 @@ for pass in 1 2; do
     health_data_read_log_writes_again backup_code_hashes admin_acknowledge_alert \
     has_role_answers_for_the_caller run_logged_cleanup_owner_only \
     service_key_goes_to_this_project_only public_reads_never_ask_for_a_role leftover_grants \
-    image_check_summary_is_for_admins; do
+    image_check_summary_is_for_admins recovery_ends_open_sessions; do
     run "$(ls "${MIGRATIONS}"/*_"${name}".sql)"
   done
 done

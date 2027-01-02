@@ -51,6 +51,14 @@ function Found({ found }: { found: PersonData }) {
   );
 }
 
+/** What is true once the database has answered: a file goes later than a row. */
+function erasedWords({ files_waiting: files = 0 }: PersonData): string {
+  if (files === 0) return "Erased. Nothing listed is left.";
+  return files === 1
+    ? "Erased, but for 1 uploaded file. A job deletes it within the hour. If that fails, the job tries again every hour and the alert addresses get an email."
+    : `Erased, but for ${formatInt(files)} uploaded files. A job deletes them within the hour. If that fails, the job tries again every hour and the alert addresses get an email.`;
+}
+
 /** Finds everything kept under one person's address, then erases it. */
 export function ErasePersonPanel() {
   const queryClient = useQueryClient();
@@ -65,8 +73,8 @@ export function ErasePersonPanel() {
   const find = useMutation({ mutationFn: findPersonData });
   const erase = useMutation({
     mutationFn: (person: Person) => erasePersonData(person, reason.trim()),
-    onSuccess: () => {
-      toast.success("Erased", {
+    onSuccess: (done) => {
+      toast.success(done.files_waiting ? "Erased, files to follow" : "Erased", {
         description: "The change log keeps the counts and your reason.",
       });
       setLooked(null);
@@ -160,7 +168,12 @@ export function ErasePersonPanel() {
             Not read. {errorText(find.error)}
           </p>
         )}
-        <div role="status">{found && <Found found={found} />}</div>
+        <div role="status">
+          {found && <Found found={found} />}
+          {erase.isSuccess && !looked && (
+            <p className="text-sm">{erasedWords(erase.data)}</p>
+          )}
+        </div>
 
         {canErase && looked && (
           <div className="space-y-2">

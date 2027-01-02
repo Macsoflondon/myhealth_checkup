@@ -57,6 +57,29 @@ describe("Erase a person's data", () => {
       expect(screen.queryByText("Newsletter address: 1")).toBeNull(),
     );
     expect(screen.getByLabelText<HTMLInputElement>(/^Email/).value).toBe("");
+    expect(screen.getByText("Erased. Nothing listed is left.")).toBeTruthy();
+  });
+
+  it("says so while uploaded files are still to be deleted", async () => {
+    api.rpc.mockResolvedValueOnce(answer({ account: "member" }));
+    renderControl(<ErasePersonPanel />);
+    look("person@example.test");
+    await screen.findByText("Newsletter address: 1");
+    type(/^Reason/, "Asked for in writing");
+    fireEvent.click(screen.getByRole("button", { name: "Erase" }));
+    api.rpc.mockResolvedValueOnce(
+      answer({ account: "member", files_waiting: 2 }),
+    );
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: "Erase" })).at(-1)!,
+    );
+    expect(
+      await screen.findByText(/^Erased, but for 2 uploaded files\./),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Nothing listed is left/)).toBeNull();
+    // It goes when the next person is looked up.
+    type(/^Email address/, "other@example.test");
+    expect(screen.queryByText(/uploaded files/)).toBeNull();
   });
 
   it("Enter in the form asks for nothing while nothing is typed, and once while it looks", async () => {

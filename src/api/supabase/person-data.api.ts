@@ -14,6 +14,8 @@ export interface PersonData {
   account: "none" | "member" | "staff";
   /** The address is on the alert list, which Alert routing manages. */
   alert_recipient: boolean;
+  /** After an erasure: uploaded files the hourly job has still to delete. */
+  files_waiting?: number;
 }
 
 export interface Person {
