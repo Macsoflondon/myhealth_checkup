@@ -43,7 +43,7 @@ describe("ChatPanel", () => {
   it("says before the first question who gets the words", async () => {
     open([]);
     expect(
-      await screen.findByText(/Claude, made\s+by Anthropic/),
+      await screen.findByText(/^Not medical advice/),
     ).toHaveTextContent(
       /do not type your name, contact details or health details/,
     );

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { AiConsent, useAiConsent } from "./ai-consent";
 import { AiNotice } from "./ai-notice";
 import { GapResults } from "./gap-results";
 
@@ -103,6 +104,7 @@ const HiddenGapDetector = () => {
   const [lastCheckup, setLastCheckup] = useState("");
   const [conditions, setConditions] = useState("");
   const [showResults, setShowResults] = useState(false);
+  const aiConsent = useAiConsent();
 
   const detection = useMutation({
     mutationFn: detectGaps,
@@ -115,6 +117,7 @@ const HiddenGapDetector = () => {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (detection.isPending) return;
+    if (!aiConsent.granted()) return;
     detection.mutate({
       age: Number(age),
       gender,
@@ -231,6 +234,11 @@ const HiddenGapDetector = () => {
             </p>
             <AiNotice id="gap-conditions-notice" />
           </div>
+          <AiConsent
+            what="my answers"
+            why="to put the gaps in order and word them"
+            {...aiConsent.field}
+          />
           {detection.isError && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {detection.error.message}

@@ -1,6 +1,9 @@
+import { hasConsent, onConsent } from "@/lib/consent";
 import { isTrackingFreePath } from "@/lib/security-headers";
 // Web Vitals RUM reporter. Batches samples and beacons them to the ingest edge function.
-// Only runs in the browser, only in production, and only once per page.
+// Only runs in the browser, only in production, only once per page, and only
+// after the visitor accepts analytics: it keeps an id in sessionStorage. Until
+// 02/01/2027 it ran and stored that id before any choice.
 
 type MetricName = "LCP" | "CLS" | "INP" | "FCP" | "TTFB" | "FID";
 type Rating = "good" | "needs-improvement" | "poor";
@@ -16,6 +19,7 @@ interface Sample {
   navigation_type?: string;
 }
 
+const SESSION_KEY = "mhc.rum.session";
 const BATCH: Sample[] = [];
 let flushTimer: number | null = null;
 let installed = false;
@@ -49,12 +53,11 @@ function connectionType(): string | undefined {
 }
 
 function sessionHash(): string {
-  const key = "mhc.rum.session";
   try {
-    const existing = sessionStorage.getItem(key);
+    const existing = sessionStorage.getItem(SESSION_KEY);
     if (existing) return existing;
     const fresh = Math.random().toString(36).slice(2, 10);
-    sessionStorage.setItem(key, fresh);
+    sessionStorage.setItem(SESSION_KEY, fresh);
     return fresh;
   } catch {
     return "anon";
@@ -121,6 +124,8 @@ function push(sample: Sample): void {
   if (!Number.isFinite(sample.value) || sample.value < 0) return;
   // No RUM from account or admin pages.
   if (isTrackingFreePath(window.location.pathname)) return;
+  // The visitor can withdraw the choice while the page is open.
+  if (!hasConsent("analytics")) return;
   // Clamp pathological cold-load timings so the whole batch isn't rejected server-side.
   BATCH.push({ ...sample, value: Math.min(sample.value, MAX_METRIC_VALUE) });
   if (BATCH.length >= 10) {
@@ -134,10 +139,23 @@ function push(sample: Sample): void {
   }
 }
 
-export async function installWebVitals(): Promise<void> {
-  if (installed) return;
+/** Starts measuring once the visitor accepts analytics. */
+export function installWebVitals(): void {
   if (typeof window === "undefined") return;
   if (import.meta.env.DEV) return;
+  // An id left by a visit before the choice was asked for.
+  if (!hasConsent("analytics")) {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Storage blocked: there is nothing to remove.
+    }
+  }
+  onConsent("analytics", () => void startMeasuring());
+}
+
+async function startMeasuring(): Promise<void> {
+  if (installed) return;
   installed = true;
 
   let webVitals: typeof import("web-vitals");

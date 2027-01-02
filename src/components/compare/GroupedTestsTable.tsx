@@ -330,7 +330,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
 
                       <TableCell>
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-green-600 dark:text-green-400">
+                          <span className="font-bold text-green-700 dark:text-green-400">
                             {group.lowestPrice == null
                               ? "Price not stated"
                               : `£${group.lowestPrice.toFixed(2)}`}
@@ -488,6 +488,11 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                 <Button
                                   variant="ghost"
                                   size="icon"
+                                  aria-label={
+                                    isFavorite
+                                      ? "Remove from saved tests"
+                                      : "Save this test"
+                                  }
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     onFavorite?.(test.id);

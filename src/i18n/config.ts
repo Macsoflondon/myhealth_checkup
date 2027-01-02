@@ -73,13 +73,45 @@ const detectPreferredLanguage = (
   return "en";
 };
 
+/** Holds a language only after the visitor picks one. */
+const LANGUAGE_KEY = "mhc:language";
+
+/**
+ * Until 02/01/2027 the detector wrote the browser's own language to
+ * "i18nextLng" on every visit, without a choice. Keep it only where it differs
+ * from the browser's language, which shows that the visitor picked it.
+ */
+const moveOldLanguage = (): void => {
+  try {
+    const old = localStorage.getItem("i18nextLng");
+    if (old === null) return;
+    localStorage.removeItem("i18nextLng");
+    const code = resolveLanguageTag(old);
+    if (code && code !== detectPreferredLanguage())
+      localStorage.setItem(LANGUAGE_KEY, code);
+  } catch {
+    // Storage blocked: the browser's language applies.
+  }
+};
+if (typeof window !== "undefined") moveOldLanguage();
+
+/** Switches the language and remembers it, because the visitor asked. */
+export const chooseLanguage = (code: string): void => {
+  try {
+    localStorage.setItem(LANGUAGE_KEY, code);
+  } catch {
+    // Storage blocked: the choice lasts for this page.
+  }
+  void i18n.changeLanguage(code);
+};
+
 /** Custom detector: runs only when no stored choice exists (localStorage wins). */
 const navigatorBestMatch = {
   name: "navigatorBestMatch",
   lookup: () =>
     typeof navigator === "undefined" ? undefined : detectPreferredLanguage(),
   cacheUserLanguage: () => {
-    /* caching is handled by the localStorage detector */
+    /* chooseLanguage() stores an explicit choice */
   },
 };
 
@@ -142,8 +174,9 @@ i18n
       // localStorage first (explicit choice), then best match across the whole
       // navigator preference list, then the server-rendered <html lang>.
       order: ["localStorage", "navigatorBestMatch", "navigator", "htmlTag"],
-      caches: ["localStorage"],
-      lookupLocalStorage: "i18nextLng",
+      // A detected language is never stored: see chooseLanguage().
+      caches: [],
+      lookupLocalStorage: LANGUAGE_KEY,
       convertDetectedLanguage: (lng: string) => resolveLanguageTag(lng) ?? "en",
     },
   });

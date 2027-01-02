@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@/lib/router-compat";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PolicyDates } from "./policy-parts";
 import { SCORE_CHECKS } from "@/lib/legal/site-statements";
 import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 import {
@@ -39,9 +40,7 @@ const Section = ({
  */
 export const ReviewScoresPolicy = () => (
   <div className="container mx-auto max-w-4xl space-y-6 px-4 py-8">
-    <p className="text-center text-sm text-muted-foreground">
-      <strong>Last updated:</strong> 2 January 2027
-    </p>
+    <PolicyDates id="reviewScores" />
 
     <Section title="What we show">
       <p>

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import PageBanner from "@/components/sections/PageBanner";
 import { Link } from "@/lib/router-compat";
+import { DATA_LAWS } from "@/lib/legal/site-statements";
 
 const TrustCentrePage = () => {
   return (
@@ -64,7 +65,7 @@ const TrustCentrePage = () => {
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   The application is hosted on Lovable's managed platform with a
-                  Supabase (PostgreSQL) backend operating in EU data regions.
+                  Supabase (PostgreSQL) backend. The database is in London.
                   Database and edge function access is restricted to authorised
                   service credentials.
                 </CardContent>
@@ -77,7 +78,8 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  User accounts use email/password or Google OAuth.
+                  Accounts sign in with an email address and password. New
+                  accounts are closed at present.
                   Administrative actions require multi-factor authentication
                   (AAL2). Role-based access is enforced server-side via
                   PostgreSQL row-level security policies.
@@ -105,11 +107,12 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  Non-essential cookies are loaded only after consent. See our{" "}
+                  Optional cookies and storage are used only after you accept
+                  them. See our{" "}
                   <Link to="/cookies" className="underline">
                     Cookie policy
                   </Link>{" "}
-                  for the full list of cookies and the providers behind them.
+                  for everything the website stores in your browser.
                 </CardContent>
               </Card>
 
@@ -169,7 +172,7 @@ const TrustCentrePage = () => {
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground space-y-2">
                 <p>
-                  We operate under UK GDPR and the Data Protection Act 2018.
+                  {DATA_LAWS}
                   Provider listings are restricted to UKAS-accredited
                   laboratories and CQC-regulated clinics where applicable — see{" "}
                   <Link to="/how-we-rank" className="underline">

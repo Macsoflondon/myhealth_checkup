@@ -3,6 +3,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { AlertTriangle, RotateCcw, X } from "lucide-react";
 import { toast } from "sonner";
+import { AiConsent, useAiConsent } from "@/components/ai/ai-consent";
 import {
   Conversation,
   ConversationContent,
@@ -35,6 +36,9 @@ import {
 import { urgentAdvice } from "../../../supabase/functions/_shared/health-text";
 
 export const STORAGE_KEY = "mhc-assistant-messages";
+
+/** Kept until the page reloads, so closing the panel does not ask again. */
+let agreedThisVisit = false;
 const SUGGESTIONS = [
   "How do you rank tests?",
   "Cheapest full blood count?",
@@ -153,6 +157,9 @@ const UrgentNote = ({ message }: { message: UIMessage }) => {
 
 export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
   const [restarted, setRestarted] = useState(false);
+  const aiConsent = useAiConsent(agreedThisVisit, (agreed) => {
+    agreedThisVisit = agreed;
+  });
   const initial = useMemo(loadMessages, []);
   const transport = useMemo(
     () =>
@@ -193,11 +200,17 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
 
   useEffect(() => textareaRef.current?.focus(), []);
 
+  /** The only way a question leaves the browser. */
+  const ask = (text: string) => {
+    if (!aiConsent.granted()) return;
+    setRestarted(false);
+    void sendMessage({ text });
+  };
+
   const submit = (message: PromptInputMessage) => {
     const text = message.text.trim();
     if (!text || busy) return;
-    setRestarted(false);
-    void sendMessage({ text });
+    ask(text);
   };
 
   const reset = () => {
@@ -205,6 +218,8 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
     setMessages([]);
     clearMessages();
     setRestarted(false);
+    // A new chat starts without consent, so it is as easy to withdraw.
+    aiConsent.field.onChange(false);
     textareaRef.current?.focus();
   };
 
@@ -229,9 +244,9 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
             Ask YourHealth Checkup
           </p>
           <p className="text-xs text-brand-navy/60">
-            Not medical advice. Your questions go to an AI service (Claude, made
-            by Anthropic) through Lovable. Please do not type your name, contact
-            details or health details.{" "}
+            Not medical advice. Answers come from AI (Claude, made by
+            Anthropic). Please do not type your name, contact details or health
+            details.{" "}
             <Link
               to="/privacy-policy"
               hash="ai-tools"
@@ -287,7 +302,7 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
                     variant="outline"
                     size="sm"
                     className="rounded-full"
-                    onClick={() => void sendMessage({ text: s })}
+                    onClick={() => ask(s)}
                   >
                     {s}
                   </Button>
@@ -344,7 +359,15 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
         <ConversationScrollButton />
       </Conversation>
 
-      <div className="border-t border-brand-navy/10 p-3">
+      <div className="space-y-2 border-t border-brand-navy/10 p-3">
+        {!aiConsent.agreed && (
+          <AiConsent
+            className="p-3"
+            what="my questions"
+            why="to answer them"
+            {...aiConsent.field}
+          />
+        )}
         <PromptInput onSubmit={submit}>
           <PromptInputTextarea
             ref={textareaRef}
@@ -352,7 +375,12 @@ export const ChatPanel = ({ onClose }: { onClose: () => void }) => {
             maxLength={1000}
           />
           <PromptInputFooter className="justify-end">
-            <PromptInputSubmit status={status} onStop={stop} />
+            <PromptInputSubmit
+              status={status}
+              onStop={stop}
+              // Also stops Enter, which would otherwise clear the question.
+              disabled={!aiConsent.agreed}
+            />
           </PromptInputFooter>
         </PromptInput>
       </div>

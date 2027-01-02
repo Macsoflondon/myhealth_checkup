@@ -1,3 +1,4 @@
+import { AiConsent, useAiConsent } from "@/components/ai/ai-consent";
 import { useState, useEffect } from "react";
 import { Link } from "@/lib/router-compat";
 import { Sparkles, FlaskConical, ArrowRight, Loader2 } from "lucide-react";
@@ -29,6 +30,7 @@ interface AnalysisResult {
 export const StoredBiomarkerAnalysis = () => {
   const { user } = useAuth();
   const { toast } = useToast();
+  const aiConsent = useAiConsent();
   const [readings, setReadings] = useState<BiomarkerReading[]>([]);
   const [selectedReadings, setSelectedReadings] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,6 +84,7 @@ export const StoredBiomarkerAnalysis = () => {
       });
       return;
     }
+    if (!aiConsent.granted()) return;
 
     setAnalysing(true);
     setAnalysisResult(null);
@@ -263,6 +266,13 @@ export const StoredBiomarkerAnalysis = () => {
                 </div>
               ))}
             </div>
+
+            <AiConsent
+              service="google"
+              what="the readings I select"
+              why="to explain them"
+              {...aiConsent.field}
+            />
 
             {/* Analyse Button */}
             <Button

@@ -154,10 +154,12 @@ const MedicalReviewPage = () => {
             </CardHeader>
             <CardContent className="space-y-3 text-sm text-muted-foreground leading-relaxed">
               <p>
-                All clinical explainer content (biomarker descriptions, test
-                category overviews, "who should test" guidance) is reviewed
-                before publication and re-reviewed at least every 12 months, or
-                sooner when UK regulatory guidance changes.
+                Each entry in the biomarker library shows the date its record
+                was last reviewed, and some guides show their own. An entry that
+                has not been reviewed yet says so. A page with no review date
+                has no review recorded. A review date is the date the content
+                was last checked. It does not by itself mean that the clinical
+                reviewer named above carried out that check.
               </p>
               <p>
                 Commercial information — pricing, turnaround times, sample

@@ -242,7 +242,7 @@ const routeMetadata: Record<string, RouteMeta> = {
   "/privacy-policy": {
     title: "Privacy Policy | YourHealth Checkup",
     description:
-      "How YourHealth Checkup collects, uses, and protects your personal data. GDPR-compliant privacy practices explained clearly.",
+      "What personal data YourHealth Checkup uses, why, who receives it, how long we keep it and how to use your rights.",
     url: `${BASE_URL}/privacy-policy`,
   },
   "/terms": {
@@ -254,13 +254,13 @@ const routeMetadata: Record<string, RouteMeta> = {
   "/cookies": {
     title: "Cookie Policy | YourHealth Checkup",
     description:
-      "How YourHealth Checkup uses cookies. Clear explanation of tracking, analytics, and your cookie choices.",
+      "What YourHealth Checkup stores in your browser, why, how long it lasts and how to change your choice.",
     url: `${BASE_URL}/cookies`,
   },
   "/accessibility": {
     title: "Accessibility | YourHealth Checkup",
     description:
-      "Our commitment to digital accessibility. Learn how YourHealth Checkup ensures an inclusive experience for all users.",
+      "What we tested for accessibility, what does not meet WCAG 2.2 AA yet and how to report a problem.",
     url: `${BASE_URL}/accessibility`,
   },
   "/how-we-rank": {

@@ -29,14 +29,15 @@ const HowItWorks = () => {
             },
             {
               step: "3",
-              title: "Book appointment",
-              description: "Secure booking with instant confirmation",
+              title: "Book with the provider",
+              description: "On its own website, where you also pay",
               icon: CheckCircle,
             },
             {
               step: "4",
               title: "Get results",
-              description: "Receive results securely within 3-5 days",
+              description:
+                "From the provider. Each test shows its typical result time",
               icon: Award,
             },
           ].map((item, index) => (

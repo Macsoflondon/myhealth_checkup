@@ -203,8 +203,9 @@ const StayInformedSection = () => {
           {/* Said where the address is collected: what we send, and where
               the rest is explained. */}
           <p className="mt-3 text-xs text-white/78 leading-relaxed">
-            Subscribe and we email you about new tests and providers. We never
-            share your email, and you can unsubscribe at any time.{" "}
+            Subscribe and we email you about new tests and providers. We do
+            not sell your email address. To unsubscribe at any time, reply to
+            any of our emails.{" "}
             <Link
               to="/privacy-policy"
               className="underline underline-offset-2 hover:text-brand-turquoise"

@@ -4,8 +4,11 @@ import {
   CONSUMER_GUIDANCE_AIM,
   SCORE_CHECKS,
 } from "@/lib/legal/site-statements";
+import { CONSUMER_HELP_URL } from "@/lib/legal/site-statements";
+import { COMPANY } from "../../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
+import { CompanyDetails, PolicyDates } from "./policy-parts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Shield, CheckCircle, Scale, FileText } from "lucide-react";
 
@@ -13,43 +16,12 @@ const FairTradingPolicy = () => {
   return (
     <div className="container mx-auto px-4 py-8 max-w-4xl">
       <div className="mb-8">
-        <div className="flex flex-col sm:flex-row gap-2 text-sm text-muted-foreground mt-4 justify-center">
-          <p>
-            <strong>Effective Date:</strong> 14 October 2025
-          </p>
-          <span className="hidden sm:inline">•</span>
-          <p>
-            <strong>Review Date:</strong> 14 October 2026
-          </p>
-          <span className="hidden sm:inline">•</span>
-          <p>
-            <strong>Text updated:</strong> 2 January 2027
-          </p>
-        </div>
-        <div className="mt-4 p-4 bg-muted/50 rounded-lg">
-          <p className="text-sm">
-            <strong>Company:</strong> YOURHEALTH CHECKUP LTD (Company No.
-            16589056)
-          </p>
-          <p className="text-sm">
-            <strong>Trading Name:</strong> YourHealth Checkup
-          </p>
-          <p className="text-sm">
-            <strong>Registered Office:</strong> Clapham, SW London, United
-            Kingdom
-          </p>
-          <p className="text-sm">
-            <strong>Telephone:</strong> 07776330508
-          </p>
-          <p className="text-sm">
-            <strong>Website:</strong>{" "}
-            <a
-              href="https://myhealthcheckup.co.uk"
-              className="text-primary hover:underline"
-            >
-              https://myhealthcheckup.co.uk
-            </a>
-          </p>
+        <PolicyDates id="fairTrading" />
+        <div className="mt-4">
+          <CompanyDetails>
+            <dt className="font-semibold">Telephone</dt>
+            <dd>07776330508</dd>
+          </CompanyDetails>
         </div>
       </div>
 
@@ -69,10 +41,8 @@ const FairTradingPolicy = () => {
                 Digital Markets, Competition and Consumers Act 2024 (DMCC)
               </strong>
               , which replaced the Consumer Protection from Unfair Trading
-              Regulations 2008. Our purpose is to empower individuals to make
-              informed health decisions with clarity and confidence. We are
-              committed to accurate, impartial, and responsible presentation of
-              all information displayed on our platform.
+              Regulations 2008. We aim to show information that is
+              accurate and impartial.
             </p>
           </CardContent>
         </Card>
@@ -135,10 +105,11 @@ const FairTradingPolicy = () => {
             <p>
               Each price includes the mandatory fees we know of, or says what it
               leaves out. We aim to avoid manipulative design practices. We read
-              prices from provider websites about every 6 hours, and we prohibit
-              parity clauses or MFN terms. Subscription and membership features
-              will include full pre-contract information, clear cancellation
-              processes, and renewal reminders.
+              prices from provider websites about every 6 hours. We do not ask
+              providers for price parity or most-favoured-nation terms, which
+              would stop them from charging less elsewhere. If we introduce
+              subscriptions or memberships, we will give full information before
+              you sign up, a clear way to cancel and renewal reminders.
             </p>
           </CardContent>
         </Card>
@@ -156,11 +127,25 @@ const FairTradingPolicy = () => {
               >
                 support@myhealthcheckup.co.uk
               </a>{" "}
-              or write to Compliance Department, YOURHEALTH CHECKUP LTD,
-              Clapham, London, United Kingdom. We investigate every complaint
-              thoroughly and reply {REPLY_TIME}. If unresolved, consumers may
-              refer the matter to the Competition and Markets Authority (CMA) or
-              Trading Standards.
+              or write to the compliance team at our registered office,{" "}
+              {COMPANY.registeredOffice}. We look into every complaint and reply{" "}
+              {REPLY_TIME}.
+            </p>
+            <p className="mt-3">
+              If you are still unhappy, contact the{" "}
+              <a
+                href={CONSUMER_HELP_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline underline-offset-2"
+              >
+                Citizens Advice consumer service
+              </a>{" "}
+              on 0808 223 1133. It gives free advice and passes cases to Trading
+              Standards. In Scotland, contact Advice Direct Scotland on 0808 164
+              6000. In Northern Ireland, contact Consumerline on 0300 123 6262.
+              The Competition and Markets Authority publishes the guidance we
+              aim to follow. It does not take up individual complaints.
             </p>
           </CardContent>
         </Card>
@@ -171,9 +156,9 @@ const FairTradingPolicy = () => {
           </CardHeader>
           <CardContent>
             <p>
-              This policy is reviewed annually or whenever legislation or CMA
-              guidance changes. We work with legal and regulatory advisers to
-              help us follow UK consumer protection and competition law.
+              We review this policy every year, and sooner if the law or the
+              guidance changes. The dates at the top show the last review and
+              the next one.
             </p>
           </CardContent>
         </Card>
@@ -198,22 +183,11 @@ const FairTradingPolicy = () => {
                 <strong>Telephone:</strong> 07776330508
               </li>
               <li>
-                <strong>Registered Office:</strong> Clapham, London, United
-                Kingdom
+                <strong>Registered office:</strong> {COMPANY.registeredOffice}
               </li>
             </ul>
           </CardContent>
         </Card>
-
-        <div className="mt-8 p-6 bg-primary/5 rounded-lg border border-primary/20 text-center">
-          <p className="text-lg font-semibold text-foreground mb-2 uppercase tracking-wide">
-            YOUR HEALTH. YOUR CHOICE.
-          </p>
-          <p className="text-sm text-muted-foreground italic">
-            At YourHealth Checkup, transparency isn't a feature — it's our
-            foundation.
-          </p>
-        </div>
       </div>
     </div>
   );

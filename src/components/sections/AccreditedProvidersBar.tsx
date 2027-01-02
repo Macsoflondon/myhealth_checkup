@@ -10,7 +10,7 @@ const trustItems: TrustItem[] = [
   { label: "UKAS-accredited labs", markerClassName: "bg-brand-turquoise" },
   { label: "CQC-regulated clinics", markerClassName: "bg-brand-pink" },
   { label: "ISO 15189 certification", markerClassName: "bg-brand-navy" },
-  { label: "GDPR compliant", markerClassName: "bg-brand-turquoise" },
+  { label: "No paid rankings", markerClassName: "bg-brand-turquoise" },
   { label: "Transparent pricing", markerClassName: "bg-brand-pink" },
   { label: "No GP referral needed", markerClassName: "bg-brand-navy" },
 ];

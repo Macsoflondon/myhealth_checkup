@@ -1700,7 +1700,7 @@ html {
 }
 .public-accessibility
   :where(main, footer)
-  :is(p, span, a, summary, div, h3, h4):is(
+  :is(p, span, a, button, summary, div, h3, h4):is(
     [class~="text-primary"],
     [class~="text-brand-turquoise"],
     [class~="text-[#22c0d4]"],
@@ -1716,7 +1716,11 @@ html {
 }
 .public-accessibility
   :where(main, footer)
-  :is(a, button):is([class~="bg-brand-turquoise"], [class~="bg-[#22c0d4]"]) {
+  :is(a, button):is(
+    [class~="bg-brand-turquoise"],
+    [class~="bg-[#22c0d4]"],
+    [class~="bg-primary"]
+  ) {
   color: var(--color-brand-navy);
 }
 .public-accessibility

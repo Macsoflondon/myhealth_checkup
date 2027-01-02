@@ -55,7 +55,7 @@ const faqCategories = [
       },
       {
         q: "Do I need to register before ordering?",
-        a: "No registration is required to browse and compare tests. However, you'll need to register with your chosen provider during the booking process.",
+        a: "No registration is required to browse and compare tests. However, you'll need to register with your chosen provider when you buy from it.",
       },
       {
         q: "What's the difference between home kits and clinic visits?",
@@ -102,8 +102,8 @@ const faqCategories = [
         a: "Yes, all results are reviewed by qualified healthcare professionals. Many providers also offer optional GP consultations to discuss your results in detail.",
       },
       {
-        q: "What accreditations do your labs hold?",
-        a: "All the laboratories providers use are UKAS-accredited to ISO 15189 standards - the same accreditation held by NHS laboratories, ensuring the highest quality and accuracy.",
+        q: "What accreditations do the laboratories hold?",
+        a: "All the laboratories providers use are UKAS-accredited to ISO 15189 standards - the same standard used for NHS laboratories.",
       },
       {
         q: "How do your tests compare to NHS tests?",
@@ -217,8 +217,8 @@ const faqCategories = [
     icon: <Shield className="h-5 w-5" />,
     faqs: [
       {
-        q: "How does the booking process work?",
-        a: "Compare tests on our platform, choose your preferred provider, then click 'Book Now' to be directed to their secure booking system.",
+        q: "How do I book a test?",
+        a: "Compare tests on our platform, choose your preferred provider, then click 'Book Now' to go to its website. You book with the provider and pay it there. We take no bookings or payments.",
       },
       {
         q: "Are prices fixed?",
@@ -352,7 +352,7 @@ const faqCategories = [
       },
       {
         q: "Are all providers UKAS-accredited?",
-        a: "Yes, 100% of the providers we list use UKAS-accredited laboratories to ISO 15189 standards, ensuring the highest quality and accuracy.",
+        a: "Yes. We only list providers whose samples go to a UKAS-accredited laboratory working to ISO 15189, or whose clinics are registered with the CQC.",
       },
       {
         q: "What's the difference between providers?",

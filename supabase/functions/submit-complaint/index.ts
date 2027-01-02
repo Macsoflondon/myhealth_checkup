@@ -4,7 +4,12 @@ import {
   outboundEmailAllowed,
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
-import { DATA_REQUEST_LIMIT, REPLY_TIME } from "../_shared/reply-time.ts";
+import { COMPANY_LINE } from "../_shared/company.ts";
+import {
+  DATA_COMPLAINT_LIMIT,
+  DATA_REQUEST_LIMIT,
+  REPLY_TIME,
+} from "../_shared/reply-time.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
@@ -162,7 +167,7 @@ Deno.serve(
       <hr/>
       <p style="font-size:12px;color:#666">
         Reply ${REPLY_TIME}. By law, answer a data protection request
-        ${DATA_REQUEST_LIMIT}. Escalation rights to CMA / ASA / ICO disclosed to the consumer.
+        ${DATA_REQUEST_LIMIT}. Acknowledge a data protection complaint ${DATA_COMPLAINT_LIMIT}. The consumer was told about Citizens Advice, the ASA and the ICO.
       </p>
     `;
 
@@ -209,12 +214,15 @@ Deno.serve(
            <strong>${reference}</strong>.</p>
         <p>We reply to every submission <strong>${REPLY_TIME}</strong>.</p>
         <p>If you have made a data protection request, by law we must answer it
-           <strong>${DATA_REQUEST_LIMIT}</strong>.</p>
-        <p>If you are unhappy with our response you can escalate to the
-           Competition and Markets Authority (CMA), the Advertising Standards
-           Authority (ASA), or the Information Commissioner's Office (ICO)
-           where applicable.</p>
-        <p>— Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)</p>
+           <strong>${DATA_REQUEST_LIMIT}</strong>. If you have complained
+           about how we use your personal data, by law we must acknowledge it
+           ${DATA_COMPLAINT_LIMIT}. This email is that acknowledgement.</p>
+        <p>If you are unhappy with our answer, you can contact the Citizens
+           Advice consumer service on 0808 223 1133, which passes cases to
+           Trading Standards. You can also contact the Advertising Standards
+           Authority (ASA) about our advertising, or the Information
+           Commissioner's Office (ICO) about your personal data.</p>
+        <p>Compliance team, ${COMPANY_LINE}</p>
       `,
       });
       // The submission itself has reached the compliance inbox. Only the

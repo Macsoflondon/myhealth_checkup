@@ -1,141 +1,109 @@
-import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Eye, Ear, MousePointer, Keyboard } from "lucide-react";
 import PageBanner from "@/components/sections/PageBanner";
+import {
+  POLICY_LINK,
+  PolicyList,
+  PolicySection,
+  SupportEmail,
+} from "@/components/compliance/policy-parts";
 import SupportSLA from "@/components/compliance/SupportSLA";
+import { Link } from "@/lib/router-compat";
 import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 
-const AccessibilityPage = () => {
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Helmet></Helmet>
-      <Header />
-      <main className="flex-grow bg-white">
-        <PageBanner
-          title="Accessibility statement"
-          subtitle="We're committed to ensuring our website is accessible to everyone, regardless of ability or technology used."
-        />
+/**
+ * The last test this page describes. Change the date, the tool, the pages and
+ * the known problems together, after running the check again.
+ */
+const LAST_TEST = {
+  date: "02/01/2027",
+  tool: "axe-core 4.10.3",
+  pages: [
+    "the homepage",
+    "the thyroid category page",
+    "the Medichecks provider page",
+    "one Medichecks test page",
+    "How we rank",
+    "the contact page",
+  ],
+} as const;
 
-        <div className="container mx-auto px-4 py-12">
-          <div className="max-w-4xl mx-auto">
-            <div className="grid md:grid-cols-2 gap-8 mb-12">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Eye className="h-6 w-6" />
-                    Visual Accessibility
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm">
-                    <li>• High contrast colour schemes</li>
-                    <li>• Scalable text up to 200%</li>
-                    <li>• Alt text for all images</li>
-                    <li>• Screen reader compatibility</li>
-                  </ul>
-                </CardContent>
-              </Card>
+const AccessibilityPage = () => (
+  <div className="flex min-h-screen flex-col">
+    <Header />
+    <main className="flex-grow bg-white">
+      <PageBanner
+        title="Accessibility statement"
+        subtitle="What we tested, what does not work well enough yet, and how to tell us."
+      />
+      <div className="mx-auto max-w-4xl space-y-8 p-6">
+        <PolicySection title="How accessible this website is">
+          <p>
+            We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2
+            at level AA. This website does not fully meet WCAG 2.2 AA. The known
+            problems are listed below, and there can be others that we have not
+            found.
+          </p>
+        </PolicySection>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Keyboard className="h-6 w-6" />
-                    Keyboard Navigation
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm">
-                    <li>• Full keyboard navigation</li>
-                    <li>• Clear focus indicators</li>
-                    <li>• Logical tab order</li>
-                    <li>• Skip navigation links</li>
-                  </ul>
-                </CardContent>
-              </Card>
+        <PolicySection title="What we tested">
+          <p>
+            On {LAST_TEST.date} we ran an automated check with {LAST_TEST.tool},
+            against the WCAG A and AA rules it covers, up to version 2.2. We ran
+            it at desktop and phone width on a preview of the website, on these
+            pages:
+          </p>
+          <PolicyList items={LAST_TEST.pages} />
+          <p>
+            An automated check finds only some problems. We have no record of a
+            test with a screen reader, by people with disabilities or by an
+            independent auditor.
+          </p>
+        </PolicySection>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Ear className="h-6 w-6" />
-                    Audio & Media
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm">
-                    <li>• Captions for videos</li>
-                    <li>• Audio descriptions available</li>
-                    <li>• No auto-playing media</li>
-                    <li>• Volume controls provided</li>
-                  </ul>
-                </CardContent>
-              </Card>
+        <PolicySection title="What does not meet WCAG 2.2 AA">
+          <PolicyList
+            items={[
+              "The word “health” in the slogan at the top of each page is turquoise on white, and its contrast is too low. The same words in the page footer have enough contrast.",
+              "The test names drawn on some kit boxes in the Featured Partner section on the homepage are small and have too little contrast. The test name also appears as normal text beside them.",
+            ]}
+          />
+          <p>
+            The tool could not judge the contrast of some text that sits over a
+            picture or a gradient. We have not checked that text by hand.
+          </p>
+        </PolicySection>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <MousePointer className="h-6 w-6" />
-                    Motor Accessibility
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2 text-sm">
-                    <li>• Large clickable areas</li>
-                    <li>• No time-limited actions</li>
-                    <li>• Drag and drop alternatives</li>
-                    <li>• Multiple input methods</li>
-                  </ul>
-                </CardContent>
-              </Card>
-            </div>
+        <PolicySection title="Tell us about a problem">
+          <p>
+            Email <SupportEmail /> or use our{" "}
+            <Link to="/complaints" className={POLICY_LINK}>
+              complaints form
+            </Link>{" "}
+            and choose &quot;Accessibility issue&quot;. Tell us the page and
+            what went wrong. You can also ask for the information in another
+            form. We reply {REPLY_TIME}.
+          </p>
+          <p>
+            If you are not happy with our answer, the{" "}
+            <a
+              href="https://www.equalityadvisoryservice.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className={POLICY_LINK}
+            >
+              Equality Advisory and Support Service
+            </a>{" "}
+            can advise you in England, Scotland and Wales. In Northern Ireland,
+            contact the Equality Commission for Northern Ireland.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>Standards compliance</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p>
-                  This website aims to conform to the Web Content Accessibility
-                  Guidelines (WCAG) 2.1 Level AA standards.
-                </p>
-                <p>We regularly test our site with:</p>
-                <ul className="list-disc pl-6 space-y-1">
-                  <li>Automated accessibility testing tools</li>
-                  <li>Manual keyboard navigation testing</li>
-                  <li>Screen reader testing (NVDA, JAWS, VoiceOver)</li>
-                  <li>User testing with people with disabilities</li>
-                </ul>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Feedback & support</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  If you encounter any accessibility barriers or have
-                  suggestions for improvement, please contact us:
-                </p>
-                <div className="bg-muted p-4 rounded-lg">
-                  <p className="wrap-anywhere">
-                    <strong>Email:</strong> support@myhealthcheckup.co.uk
-                  </p>
-                  <p>
-                    <strong>Response time:</strong> We reply {REPLY_TIME}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <SupportSLA className="mt-8" />
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </div>
-  );
-};
+        <SupportSLA />
+      </div>
+    </main>
+    <Footer />
+  </div>
+);
 
 export default AccessibilityPage;

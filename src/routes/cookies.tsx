@@ -9,7 +9,7 @@ export const Route = createFileRoute("/cookies")({
     buildRouteHead({
       title: "Cookie policy | YourHealth Checkup",
       description:
-        "The cookies YourHealth Checkup uses, what each one does and how to manage your preferences.",
+        "What YourHealth Checkup stores in your browser, why, how long it lasts and how to change your choice.",
       path: "/cookies",
     }),
   component: CookiePolicyPage,

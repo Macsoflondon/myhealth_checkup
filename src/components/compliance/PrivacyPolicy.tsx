@@ -1,387 +1,387 @@
+import type { ReactNode } from "react";
+import { Link } from "@/lib/router-compat";
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
-import { DATA_REQUEST_LIMIT } from "../../../supabase/functions/_shared/reply-time";
-import { Mail, FileText } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { RETENTION } from "@/lib/legal/data-retention";
+import {
+  DATA_COMPLAINT_LIMIT,
+  DATA_REQUEST_LIMIT,
+  REPLY_TIME,
+} from "../../../supabase/functions/_shared/reply-time";
 import { Button } from "@/components/ui/button";
+import {
+  CompanyDetails,
+  POLICY_LINK,
+  PolicyDates,
+  PolicyList,
+  PolicySection,
+  SupportEmail,
+} from "./policy-parts";
 
-const PrivacyPolicy = () => {
-  return (
-    <div className="max-w-4xl mx-auto p-6 space-y-8">
-      <div className="text-center mb-12">
-        <p className="text-brand-navy mt-4">Effective date: 06/08/2026</p>
-        <p className="text-sm text-brand-navy">Text updated 02/01/2027</p>
+/** Said for data that no clean-up job deletes. */
+const NO_PERIOD =
+  "We have not set a fixed period yet. We delete it when you ask us to, unless the law requires us to keep it.";
+/** The same, for records that carry nothing to find a person by. */
+const NO_PERIOD_ANONYMOUS = "we have not set a fixed period yet.";
+
+interface Use {
+  readonly purpose: string;
+  readonly data: ReactNode;
+  readonly basis: string;
+  readonly kept: string;
+}
+
+/** One row for each purpose, with one lawful basis. */
+const USES: readonly Use[] = [
+  {
+    purpose: "Showing you the website and keeping it secure",
+    data: "Your IP address and browser details, which every browser sends. To limit misuse, we count requests against a scrambled code made from your IP address. If your browser blocks a script, it can send us a report with your IP address and the page.",
+    basis:
+      "Legitimate interests: running a website that works and is protected from attack.",
+    kept: `The scrambled codes: about a day at most. Blocked script reports: ${RETENTION.blockedScripts.days} days. Technical records of calls to our services, which hold no address: ${RETENTION.functionCalls.days} days. Clean-up runs once a week, so a record can stay up to seven days longer.`,
+  },
+  {
+    purpose: "Checking access to accounts and admin tools",
+    data: "The account, what was done, the time, the IP address and the browser.",
+    basis: "Legitimate interests: finding and stopping misuse of accounts.",
+    kept: `Calls to protected services: ${RETENTION.protectedCalls.days} days. Changes to access rights: ${RETENTION.roleChanges.days} days. Audit records: ${RETENTION.auditRecords.days} days.`,
+  },
+  {
+    purpose: "Counting visits",
+    data: "The pages visited, where visitors came from, country, browser, operating system and device type, time on page, page speed and errors. This counting uses no cookies, stores nothing on your device and does not identify you. It does not keep your IP address.",
+    basis: "Legitimate interests: knowing which pages are used and work.",
+    kept: "Detailed data: 90 days. Daily summaries: one year.",
+  },
+  {
+    purpose: "Measuring clicks, page speed and use of the test finder",
+    data: "What you click, how fast pages load, and which step of the test finder you reach, linked by a random code that lasts until you close the tab.",
+    basis: "Consent, which you give in the cookie banner.",
+    kept: `Clicks: 90 days. Page speed: ${RETENTION.pageSpeed.days} days. Test finder steps: ${NO_PERIOD_ANONYMOUS}`,
+  },
+  {
+    purpose: "Recording clicks on links to providers",
+    data: (
+      <>
+        A random reference, the time, the provider, the test, the page you
+        clicked from and where the link was. We do not record your IP address,
+        browser, name, email or account with it. {COMMISSION.privacy.reference}
+      </>
+    ),
+    basis: "Legitimate interests: knowing which links are used.",
+    kept: `${RETENTION.bookingClicks.months} months.`,
+  },
+  {
+    purpose: "Answering messages from the contact page or by email",
+    data: "Your name, email address, phone number if you give it, and your message. The form sends them to our support inbox. We keep no copy in our database.",
+    basis: "Legitimate interests: answering the people who write to us.",
+    kept: NO_PERIOD,
+  },
+  {
+    purpose: "Handling feedback and complaints sent with the complaints form",
+    data: "Your name, email address, the type of complaint, the provider and order reference if you give them, and your message. The form sends them to our support inbox. We keep no copy in our database.",
+    basis: "Consent, which you give with the box on the form.",
+    kept: NO_PERIOD,
+  },
+  {
+    purpose: "Sending email updates",
+    data: "Your email address, any first name or interests you gave when you signed up, where and when you signed up, and the IP address and browser used, which show that you agreed.",
+    basis: "Consent, which you give when you subscribe.",
+    kept: NO_PERIOD,
+  },
+  {
+    purpose: "Running your account, if you already have one",
+    data: "Your email address, your password in scrambled form, and the details you add, such as your name, phone number, address, date of birth and gender. Also the tests, providers and comparisons you save, and any price alerts you set. New accounts are closed at present.",
+    basis: "Contract: we need this to provide the account you asked for.",
+    kept: NO_PERIOD,
+  },
+  {
+    purpose: "Answering you with our AI tools",
+    data: (
+      <>
+        What you type or choose in the tool, which can include health details.
+        See{" "}
+        <a href="#ai-tools" className={POLICY_LINK}>
+          AI tools
+        </a>
+        .
+      </>
+    ),
+    basis:
+      "Explicit consent, which you give with the box in the tool. Without it, nothing is sent.",
+    kept: `Your words and the answer are not saved on our servers. The technical record of each request, which holds no words: ${NO_PERIOD_ANONYMOUS}`,
+  },
+];
+
+const RECIPIENTS: readonly { name: string; gets: string }[] = [
+  {
+    name: "Lovable",
+    gets: "Hosts the website, counts visits and passes your words from our AI tools to the AI service. It receives your IP address, browser details and the pages you load. Cloudflare carries the traffic for it.",
+  },
+  {
+    name: "Supabase",
+    gets: "Runs our database, sign-in and server functions. It holds account details, email sign-ups, click records and security records. Our database is in London.",
+  },
+  {
+    name: "Resend",
+    gets: "Delivers our emails. It receives your name, email address and message when you use a form, and your email address when we write to you.",
+  },
+  {
+    name: "Cookiebot (Usercentrics)",
+    gets: "Provides the cookie banner. It receives your IP address and browser details when the banner loads, and your answer.",
+  },
+  {
+    name: "Anthropic (Claude)",
+    gets: "Receives what you send with the test finder, the hidden gap detector and the site assistant, after you tick the box.",
+  },
+  {
+    name: "Google (Gemini)",
+    gets: "For signed-in accounts only. Receives the readings you enter in the blood test analysis, after you tick the box, and the text of a page you ask us to translate.",
+  },
+];
+
+const PrivacyPolicy = () => (
+  <div className="mx-auto max-w-4xl space-y-8 p-6">
+    <PolicyDates id="privacy" />
+
+    <CompanyDetails>
+      <dt className="font-semibold">ICO registration</dt>
+      <dd>ZC202547 (Information Commissioner&apos;s Office)</dd>
+    </CompanyDetails>
+
+    <PolicySection title="1. About this policy">
+      <p>
+        We decide how and why your personal data is used on
+        myhealthcheckup.co.uk, so we are its controller. This page tells you
+        what we do with it. It is for information: using the website does not
+        mean that you agree to anything here. Where we need your consent, we ask
+        for it separately.
+      </p>
+      <p>
+        The UK General Data Protection Regulation (UK GDPR), the Data Protection
+        Act 2018 and the Privacy and Electronic Communications Regulations
+        (PECR) govern how we use personal data.
+      </p>
+      <p>
+        You do not have to give us any personal data to compare tests. You need
+        to give an email address if you want a reply or email updates.
+      </p>
+    </PolicySection>
+
+    <PolicySection title="2. What we use, why and for how long">
+      <p>
+        The law asks us to have one reason, called a lawful basis, for each use
+        of personal data.
+      </p>
+      <div className="space-y-4">
+        {USES.map(({ purpose, data, basis, kept }) => (
+          <section
+            key={purpose}
+            className="rounded-lg border border-brand-navy/15 p-4"
+          >
+            <h3 className="mb-2 font-semibold">{purpose}</h3>
+            <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[7.5rem_1fr]">
+              <dt className="font-medium">What</dt>
+              <dd>{data}</dd>
+              <dt className="font-medium">Lawful basis</dt>
+              <dd>{basis}</dd>
+              <dt className="font-medium">How long</dt>
+              <dd>{kept}</dd>
+            </dl>
+          </section>
+        ))}
       </div>
+      <p>
+        We get this data from you and from your browser.{" "}
+        {COMMISSION.privacy.received}
+      </p>
+      <p>
+        Your account does not store test results, biomarker readings or health
+        scores.
+      </p>
+    </PolicySection>
 
-      <div className="bg-blue-50 p-4 rounded-lg mb-6">
-        <p className="text-sm text-brand-navy">
-          <strong>Company:</strong> YOURHEALTH CHECKUP LTD (trading as
-          YourHealth Checkup)
-          <br />
-          <strong>Company Registration Number:</strong> 16589056
-          <br />
-          <strong>Registered Office:</strong> Flat 2/369 Clapham Road, London,
-          United Kingdom, SW9 9BT
-          <br />
-          YOURHEALTH CHECKUP LTD is registered with the Information
-          Commissioner's Office (ICO) as a data controller, registration
-          reference ZC202547.
-        </p>
-      </div>
+    <PolicySection title="3. Health details">
+      <p>
+        The law gives extra protection to data about your health. Our AI tools
+        can receive it, because you may type it or choose it in an answer. We
+        send it only with your explicit consent: each tool has a box that starts
+        empty, and nothing leaves your browser until you tick it.
+      </p>
+      <p>
+        You can change your mind at any time before you send. We do not save
+        what you sent, so there is nothing for us to delete afterwards. To clear
+        your chat with the site assistant and withdraw your consent there,
+        choose &quot;New conversation&quot;.
+      </p>
+      <p>
+        Please do not put health details in a message to us unless we need them
+        to answer you.
+      </p>
+    </PolicySection>
 
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-          <FileText className="h-5 w-5 text-health-600" />
-          1. Introduction
-        </h2>
-        <p className="text-brand-navy leading-relaxed mb-4">
-          YOURHEALTH CHECKUP LTD ("we", "our", "us") is committed to protecting
-          your personal data. This privacy policy explains how we collect,
-          process, and protect your personal information when you use
-          myhealthcheckup.co.uk ("Website"). We comply fully with the UK General
-          Data Protection Regulation (UK GDPR), the Data Protection Act 2018,
-          and the Privacy and Electronic Communications Regulations (PECR).
-        </p>
-        <p className="text-brand-navy leading-relaxed">
-          By using our website, you agree to this privacy policy.
-        </p>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">2. Data We Collect</h2>
-        <div className="space-y-4">
-          <p className="text-brand-navy mb-4">
-            We may collect the following categories of data:
-          </p>
-          <div>
-            <h3 className="font-medium mb-2">Personal identifiers:</h3>
-            <p className="text-brand-navy text-sm">
-              Name, email address, phone number.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-medium mb-2">User preferences:</h3>
-            <p className="text-brand-navy text-sm">
-              Tests of interest, saved searches, selections.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-medium mb-2">Technical data:</h3>
-            <p className="text-brand-navy text-sm">
-              IP address, browser type, device information, cookies.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-medium mb-2">Special category data:</h3>
-            <p className="text-brand-navy text-sm">
-              Limited health-related preferences (e.g., interest in fertility or
-              hormone tests), and any health details you choose to type into our
-              AI tools. We explain below what those tools send and to whom.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-medium mb-2">Test results and readings:</h3>
-            <p className="text-brand-navy text-sm">
-              Your account does not store test results, biomarker readings or
-              health scores yet. Wellness finder answers and readings entered
-              for AI analysis are used to produce the response and are not saved
-              to your account.
-            </p>
-          </div>
-          <div>
-            <h3 className="font-medium mb-2">Marketing data:</h3>
-            <p className="text-brand-navy text-sm">
-              Your communication preferences and interactions with our emails or
-              Website.
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">3. How We Collect Data</h2>
-        <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              Directly from you when you create an account, sign up for emails,
-              or interact with the Website.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              Automatically via cookies and analytics tools.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">{COMMISSION.privacy.received}</p>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">
-          4. Lawful Basis for Processing
-        </h2>
-        <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              <strong>Consent:</strong> For email marketing and processing any
-              health-related preferences.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              <strong>Legitimate interests:</strong> For Website functionality,
-              service improvement, and fraud prevention.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              <strong>Legal obligations:</strong> To comply with regulatory or
-              legal requirements.
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">5. Special Category Data</h2>
-        <p className="text-brand-navy">
-          When you indicate preferences related to tests (e.g., fertility,
-          cancer screening), this may amount to processing special category
-          health data. We only process such data with your explicit consent,
-          which you can withdraw at any time.
-        </p>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">6. How We Use Your Data</h2>
-        <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              To provide our comparison service.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">To personalise your experience.</p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              To send you relevant communications (if you have consented).
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              To improve our Website and protect its security.
-            </p>
-          </div>
-        </div>
-      </Card>
-
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">7. Data Sharing</h2>
-        <p className="text-brand-navy mb-4">We may share your data with:</p>
-        <div className="space-y-3">
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              <strong>Service providers:</strong> To provide Website
-              functionality (e.g., hosting, analytics).
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              <strong>Providers:</strong> Where you select a third-party
-              provider (subject to explicit consent).
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              <strong>Regulators or legal authorities:</strong> Where required
-              by law.
-            </p>
-          </div>
-        </div>
-        <p className="text-brand-navy mt-4 font-medium">
-          We do not sell your personal data.
-        </p>
-        <h3 className="text-lg font-semibold mt-6 mb-2">Booking link clicks</h3>
-        <p className="text-brand-navy mb-2">
-          When you click a booking or provider link, we record a random click
-          reference, the time, the provider, the test, the page you clicked from
-          (without any query string), where on the page the link was, and the
-          provider&apos;s website address. We do not record your IP address,
-          browser details, name, email or account. Nothing is stored on your
-          device. {COMMISSION.privacy.reference}
-        </p>
-        <p className="text-brand-navy mb-2">
-          {COMMISSION.privacy.use} Our lawful basis is legitimate interests.
-        </p>
-        <p className="text-brand-navy">
-          Click records are deleted automatically after 24 months.
-        </p>
-      </Card>
-
-      <Card className="p-6" id="ai-tools">
-        <h2 className="text-xl font-semibold mb-4">AI tools</h2>
-        <p className="text-brand-navy mb-4">
-          Some of our tools send what you type to an AI service run by another
-          company. This is what each tool sends, and who receives it.
-        </p>
-        <h3 className="font-medium mb-2">Sent to Anthropic (Claude)</h3>
-        <ul className="list-disc space-y-2 pl-5 text-brand-navy mb-4">
-          <li>
-            <strong>Test finder:</strong> your quiz answers, the words you type,
-            and your age, sex and sample preference if you give them.
-          </li>
-          <li>
-            <strong>Hidden gap detector:</strong> your age, gender, activity
-            level, the time since your last health check, and any conditions or
-            concerns you type.
-          </li>
-          <li id="site-assistant">
-            <strong>Site assistant:</strong> your question and the earlier
-            messages in the same chat.
-          </li>
-        </ul>
-        <h3 className="font-medium mb-2">Sent to Google (Gemini)</h3>
-        <ul className="list-disc space-y-2 pl-5 text-brand-navy mb-4">
-          <li>
+    <PolicySection title="4. AI tools" id="ai-tools">
+      <p>
+        Some of our tools send what you type to an AI service run by another
+        company. This is what each tool sends, and who receives it.
+      </p>
+      <h3 className="font-medium">Sent to Anthropic (Claude)</h3>
+      <ul className="list-disc space-y-2 pl-5">
+        <li>
+          <strong>Test finder:</strong> your quiz answers, the words you type,
+          and your age, sex and sample preference if you give them.
+        </li>
+        <li>
+          <strong>Hidden gap detector:</strong> your age, gender, activity
+          level, the time since your last health check, and any conditions or
+          concerns you type.
+        </li>
+        <li id="site-assistant">
+          <strong>Site assistant:</strong> your question and the earlier
+          messages in the same chat.
+        </li>
+      </ul>
+      <h3 className="font-medium">Sent to Google (Gemini)</h3>
+      <PolicyList
+        items={[
+          <>
             <strong>Blood test analysis</strong>, for signed-in accounts: the
             readings and details you enter.
-          </li>
-          <li>
+          </>,
+          <>
             <strong>Page translation</strong>, for signed-in accounts: the text
             of the page you are reading. We leave out what you type into forms,
             your account pages, your chat and the answers the AI wrote for you.
-          </li>
-        </ul>
-        <h3 className="font-medium mb-2">How we handle your words</h3>
-        <ul className="list-disc space-y-2 pl-5 text-brand-navy">
-          <li>
-            Lovable, which hosts this website, passes your words to Anthropic or
-            Google. These companies can process data outside the UK.
-          </li>
-          <li>
-            Before we send your words to Anthropic, we take out email addresses,
-            phone numbers, postcodes, dates and similar details. We can miss
-            some, names above all. Please do not type your name, contact details
-            or anything else that identifies you.
-          </li>
-          <li>
-            Lovable tells us that Anthropic stores the requests it receives. We
-            do not control how long Anthropic keeps them.
-          </li>
-          <li>
-            We do not save your words or the answer on our servers. We keep a
-            technical record of each request: the tool, the time, how long the
-            answer took and whether it worked. To limit misuse, we count
-            requests against a scrambled code made from your IP address.
-          </li>
-          <li>
-            Your browser keeps your chat with the site assistant. Choose
-            &quot;New conversation&quot; to clear it.
-          </li>
-          <li>
-            The AI makes no decision about you, and its answers are not medical
-            advice.
-          </li>
-        </ul>
-      </Card>
+          </>,
+        ]}
+      />
+      <h3 className="font-medium">How we handle your words</h3>
+      <PolicyList
+        items={[
+          "Lovable, which hosts this website, passes your words to Anthropic or Google.",
+          "Before we send your words to Anthropic, we take out email addresses, phone numbers, postcodes, dates and similar details. We can miss some, names above all. Please do not type your name, contact details or anything else that identifies you.",
+          "Lovable tells us that Anthropic stores the requests it receives. We do not control how long Anthropic keeps them.",
+          "We do not save your words or the answer on our servers. We keep a technical record of each request: the tool, the time, how long the answer took and whether it worked.",
+          "Your browser keeps your chat with the site assistant until you choose “New conversation”.",
+          "The AI makes no decision about you, and its answers are not medical advice.",
+        ]}
+      />
+    </PolicySection>
 
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">8. Your Rights</h2>
-        <p className="text-brand-navy mb-4">
-          You have the following rights under UK GDPR:
-        </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <h3 className="font-medium">Access your data</h3>
-            <p className="text-sm text-brand-navy">
-              Request a copy of your personal data
-            </p>
+    <PolicySection title="5. Who receives your data">
+      <p>These companies process personal data for us:</p>
+      <dl className="space-y-3">
+        {RECIPIENTS.map(({ name, gets }) => (
+          <div key={name}>
+            <dt className="font-semibold">{name}</dt>
+            <dd>{gets}</dd>
           </div>
-          <div className="space-y-2">
-            <h3 className="font-medium">Correct inaccurate data</h3>
-            <p className="text-sm text-brand-navy">
-              Update or fix incorrect information
-            </p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="font-medium">Request deletion</h3>
-            <p className="text-sm text-brand-navy">"Right to be forgotten"</p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="font-medium">Restrict or object</h3>
-            <p className="text-sm text-brand-navy">Limit or stop processing</p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="font-medium">Withdraw consent</h3>
-            <p className="text-sm text-brand-navy">
-              Stop marketing communications
-            </p>
-          </div>
-          <div className="space-y-2">
-            <h3 className="font-medium">Data portability</h3>
-            <p className="text-sm text-brand-navy">Transfer your data</p>
-          </div>
-        </div>
-        <p className="text-brand-navy mt-4">
-          Contact: support@myhealthcheckup.co.uk to exercise these rights. By
-          law, we must answer your request {DATA_REQUEST_LIMIT}.
-        </p>
-      </Card>
+        ))}
+      </dl>
+      <p>
+        Some product pictures load from a provider&apos;s own website or its
+        image host. That company then sees your IP address and browser details.
+      </p>
+      <p>
+        When you follow a link to a provider, you leave our website. We do not
+        send the provider your name or contact details. What you give it there is
+        covered by its own privacy policy.
+      </p>
+      <p>
+        We also give data to a regulator, a court or the police when the law
+        requires it. We do not sell your personal data.
+      </p>
+    </PolicySection>
 
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">9. Security</h2>
-        <p className="text-brand-navy">
-          We implement appropriate technical and organisational measures to
-          protect your data from unauthorised access, use, or disclosure.
-        </p>
-      </Card>
+    <PolicySection title="6. Data outside the UK">
+      <p>
+        Our database is in London. Some of the companies above, including
+        Lovable, Anthropic and Google, can process data outside the UK. To ask
+        where your data went and what protects it there, email <SupportEmail />.
+      </p>
+    </PolicySection>
 
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4">10. Complaints</h2>
-        <p className="text-brand-navy">
-          If you are dissatisfied, you can complain to the Information
-          Commissioner's Office (ICO): www.ico.org.uk.
-        </p>
-      </Card>
+    <PolicySection title="7. Cookies and similar storage">
+      <p>
+        Our{" "}
+        <Link to="/cookies" className={POLICY_LINK}>
+          cookie policy
+        </Link>{" "}
+        lists everything the website stores in your browser, and how to change
+        your choice.
+      </p>
+    </PolicySection>
 
-      <Card className="p-6">
-        <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-          <Mail className="h-5 w-5 text-health-600" />
-          11. Contact us
-        </h2>
-        <div className="flex items-center gap-3">
-          <Mail className="h-4 w-4 text-brand-navy" />
-          <span className="min-w-0 wrap-anywhere text-brand-navy">
-            support@myhealthcheckup.co.uk
-          </span>
-        </div>
-      </Card>
+    <PolicySection title="8. Your rights">
+      <p>You have the right to:</p>
+      <PolicyList
+        items={[
+          "ask for a copy of your personal data",
+          "have wrong or incomplete data corrected",
+          "have your data deleted",
+          "have us limit what we do with your data",
+          "object to any use that we base on legitimate interests",
+          "receive data you gave us in a form you can move elsewhere, where we use it with your consent or under a contract",
+          "withdraw your consent at any time. This does not change what we did before you withdrew it.",
+        ]}
+      />
+      <p>
+        <strong>You can object to direct marketing at any time.</strong> We then
+        stop. To unsubscribe from our emails, reply to any of them or email{" "}
+        <SupportEmail /> and ask us to stop.
+      </p>
+      <p>
+        To use any of these rights, email <SupportEmail />. It is free. By law,
+        we must answer your request {DATA_REQUEST_LIMIT}.
+      </p>
+    </PolicySection>
 
-      <div className="text-center pt-8">
-        <Button
-          onClick={() => window.print()}
-          variant="outline"
-          className="bg-[#e70d69] text-white"
+    <PolicySection title="9. Security">
+      <p>
+        Your connection to the website is encrypted. We encrypt the phone
+        number, address and date of birth saved in an account before we store
+        them. Admin tools need a second sign-in step. No website can promise
+        that data is never lost or misused. If a breach is likely to put you at
+        high risk, the law requires us to tell you.
+      </p>
+    </PolicySection>
+
+    <PolicySection title="10. Complaints about your personal data" id="complain">
+      <p>
+        Please tell us first, so that we can put it right. Email{" "}
+        <SupportEmail /> or use the{" "}
+        <Link to="/complaints" className={POLICY_LINK}>
+          complaints form
+        </Link>{" "}
+        and choose &quot;Data protection / privacy request&quot;. By law, we must
+        acknowledge your complaint {DATA_COMPLAINT_LIMIT}, look into it and tell
+        you the outcome without undue delay. We reply {REPLY_TIME}.
+      </p>
+      <p>
+        You can also complain to the Information Commissioner&apos;s Office (ICO)
+        at{" "}
+        <a
+          href="https://ico.org.uk/make-a-complaint/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={POLICY_LINK}
         >
-          Print or save as PDF
-        </Button>
-      </div>
+          ico.org.uk/make-a-complaint
+        </a>{" "}
+        or on 0303 123 1113.
+      </p>
+    </PolicySection>
+
+    <PolicySection title="11. Changes to this policy">
+      <p>
+        The dates at the top show when the text last changed. If we start to use
+        your data for a new purpose, we will tell you here before we do.
+      </p>
+    </PolicySection>
+
+    <div className="pt-4 text-center">
+      <Button onClick={() => window.print()} variant="outline">
+        Print or save as PDF
+      </Button>
     </div>
-  );
-};
+  </div>
+);
 export default PrivacyPolicy;

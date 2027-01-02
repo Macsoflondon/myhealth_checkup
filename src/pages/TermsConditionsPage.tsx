@@ -1,248 +1,182 @@
-import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PageBanner from "@/components/sections/PageBanner";
+import {
+  CompanyDetails,
+  POLICY_LINK,
+  PolicyDates,
+  PolicyList,
+  PolicySection,
+  SupportEmail,
+} from "@/components/compliance/policy-parts";
+import { Link } from "@/lib/router-compat";
+import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 
-/** The day the wording last changed. Until 02/01/2027 this showed today's date. */
-const TEXT_UPDATED = "2 January 2027";
+const TermsConditionsPage = () => (
+  <div className="flex min-h-screen flex-col">
+    <Header />
+    <main className="flex-grow bg-white">
+      <PageBanner
+        title="Terms and conditions"
+        subtitle="What you can expect from this website, and what we ask of you."
+      />
+      <div className="mx-auto max-w-4xl space-y-8 p-6">
+        <PolicyDates id="terms" />
+        <CompanyDetails />
 
-const TermsConditionsPage = () => {
-  return (
-    <div className="min-h-screen flex flex-col">
-      <Helmet>
-        <meta property="og:type" content="website" />
-      </Helmet>
-      <Header />
-      <main className="flex-grow bg-white">
-        <PageBanner
-          title="Terms and conditions"
-          subtitle="Please read these terms carefully before using our services."
-        />
+        <PolicySection title="1. About these terms">
+          <p>
+            These terms apply when you use myhealthcheckup.co.uk. YOURHEALTH
+            CHECKUP LTD runs the website. &quot;We&quot; means that company. The
+            website is free to use. If you do not accept these terms, please do
+            not use it.
+          </p>
+        </PolicySection>
 
-        <div className="container mx-auto px-4 py-12">
-          <div className="max-w-4xl mx-auto">
-            <p className="text-sm text-muted-foreground text-center mb-8">
-              Last updated: {TEXT_UPDATED}
-            </p>
+        <PolicySection title="2. What we do">
+          <p>
+            We compare private health tests sold in the UK. On this website you
+            can:
+          </p>
+          <PolicyList
+            items={[
+              "compare tests, prices and what each test measures",
+              "see review scores that providers state on their own websites",
+              "read general information about health tests",
+              "use AI tools that suggest listed tests",
+              "follow a link to a provider’s website.",
+            ]}
+          />
+          <p>
+            We do not sell tests, and we take no bookings or payments. We do not
+            collect samples or give you results.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>1. Acceptance of Terms</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p>
-                  By accessing and using YourHealth Checkup's website and
-                  services, you accept and agree to be bound by these terms and
-                  conditions. If you do not agree to these terms, please do not
-                  use our services.
-                </p>
-              </CardContent>
-            </Card>
+        <PolicySection title="3. Not medical advice">
+          <p>
+            The website gives general information. It is not medical advice,
+            diagnosis or treatment. Speak to your GP or another qualified
+            clinician about symptoms, results or a medical decision. In an
+            emergency, call 999. For urgent help, contact NHS 111.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>2. Services Description</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  YourHealth Checkup provides a comparison platform for private
-                  health testing services in the UK. Our services include:
-                </p>
-                <ul className="list-disc pl-6 space-y-2">
-                  <li>Test comparison and price monitoring</li>
-                  <li>Review scores as stated on providers’ own websites</li>
-                  <li>Educational health content</li>
-                  <li>AI-powered test recommendations</li>
-                  <li>Booking facilitation with accredited providers</li>
-                </ul>
-              </CardContent>
-            </Card>
+        <PolicySection title="4. Buying a test">
+          <p>
+            A link takes you to the provider’s own website. If you buy a test,
+            you buy it from the provider, under the provider’s terms. We are not
+            part of that contract and we do not act for the provider or for you.
+          </p>
+          <p>
+            We read prices from provider websites about every 6 hours. They can
+            change between checks. The provider confirms the final price before
+            you pay.
+          </p>
+          <p>
+            The provider’s terms set out how you can cancel and when you get a
+            refund. You also have rights under consumer law against the seller.
+            Please read the provider’s terms before you buy.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>3. Medical Disclaimer</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
-                  <p className="font-semibold text-amber-800 mb-2">
-                    Important Medical Notice
-                  </p>
-                  <p className="text-amber-700 text-sm">
-                    Our service is for informational purposes only and does not
-                    constitute medical advice, diagnosis, or treatment. Always
-                    consult qualified healthcare professionals for medical
-                    decisions.
-                  </p>
-                </div>
-                <ul className="text-sm space-y-2">
-                  <li>• We do not provide medical advice or diagnosis</li>
-                  <li>
-                    • Test results should be interpreted by qualified
-                    professionals
-                  </li>
-                  <li>
-                    • Emergency medical situations require immediate
-                    professional care
-                  </li>
-                  <li>
-                    • We are not responsible for medical decisions made using
-                    our platform
-                  </li>
-                </ul>
-              </CardContent>
-            </Card>
+        <PolicySection title="5. What we ask of you">
+          <PolicyList
+            items={[
+              "Use the website lawfully.",
+              "Do not try to break, overload or get around its security.",
+              "If you have an account, keep your password to yourself and give accurate details.",
+              "Do not copy large parts of the website for resale without our written permission. You may quote our comparison data if you credit us and show the date of the last check.",
+            ]}
+          />
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>4. User Responsibilities</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">As a user of our platform, you agree to:</p>
-                <ul className="list-disc pl-6 space-y-2 text-sm">
-                  <li>Provide accurate and truthful information</li>
-                  <li>Keep your account credentials secure</li>
-                  <li>Use the service for lawful purposes only</li>
-                  <li>Respect intellectual property rights</li>
-                  <li>Not attempt to interfere with platform security</li>
-                  <li>Follow provider-specific terms when booking tests</li>
-                </ul>
-              </CardContent>
-            </Card>
+        <PolicySection title="6. Who owns the content">
+          <p>
+            We own the parts of the website that we wrote or made. Providers and
+            others own their names, logos, pictures and test descriptions.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>5. Booking and Payments</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  <div>
-                    <h4 className="font-semibold mb-2">Test bookings</h4>
-                    <p className="text-sm text-muted-foreground">
-                      When you book a test through our platform, you enter into
-                      a direct contract with the test provider. We act as an
-                      intermediary to facilitate the booking process.
-                    </p>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold mb-2">Pricing</h4>
-                    <p className="text-sm text-muted-foreground">
-                      Prices displayed are provided by test providers and may
-                      change. Final pricing is confirmed during the booking
-                      process with the provider.
-                    </p>
-                  </div>
-                  <div>
-                    <h4 className="font-semibold mb-2">
-                      Cancellations & refunds
-                    </h4>
-                    <p className="text-sm text-muted-foreground">
-                      Cancellation and refund policies are determined by
-                      individual test providers. Please review their terms
-                      before booking.
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        <PolicySection title="7. Your personal data">
+          <p>
+            Our{" "}
+            <Link to="/privacy-policy" className={POLICY_LINK}>
+              privacy policy
+            </Link>{" "}
+            explains how we use personal data, and our{" "}
+            <Link to="/cookies" className={POLICY_LINK}>
+              cookie policy
+            </Link>{" "}
+            lists what the website stores in your browser. They are not part of
+            these terms, and using the website is not consent to either. Where
+            we need your consent, we ask for it separately.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>6. Intellectual Property</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  All content on our platform, including but not limited to
-                  text, graphics, logos, images, software, and data
-                  compilations, is owned by YourHealth Checkup or our licensors
-                  and is protected by UK and international copyright laws.
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  You may not reproduce, distribute, or create derivative works
-                  without express written permission.
-                </p>
-              </CardContent>
-            </Card>
+        <PolicySection title="8. Our responsibility to you" id="liability">
+          <p>
+            <strong>
+              Nothing in these terms limits or excludes our liability where the
+              law does not allow it.
+            </strong>{" "}
+            That includes liability for death or personal injury caused by our
+            negligence, and for fraud. Nothing in these terms takes away your
+            rights as a consumer under UK law.
+          </p>
+          <p>
+            We take reasonable care to show accurate information. Much of it
+            comes from providers and can be out of date or wrong, so please
+            check the details that matter to you with the provider.
+          </p>
+          <p>
+            If we do not take reasonable care, or we break these terms, we are
+            responsible for loss that you suffer as a foreseeable result. Loss
+            is foreseeable if it was obvious that it would happen, or if we both
+            knew that it might. We are not responsible for:
+          </p>
+          <PolicyList
+            items={[
+              "loss that was not foreseeable",
+              "the tests, services or websites of a provider, which the provider is responsible for",
+              "loss to a business, because the website is for personal use.",
+            ]}
+          />
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>7. Privacy and Data Protection</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  Your privacy is important to us. Our collection, use, and
-                  protection of your personal data is governed by our Privacy
-                  policy, which complies with UK GDPR requirements.
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  By using our service, you consent to our privacy policy and
-                  cookie usage as outlined in our cookie policy.
-                </p>
-              </CardContent>
-            </Card>
+        <PolicySection title="9. Changes to the website and these terms">
+          <p>
+            We may change these terms, for example when the law or the website
+            changes. The dates at the top show the latest version. If a change
+            matters to your rights, we will put a notice on the website before
+            it applies, and email you if you have an account. You can stop using
+            the website, or close your account, if you do not agree.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>8. Limitation of Liability</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  To the fullest extent permitted by law, YourHealth Checkup
-                  shall not be liable for any indirect, incidental, special,
-                  consequential, or punitive damages arising from your use of
-                  our services.
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Our maximum liability for any claims shall not exceed the
-                  amount paid by you for our services in the 12 months preceding
-                  the claim.
-                </p>
-              </CardContent>
-            </Card>
+        <PolicySection title="10. The law that applies" id="governing-law">
+          <p>
+            The law of England and Wales governs these terms, and its courts can
+            hear a dispute. If you live in Scotland, you can bring a claim in
+            the Scottish courts. If you live in Northern Ireland, you can bring
+            a claim in the courts of Northern Ireland. You keep any protection
+            that the law of the place where you live gives you as a consumer.
+          </p>
+        </PolicySection>
 
-            <Card className="mb-8">
-              <CardHeader>
-                <CardTitle>9. Changes to Terms</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p>
-                  We reserve the right to modify these terms at any time.
-                  Material changes will be communicated through our website or
-                  email. Continued use of our services after changes constitutes
-                  acceptance of the modified terms.
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle>10. Contact Information</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="mb-4">
-                  For questions about these terms and conditions, please contact
-                  us:
-                </p>
-                <div className="bg-muted p-4 rounded-lg">
-                  <p className="wrap-anywhere">
-                    <strong>Email:</strong> support@myhealthcheckup.co.uk
-                  </p>
-                  <p>
-                    <strong>Address:</strong> Clapham, SW London, United Kingdom
-                  </p>
-                  <p>
-                    <strong>Company Registration:</strong> 16589056 (England &
-                    Wales)
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </main>
-      <Footer />
-    </div>
-  );
-};
+        <PolicySection title="11. Contact and complaints">
+          <p>
+            Email <SupportEmail /> or use our{" "}
+            <Link to="/complaints" className={POLICY_LINK}>
+              complaints form
+            </Link>
+            . We reply {REPLY_TIME}.
+          </p>
+        </PolicySection>
+      </div>
+    </main>
+    <Footer />
+  </div>
+);
 
 export default TermsConditionsPage;

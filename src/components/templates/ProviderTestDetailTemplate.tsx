@@ -183,7 +183,7 @@ const NotFoundState = ({ providerName }: { providerName: string }) => {
   const navigate = useNavigate();
 
   return (
-    <div className="min-h-screen bg-white py-12">
+    <main className="min-h-screen bg-white py-12">
       <div className="container mx-auto px-4 max-w-5xl">
         <Button variant="ghost" onClick={() => navigate(-1)} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -202,7 +202,7 @@ const NotFoundState = ({ providerName }: { providerName: string }) => {
           </CardContent>
         </Card>
       </div>
-    </div>
+    </main>
   );
 };
 
@@ -276,7 +276,7 @@ const BookingButton = ({
 
       <AffiliateCommissionNote className="text-center" />
       <p className="text-xs text-center text-muted-foreground">
-        You'll be redirected to {providerConfig.name}'s secure booking platform
+        This opens {providerConfig.name}'s website, where you book and pay
       </p>
 
       {/* Fallback option */}
@@ -535,7 +535,7 @@ function CollectionOptionsSection({ test }: { test: ProviderTestData }) {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-4">
                     <h3 className="type-card-title">{offer.label}</h3>
-                    <span className="shrink-0 font-bold text-primary">
+                    <span className="shrink-0 font-bold text-brand-navy">
                       {routePriceText(offer)}
                     </span>
                   </div>
@@ -721,7 +721,7 @@ export default function ProviderTestDetailTemplate({
 
       <Header />
 
-      <div className="min-h-screen bg-white py-12">
+      <main className="min-h-screen bg-white py-12">
         <div className="container mx-auto px-4 max-w-5xl">
           {/* Provider Badge */}
           <div className="mb-6">
@@ -895,7 +895,7 @@ export default function ProviderTestDetailTemplate({
                   {test.price && (
                     <>
                       <div className="text-center py-2">
-                        <span className="text-3xl font-bold text-primary">
+                        <span className="text-3xl font-bold text-brand-navy">
                           {headline.text}
                         </span>
                         <p className="mt-1 font-semibold">{headline.label}</p>
@@ -1052,7 +1052,7 @@ export default function ProviderTestDetailTemplate({
             </CardContent>
           </Card>
         </div>
-      </div>
+      </main>
 
       {relatedTestLinks.length > 0 && (
         <nav

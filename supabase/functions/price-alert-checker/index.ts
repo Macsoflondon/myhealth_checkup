@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { COMPANY_LINE } from "../_shared/company.ts";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 import {
   safeErrorMessage,
@@ -189,8 +190,9 @@ Deno.serve(
                 
                 <p style="color: #999; font-size: 12px; margin-top: 30px;">
                   You received this email because you set up a price alert for this test. 
-                  You can manage your alert preferences in your dashboard.
+                  To stop these alerts, reply to this email or write to support@myhealthcheckup.co.uk.
                 </p>
+                <p style="color: #666; font-size: 12px;">${COMPANY_LINE}</p>
               </div>
             `,
             });

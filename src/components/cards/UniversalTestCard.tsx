@@ -767,17 +767,12 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
 
   return (
     <>
+      {/* The click is a shortcut for a mouse or a finger. Keyboards and screen
+          readers use the "View details" link inside: a card that was itself a
+          button may not hold other buttons (WCAG 4.1.2). */}
       <div
         data-testid="universal-test-card"
         onClick={handleOpen}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            handleOpen();
-          }
-        }}
         className={`group cursor-pointer rounded-2xl bg-white w-full h-full flex flex-col overflow-hidden ${className || ""}`}
         style={{
           border: `1px solid ${inCompare ? UTC_NAVY : "rgba(34,192,212,0.35)"}`,
@@ -943,7 +938,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             }}
             onKeyDown={(e) => e.stopPropagation()}
             // Transparent 44px hit area around the small visual pill.
-            className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
+            className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out focus-visible:pointer-events-auto focus-visible:opacity-100 motion-reduce:transition-none ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
             style={{
               background: "transparent",
               border: "none",
@@ -1077,6 +1072,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                     <span
                       className="flex items-center gap-0.5"
                       style={{ color: "#059669", fontWeight: 600 }}
+                      role="img"
                       aria-label="CQC regulated"
                     >
                       <CheckCircle size={11} /> CQC
@@ -1086,6 +1082,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                     <span
                       className="flex items-center gap-0.5"
                       style={{ color: "#059669", fontWeight: 600 }}
+                      role="img"
                       aria-label="UKAS accredited"
                     >
                       <CheckCircle size={11} /> UKAS

@@ -79,6 +79,12 @@ function submit() {
   expect(words).toHaveAccessibleDescription(
     /do not store your answers.*Claude, made by Anthropic.*do not type your name/,
   );
+  // Without the tick, nothing is sent.
+  const calls = invoke.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Show my gaps" }));
+  expect(screen.getByText(/tick the box first/)).toBeInTheDocument();
+  expect(invoke.mock.calls.length).toBe(calls);
+  fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
   fireEvent.click(screen.getByRole("button", { name: "Show my gaps" }));
 }
 

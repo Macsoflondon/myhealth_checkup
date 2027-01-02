@@ -1,5 +1,15 @@
 # Roadmap
 
+## 2 January: regulatory review of the policy pages
+
+- [x] Privacy, cookies, terms, fair trading, medical review, accessibility, complaints, contact, trust, FAQs, homepage, emails, llms.txt and the assistant rewritten or corrected from the code and the live settings. Guard tests in `policy-pages.test.tsx`, `ai-consent.test.tsx` and `optional-storage-consent.test.ts`.
+- [x] Every AI tool asks for explicit consent before it sends anything. Page speed, clicks and the detected language are no longer stored or measured before a choice.
+- [ ] Owner: the cookie banner does not appear on the live site. Cookiebot answers that the domain is not authorised. Add the domain, or check the account, in Cookiebot.
+- [ ] Owner: 1,562 active biomarker entries record "AI research pipeline" as the reviewer, and none of the public ones names the clinical reviewer. Decide what their "Last reviewed" date may say.
+- [ ] Owner: retention periods for accounts, email sign-ups, messages, test finder steps and AI request records; transfer safeguards; adults-only rule; who hosts the support inbox.
+- [ ] Owner decides on `docs/access-rules-review-2027-01-02-review-listings.sql`. Not applied.
+- [ ] Owner: publish.
+
 ## 2 January: provider link labels
 
 - [x] Sponsored rel tokens follow the same referral settings as commission wording on both educational Book boxes and all provider-link surfaces. Preserve URLs, tracking parameters and security tokens. Extended guard tests, 2,568 unit tests, type check, production build and preview checks pass; no publication or database change.

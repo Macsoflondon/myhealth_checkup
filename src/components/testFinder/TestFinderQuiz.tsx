@@ -9,6 +9,7 @@ import {
   type AIAnalysisResult,
 } from "@/components/ai/RecommendationEngine";
 import { AiNotice } from "@/components/ai/ai-notice";
+import { AiConsent, useAiConsent } from "@/components/ai/ai-consent";
 import { trackFunnelEvent } from "@/lib/funnelTracking";
 import { type QuizNodeId } from "@/lib/quiz/quiz-node-ids";
 
@@ -1595,6 +1596,7 @@ const CONTEXT_PROMPTS = [
 ] as const;
 
 interface AdditionalContextProps {
+  consent: ReturnType<typeof useAiConsent>["field"];
   userContext: string;
   onContextChange: (value: string) => void;
   onSubmit: () => void;
@@ -1602,6 +1604,7 @@ interface AdditionalContextProps {
 }
 
 const AdditionalContextStep = ({
+  consent,
   userContext,
   onContextChange,
   onSubmit,
@@ -1676,6 +1679,12 @@ const AdditionalContextStep = ({
       <AiNotice id="specific-concerns-notice" />
     </div>
 
+    <AiConsent
+      what="my quiz answers and what I type"
+      why="to suggest tests"
+      {...consent}
+    />
+
     <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
       <button
         type="button"
@@ -1710,6 +1719,7 @@ export const TestFinderQuiz = () => {
   const [userContext, setUserContext] = useState("");
   const [pendingPathLabels, setPendingPathLabels] = useState<string[]>([]);
   const [pendingGender, setPendingGender] = useState<string | null>(null);
+  const aiConsent = useAiConsent();
 
   const currentNode = DECISION_TREE[currentNodeId as QuizNodeId];
   const stepCount = history.length + 1;
@@ -1810,6 +1820,7 @@ export const TestFinderQuiz = () => {
   };
 
   const handleContextSubmit = () => {
+    if (!aiConsent.granted()) return;
     setShowContextStep(false);
     submitToAI(pendingPathLabels, pendingGender, userContext);
   };
@@ -1851,6 +1862,7 @@ export const TestFinderQuiz = () => {
   if (showContextStep) {
     return (
       <AdditionalContextStep
+        consent={aiConsent.field}
         userContext={userContext}
         onContextChange={setUserContext}
         onSubmit={handleContextSubmit}

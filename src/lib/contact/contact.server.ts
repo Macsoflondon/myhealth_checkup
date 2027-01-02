@@ -4,6 +4,7 @@ import {
   escapeHtml,
   type ContactInput,
 } from "./contact.shared";
+import { COMPANY_LINE } from "../../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 
 async function sendEmail(
@@ -71,7 +72,7 @@ export async function deliverContactMessage(
       <p>We reply ${REPLY_TIME}. YourHealth Checkup is an
          independent comparison platform and does not provide medical care or
          clinical advice.</p>
-      <p>— YOURHEALTH CHECKUP LTD</p>
+      <p>${COMPANY_LINE}</p>
     `,
   });
 }

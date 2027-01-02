@@ -4,14 +4,14 @@ import {
   CONSUMER_GUIDANCE_AIM,
 } from "@/lib/legal/site-statements";
 import { Shield, CheckCircle } from "lucide-react";
+import { PolicyDates } from "./policy-parts";
 import { Card } from "@/components/ui/card";
 
 const AffiliateDisclosure = () => {
   return (
     <div className="max-w-4xl mx-auto p-6 space-y-8">
       <div className="text-center mb-12">
-        <p className="text-brand-navy mt-4">Effective Date: 01/08/2025</p>
-        <p className="text-sm text-brand-navy">Text updated 02/01/2027</p>
+        <PolicyDates id="affiliateDisclosure" />
       </div>
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">

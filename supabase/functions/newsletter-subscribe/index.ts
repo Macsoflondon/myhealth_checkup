@@ -6,6 +6,7 @@ import {
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+import { COMPANY_LINE } from "../_shared/company.ts";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
 const corsHeaders = {
@@ -156,6 +157,7 @@ Deno.serve(
                 <p style="color:#666;font-size:13px;line-height:1.6;margin:24px 0 0;">
                   You can unsubscribe at any time by replying to any of our emails.
                 </p>
+                <p style="color:#666;font-size:12px;line-height:1.6;margin:16px 0 0;">${COMPANY_LINE}</p>
               </div>
             </div>
           `,

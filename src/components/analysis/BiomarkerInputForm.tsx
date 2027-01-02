@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AiConsent, useAiConsent } from "@/components/ai/ai-consent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,6 +97,7 @@ export function BiomarkerInputForm({
     null,
   );
   const [searchQuery, setSearchQuery] = useState("");
+  const aiConsent = useAiConsent();
 
   const { searchBiomarkers, getBiomarkerInfo } = useBiomarkersLibrary();
 
@@ -168,6 +170,7 @@ export function BiomarkerInputForm({
 
     if (validEntries.length === 0) return;
 
+    if (!aiConsent.granted()) return;
     onSubmit(validEntries, gender, age);
   };
 
@@ -341,6 +344,13 @@ export function BiomarkerInputForm({
               Add Another Biomarker
             </Button>
           </div>
+
+          <AiConsent
+            service="google"
+            what="these readings, my age and my gender"
+            why="to explain them"
+            {...aiConsent.field}
+          />
 
           {/* Submit */}
           <Button

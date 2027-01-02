@@ -25,6 +25,7 @@ declare global {
   }
 }
 
+import { hasConsent } from "@/lib/consent";
 import { isTrackingFreePath } from "@/lib/security-headers";
 
 const isBrowser = typeof window !== "undefined";
@@ -33,6 +34,8 @@ function trackEvent(event: string, props: AnalyticsProps = {}): void {
   if (!isBrowser) return;
   // Account and admin pages never send analytics events.
   if (isTrackingFreePath(window.location.pathname)) return;
+  // Measuring behaviour is optional, so it waits for the cookie banner.
+  if (!hasConsent("analytics")) return;
 
   const payload = { event, ...props, ts: Date.now() };
 

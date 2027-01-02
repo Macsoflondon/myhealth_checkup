@@ -28,6 +28,7 @@ import { logger } from "@/lib/logger";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { useServerFn } from "@tanstack/react-start";
 import { submitContactMessage } from "@/lib/contact/contact.functions";
+import { COMPANY } from "../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -169,13 +170,7 @@ const ContactPage = () => {
               name: "YourHealth Checkup",
               legalName: "YOURHEALTH CHECKUP LTD",
               email: "support@myhealthcheckup.co.uk",
-              address: {
-                "@type": "PostalAddress",
-                streetAddress: "2/369 Clapham Road",
-                addressLocality: "London",
-                postalCode: "SW9 9BT",
-                addressCountry: "GB",
-              },
+              address: COMPANY.address,
               areaServed: "GB",
             },
             isPartOf: {
@@ -405,7 +400,7 @@ const ContactPage = () => {
               </Card>
             </div>
 
-            {/* Row 2: Email Support + Office Address */}
+            {/* Row 2: Email Support + Registered office */}
             <div className="grid lg:grid-cols-2 gap-6 mt-6">
               <Card className="text-[#081129]">
                 <CardHeader>
@@ -433,15 +428,13 @@ const ContactPage = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <MapPin className="h-5 w-5" />
-                    Office Address
+                    Registered office
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <address className="not-italic">
                     <p className="font-medium">YOURHEALTH CHECKUP LTD</p>
-                    <p>2/369 Clapham Road</p>
-                    <p>SW London, SW9 9BT</p>
-                    <p>United Kingdom</p>
+                    <p>{COMPANY.registeredOffice}</p>
                   </address>
                   <p className="text-sm mt-4 text-muted-foreground">
                     Company Registration: 16589056 (England & Wales)
@@ -461,11 +454,11 @@ const ContactPage = () => {
                   <CardTitle>Emergency medical situations</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="border border-destructive/30 rounded-lg p-4 bg-destructive">
-                    <p className="font-medium mb-2 text-destructive-foreground">
+                  <div className="border border-destructive/30 rounded-lg p-4 bg-red-700">
+                    <p className="font-medium mb-2 text-white">
                       Important Notice
                     </p>
-                    <p className="text-sm text-destructive-foreground">
+                    <p className="text-sm text-white">
                       If you have a medical emergency, please call 999 or visit
                       your nearest A&E department immediately. Our service is
                       not suitable for urgent medical situations.

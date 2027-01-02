@@ -24,6 +24,7 @@ import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
 import { priceHeadline } from "@/lib/collection-routes";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
+import { AiConsent, useAiConsent } from "./ai-consent";
 import { AiNotice } from "./ai-notice";
 
 interface QueryHistoryItem {
@@ -261,6 +262,7 @@ const RecommendationEngine = ({
     initialResult,
   );
   const [isLoading, setIsLoading] = useState(false);
+  const aiConsent = useAiConsent();
   const [user, setUser] = useState<User | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [queryHistory, setQueryHistory] = useState<QueryHistoryItem[]>([]);
@@ -322,6 +324,7 @@ const RecommendationEngine = ({
       toast.error("Please enter your symptoms or health goals");
       return;
     }
+    if (!aiConsent.granted()) return;
 
     setIsLoading(true);
     setAnalysisResult(null);
@@ -593,6 +596,13 @@ const RecommendationEngine = ({
             </div>
           </div>
         )}
+
+        <AiConsent
+          className="mb-4"
+          what="what I enter here"
+          why="to suggest tests"
+          {...aiConsent.field}
+        />
 
         <Button
           onClick={generateRecommendations}
