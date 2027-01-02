@@ -1,6 +1,6 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
-import { externalLinkProps } from "@/utils/urlTracking";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { countLabel } from "@/lib/count-label";
 import React, { useId, useState, useMemo } from "react";
@@ -636,7 +636,8 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                     >
                                       <a
                                         href={test.url}
-                                        {...externalLinkProps}
+                                        target="_blank"
+                                        rel={providerUrlRel(test.url)}
                                         data-affiliate-placement="comparison"
                                         data-affiliate-test-id={test.id}
                                         aria-label={words.name}

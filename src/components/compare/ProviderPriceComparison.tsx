@@ -1,3 +1,4 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { useId } from "react";
 import {
   ShowMoreTests,
@@ -15,7 +16,6 @@ import type { EducationalProvider } from "@/services/educational-test-catalogue"
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
 import { Link } from "@/lib/router-compat";
-import { externalLinkProps } from "@/utils/urlTracking";
 
 export function ProviderPriceComparison({
   providers,
@@ -73,7 +73,11 @@ export function ProviderPriceComparison({
                   className="min-h-11 bg-brand-turquoise text-brand-navy hover:bg-brand-pink hover:text-on-dark"
                   asChild
                 >
-                  <a href={provider.bookingUrl} {...externalLinkProps}>
+                  <a
+                    href={provider.bookingUrl}
+                    target="_blank"
+                    rel={providerLinkRel(provider.providerId, "noopener")}
+                  >
                     Book
                     <span className="sr-only">
                       {" "}

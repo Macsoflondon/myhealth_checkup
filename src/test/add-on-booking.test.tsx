@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
@@ -217,7 +218,7 @@ describe.each(Object.keys(SURFACES))("an add-on on the %s", (name) => {
       const href = new URL(element.href);
       expect(href.origin + href.pathname).toBe(row.url);
       expect(element.dataset.affiliateTestId).toBe(row.id);
-      expect(element.rel).toBe("noopener noreferrer sponsored");
+      expect(element.rel).toBe(providerUrlRel(row.url));
     }
   });
 

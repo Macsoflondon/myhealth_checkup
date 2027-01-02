@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
 import { useQuery } from "@tanstack/react-query";
@@ -7,10 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Phone, Shield, Users } from "lucide-react";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
-import {
-  buildProviderWebsiteUrl,
-  externalLinkProps,
-} from "@/utils/urlTracking";
+import { buildProviderWebsiteUrl } from "@/utils/urlTracking";
 import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
@@ -165,7 +163,8 @@ const ProviderProfilePage = () => {
                     <AffiliateCommissionNote className="mb-1" />
                     <a
                       href={websiteUrl || provider.website}
-                      {...externalLinkProps}
+                      target="_blank"
+                      rel={providerUrlRel(websiteUrl || provider.website)}
                       data-affiliate-placement="provider_page"
                       className="inline-flex min-h-11 items-center hover:underline text-sm md:text-base break-all touch-manipulation text-green-800"
                     >

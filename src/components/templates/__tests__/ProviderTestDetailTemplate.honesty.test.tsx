@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -147,7 +148,7 @@ describe("a fact the provider does not state", () => {
 });
 
 describe("the booking links of a test page", () => {
-  it("are one link: the same address, marked as paid", async () => {
+  it("are one link: the same address, with the rel the link settings give", async () => {
     sibling.on = true;
     const body = page();
     await waitFor(() =>
@@ -157,7 +158,7 @@ describe("the booking links of a test page", () => {
     // The booking card, the last card, and the table's two layouts.
     expect(links).toHaveLength(4);
     for (const link of links) {
-      expect(link.rel).toBe("noopener noreferrer sponsored");
+      expect(link.rel).toBe(providerLinkRel("clinilabs"));
       expect(link.target).toBe("_blank");
       expect(link.dataset["affiliatePlacement"]).toBeTruthy();
       expect(link.href).toContain("utm_source=myhealthcheckup");

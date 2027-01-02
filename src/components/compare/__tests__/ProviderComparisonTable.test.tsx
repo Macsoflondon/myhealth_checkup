@@ -194,6 +194,7 @@ describe("ProviderComparisonTable", () => {
     );
     const link = screen.getByRole("link", { name: /Book now/ });
     expect(link.dataset.affiliateTestId).toBe("t-9");
-    expect(link.getAttribute("rel")).toBe("noopener noreferrer sponsored");
+    // An address that is no listed provider's is never marked as paid.
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
   });
 });

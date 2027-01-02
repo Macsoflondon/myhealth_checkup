@@ -1,4 +1,5 @@
 import { render } from "@testing-library/react";
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { describe, expect, it, vi } from "vitest";
 import { ProviderBookingLink } from "./ProviderBookingLink";
 import {
@@ -30,7 +31,10 @@ describe("the test page's booking link", () => {
     expect(new URL(shown).searchParams.get("utm_source")).toBe(
       "myhealthcheckup",
     );
-    expect(a.rel).toBe("noopener noreferrer sponsored");
+    // Marked as paid only when Medichecks' links carry a code. None do today.
+    expect(a.rel).toBe(providerLinkRel("medichecks"));
+    expect(a.rel).toBe("noopener noreferrer");
+    expect(a.target).toBe("_blank");
 
     const send = vi.fn<(p: AffiliateClickPayload) => void>();
     const sent = handleAffiliateAnchorClick(

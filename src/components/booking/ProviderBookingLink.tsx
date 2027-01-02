@@ -1,8 +1,6 @@
 import { forwardRef, type AnchorHTMLAttributes } from "react";
-import {
-  buildProviderBookingUrl,
-  externalLinkProps,
-} from "@/utils/urlTracking";
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
+import { buildProviderBookingUrl } from "@/utils/urlTracking";
 
 interface ProviderBookingLinkProps extends Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
@@ -20,7 +18,9 @@ interface ProviderBookingLinkProps extends Omit<
 
 /**
  * The one booking link of the test page and its price table: the test's
- * address with our campaign fields, marked as a paid link. Use it inside
+ * address with our campaign fields. It is marked as a paid link only when the
+ * provider's links carry a referral code or a sub-ID, the settings the
+ * commission wording reads (commission-disclosure.ts). Use it inside
  * `<Button asChild>`. The page decides whether a test has a link at all.
  *
  * The click is counted for its test. The link opens the address it holds
@@ -40,7 +40,8 @@ export const ProviderBookingLink = forwardRef<
       {...rest}
       ref={ref}
       href={buildProviderBookingUrl(url, providerId, testName)}
-      {...externalLinkProps}
+      target="_blank"
+      rel={providerLinkRel(providerId)}
       data-affiliate-placement={placement}
       data-affiliate-direct=""
       data-affiliate-test-id={testId || undefined}

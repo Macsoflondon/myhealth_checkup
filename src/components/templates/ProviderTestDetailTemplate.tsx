@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { clinicalReviewNote } from "@/lib/clinical-review";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { measurementNoun, namesHeading } from "@/lib/measured-label";
@@ -50,7 +51,6 @@ import {
 } from "@/lib/booking-link-state";
 import { ProviderBookingLink } from "@/components/booking/ProviderBookingLink";
 import { addonPurchaseLine, bookingWords } from "@/lib/booking-words";
-import { externalLinkProps } from "@/utils/urlTracking";
 import { layOutDescription } from "@/lib/provider-description";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
 import {
@@ -261,7 +261,8 @@ const BookingButton = ({
           >
             <a
               href={fallbackUrl}
-              {...externalLinkProps}
+              target="_blank"
+              rel={providerUrlRel(fallbackUrl)}
               className="flex items-center justify-center"
             >
               Visit the {providerConfig.name} website
@@ -326,7 +327,8 @@ const BookingButton = ({
           >
             <a
               href={fallbackUrl}
-              {...externalLinkProps}
+              target="_blank"
+              rel={providerUrlRel(fallbackUrl)}
               className="flex items-center justify-center text-xs"
             >
               Visit the {providerConfig.name} website
@@ -1205,7 +1207,11 @@ export default function ProviderTestDetailTemplate({
                 </Button>
               ) : providerWebsite ? (
                 <Button variant="outline" size="lg" asChild>
-                  <a href={providerWebsite} {...externalLinkProps}>
+                  <a
+                    href={providerWebsite}
+                    target="_blank"
+                    rel={providerUrlRel(providerWebsite)}
+                  >
                     Visit the {providerConfig.name} website
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>

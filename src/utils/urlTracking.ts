@@ -112,13 +112,3 @@ export function buildProviderWebsiteUrl(
     providerId,
   });
 }
-
-/**
- * Attributes of a link to a provider. "sponsored" tells search engines that we
- * may earn a commission from it, as the note beside each booking link tells
- * the reader.
- */
-export const externalLinkProps = {
-  target: "_blank" as const,
-  rel: "noopener noreferrer sponsored" as const,
-};

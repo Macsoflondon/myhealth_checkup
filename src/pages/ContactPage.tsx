@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "@/lib/router-compat";
@@ -33,7 +34,6 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { isUuid } from "@/lib/is-uuid";
 import { getProviderContact } from "@/constants/providerContacts";
-import { externalLinkProps } from "@/utils/urlTracking";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -376,7 +376,8 @@ const ContactPage = () => {
                           ) : website ? (
                             <a
                               href={website}
-                              {...externalLinkProps}
+                              target="_blank"
+                              rel={providerUrlRel(website)}
                               className="inline-flex min-h-11 min-w-6 items-center gap-1 text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors"
                             >
                               <Globe className="h-3 w-3" aria-hidden="true" />

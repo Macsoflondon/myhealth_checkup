@@ -1,3 +1,4 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,6 @@ import {
 } from "./educational-provider-details";
 import type { EducationalProvider } from "@/services/educational-test-catalogue";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
-import { externalLinkProps } from "@/utils/urlTracking";
 
 /** The full list stands beside this one, under "Price comparison". */
 const SIDEBAR_TESTS = 5;
@@ -55,7 +55,11 @@ export function ProviderComparisonSidebar({
               className="min-h-11 w-full bg-brand-turquoise text-brand-navy hover:bg-brand-pink hover:text-on-dark"
               asChild
             >
-              <a href={provider.bookingUrl} {...externalLinkProps}>
+              <a
+                href={provider.bookingUrl}
+                target="_blank"
+                rel={providerLinkRel(provider.providerId, "noopener")}
+              >
                 Book
                 <span className="sr-only">
                   {" "}

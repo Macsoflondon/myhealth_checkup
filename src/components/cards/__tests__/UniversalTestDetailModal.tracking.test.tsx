@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { TestProviders } from "@/test/test-providers";
@@ -31,8 +32,10 @@ describe("UniversalTestDetailModal provider link", () => {
       .getAllByRole("link")
       .find((a) => a.getAttribute("href") === test.url);
     expect(link).toBeDefined();
-    // A provider may pay us for a booking, so the link says it is sponsored.
-    expect(link).toHaveAttribute("rel", "noopener noreferrer sponsored");
+    // The link says it is sponsored only when the provider's links carry a
+    // code. No provider has one today.
+    expect(link).toHaveAttribute("rel", providerUrlRel(test.url));
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
 
     fireEvent.click(link!);
 

@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { CompareTestData } from "@/types";
@@ -35,7 +36,6 @@ import {
 } from "@/lib/clinical-review";
 import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import { cn } from "@/lib/utils";
-import { externalLinkProps } from "@/utils/urlTracking";
 
 const PROVIDER_NAME_TO_ID: Record<string, string> = {
   medichecks: "medichecks",
@@ -260,7 +260,8 @@ const BookCell = ({ test }: { test: CompareTestData }) => {
   return canBookDirect(test.url, test.url_verified) ? (
     <a
       href={test.url}
-      {...externalLinkProps}
+      target="_blank"
+      rel={providerUrlRel(test.url)}
       data-affiliate-placement="comparison"
       data-affiliate-test-id={test.id}
       aria-label={words.name}

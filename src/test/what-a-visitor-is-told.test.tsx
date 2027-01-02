@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { renderToString } from "react-dom/server";
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -492,7 +493,7 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
     cleanup();
   });
 
-  it("shows a long name with its own marks, and marks each paid link", () => {
+  it("shows a long name with its own marks, and gives each provider link the rel its settings give", () => {
     const row = listedRow({ test_name: LONG_NAME, biomarker_count: 5 });
     render(<TestProviders>{surface(row)}</TestProviders>);
     openRows();
@@ -502,7 +503,7 @@ describe.each(VISIBLE)("%s, for a row with little in it", (name, surface) => {
     for (const a of document.querySelectorAll("a")) {
       if (!a.href || new URL(a.href).hostname !== "www.clinilabs.co.uk")
         continue;
-      expect(a.rel).toBe("noopener noreferrer sponsored");
+      expect(a.rel).toBe(providerLinkRel("clinilabs"));
       const seen = [...new URL(a.href).searchParams.keys()];
       expect(new Set(seen).size).toBe(seen.length);
     }

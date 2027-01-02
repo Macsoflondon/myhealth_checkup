@@ -2,13 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { providerForHost } from "@/lib/affiliate/affiliate-config";
-import { externalLinkProps } from "@/utils/urlTracking";
 
 /**
- * Some providers pay us when a visitor books, so every link from a public page
- * to a provider's website carries the one set of attributes that says so:
- * externalLinkProps in src/utils/urlTracking.ts, or the same words. Until
- * 31/12/2026 the "Visit the ... website" links did not.
+ * A link from a public page to a provider's website says whether it can earn
+ * us commission, from the settings the booking links use: its rel comes from
+ * providerLinkRel or providerUrlRel (src/lib/affiliate/commission-disclosure.ts),
+ * which add "sponsored" only for a provider whose links carry a referral code
+ * or a sub-ID. Until 31/12/2026 the "Visit the ... website" links had no such
+ * mark. Until 02/01/2027 a constant marked every link as paid while no
+ * provider paid us.
  *
  * A provider's blog articles, ratings and register entries are sources, not
  * places to buy, and are not held here. Nor are Crux Control's own pages.
@@ -31,9 +33,7 @@ const providerLinks = (source: string): string[] =>
       const href = tag.slice(at).split(/\}\s*\n|\}\s+[a-zA-Z{]/)[0] ?? "";
       return PROVIDER_ADDRESS.test(href);
     });
-const marked = (tag: string) =>
-  tag.includes("{...externalLinkProps}") ||
-  tag.includes(`rel="${externalLinkProps.rel}"`);
+const marked = (tag: string) => /\brel=\{provider(?:Link|Url)Rel\(/.test(tag);
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -46,7 +46,15 @@ it("guard recognises a provider link and its marking", () => {
   const link = (rest: string) =>
     providerLinks(`<a\n  href={providerWebsite}\n  ${rest}\n>`);
   expect(link('rel="noopener noreferrer"').map(marked)).toEqual([false]);
-  expect(link("{...externalLinkProps}").map(marked)).toEqual([true]);
+  expect(link('rel="noopener noreferrer sponsored"').map(marked)).toEqual([
+    false,
+  ]);
+  expect(link("rel={providerUrlRel(providerWebsite)}").map(marked)).toEqual([
+    true,
+  ]);
+  expect(
+    link('rel={providerLinkRel(provider.id, "noopener")}').map(marked),
+  ).toEqual([true]);
   expect(providerLinks("<a href={test.url}>Book</a>")).toHaveLength(1);
   expect(providerLinks("<a\n  href={article.url}\n>")).toEqual([]);
   expect(
@@ -66,8 +74,7 @@ it("a script opens a provider's page only through openAffiliateUrl", () => {
   ).toEqual([]);
 });
 
-it("every public link to a provider says it may be paid", () => {
-  expect(externalLinkProps.rel.split(" ")).toContain("sponsored");
+it("every public link to a provider takes its rel from the link settings", () => {
   const links = files("src")
     .filter((path) => !ADMIN.test(path))
     .flatMap((path) =>

@@ -1,14 +1,11 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Link } from "@/lib/router-compat";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
 import { SaveProviderButton } from "@/components/common/SaveProviderButton";
 import { useSavedProviders } from "@/hooks/useSavedProviders";
 import { getProviderProfileRoute } from "@/utils/providerRoutes";
-import {
-  buildProviderWebsiteUrl,
-  externalLinkProps,
-  toHttpsUrl,
-} from "@/utils/urlTracking";
+import { buildProviderWebsiteUrl, toHttpsUrl } from "@/utils/urlTracking";
 import { getProviderWebsite } from "@/constants/providers";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
 import { AccreditationChips } from "@/components/providers/AccreditationBadges";
@@ -188,7 +185,8 @@ const FeaturedProvidersGlass = () => {
                         toHttpsUrl(getProviderWebsite(p.id)),
                         p.id,
                       )}
-                      {...externalLinkProps}
+                      target="_blank"
+                      rel={providerLinkRel(p.id)}
                       className="block w-full py-3 px-4 rounded-xl border border-brand-navy text-brand-navy text-xs font-semibold text-center hover:bg-brand-navy hover:text-on-dark transition-all"
                     >
                       Visit site
