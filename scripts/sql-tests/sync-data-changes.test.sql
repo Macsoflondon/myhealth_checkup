@@ -1,5 +1,5 @@
--- Scenarios for 20270102130538_test_names_follow_the_provider.sql and
--- 20270102130539_changed_biomarker_lists_are_logged.sql, run by run-sync-data.sh
+-- Scenarios for 20270102132538_test_names_follow_the_provider.sql and
+-- 20270102132539_changed_biomarker_lists_are_logged.sql, run by run-sync-data.sh
 -- after both have run twice.
 \set ON_ERROR_STOP on
 

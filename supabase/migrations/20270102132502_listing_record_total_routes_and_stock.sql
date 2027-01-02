@@ -6,11 +6,11 @@
 -- with these expressions changed.
 --   lab_ukas_accredited, lab_cqc_regulated, lab_iso15189
 --     were the test's own stored columns. They are now the provider's row in
---     provider_accreditations (20270102130500): true when the record shows
+--     provider_accreditations (20270102132500): true when the record shows
 --     that scheme (is_shown), otherwise empty. Never false.
 --   total_expected_cost
 --     was worked out in the listing. It is now
---     private.provider_test_expected_total() (20270102130501), the function
+--     private.provider_test_expected_total() (20270102132501), the function
 --     that also writes provider_tests.total_expected_cost. It takes the same
 --     steps, so the figure is the same on every test.
 --   location_options

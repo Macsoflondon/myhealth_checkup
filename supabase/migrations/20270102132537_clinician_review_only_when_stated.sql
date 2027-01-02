@@ -57,7 +57,7 @@ create table if not exists private.gp_review_included_before_20261231 (
 alter table private.gp_review_included_before_20261231 enable row level security;
 revoke all on private.gp_review_included_before_20261231 from public, anon, authenticated;
 comment on table private.gp_review_included_before_20261231 is
-  'The tests whose gp_review_included was true before migration 20270102130537 set it to null, because no reader had found a clinician review on the provider''s page. Kept so the change can be undone.';
+  'The tests whose gp_review_included was true before migration 20270102132537 set it to null, because no reader had found a clinician review on the provider''s page. Kept so the change can be undone.';
 
 -- The row triggers of provider_tests move updated_at (the sitemap's date) and
 -- can write log rows. This correction is not a change to a test, so they are

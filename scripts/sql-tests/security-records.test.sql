@@ -1,4 +1,4 @@
--- Scenario checks for migrations 20270102130504 to 20270102130514.
+-- Scenario checks for migrations 20270102132504 to 20270102132514.
 -- Run through run-security-records.sh only. Never load into a real project.
 -- Everything happens in one transaction that is rolled back at the end.
 \set ON_ERROR_STOP 1
@@ -53,7 +53,7 @@ insert into public.user_roles (user_id, role) values (:'admin', 'admin'), (:'adm
   on conflict do nothing;
 
 -- ---------------------------------------------------------------------------
-\echo == The change log, the function log and security scans (20270102130504)
+\echo == The change log, the function log and security scans (20270102132504)
 -- ---------------------------------------------------------------------------
 select count(*) as log_rows from public.admin_activity_log \gset
 insert into public.admin_activity_log (admin_user_id, action, resource_type, created_at)
@@ -147,10 +147,10 @@ select t.ok(not exists (select 1 from public.admin_activity_log where action = '
   'and only the old rows');
 
 -- ---------------------------------------------------------------------------
-\echo == Alert recipient changes are recorded (20270102130505)
+\echo == Alert recipient changes are recorded (20270102132505)
 -- ---------------------------------------------------------------------------
 select t.as_owner();
--- Two addresses the owner has allowed (20270102130506).
+-- Two addresses the owner has allowed (20270102132506).
 insert into private.alert_recipient_allowlist (email) values ('ops@example.test'), ('second@example.test');
 delete from public.admin_activity_log;
 
@@ -202,7 +202,7 @@ select t.as_owner();
 alter table public.admin_activity_log drop constraint t_log_refused;
 
 -- ---------------------------------------------------------------------------
-\echo == Only allowed addresses and sent alert types (20270102130506)
+\echo == Only allowed addresses and sent alert types (20270102132506)
 -- ---------------------------------------------------------------------------
 select t.as_owner();
 select t.ok(not exists (select 1 from public.security_alert_recipients r
@@ -255,7 +255,7 @@ select t.ok(t.error_of($$insert into private.alert_recipient_allowlist (email) v
   'the list itself holds lower case addresses only');
 
 -- ---------------------------------------------------------------------------
-\echo == The record of who read health data (20270102130507)
+\echo == The record of who read health data (20270102132507)
 -- ---------------------------------------------------------------------------
 select t.as_owner();
 select t.ok((select prosecdef and proconfig = array['search_path=""'] from pg_proc
@@ -293,7 +293,7 @@ select t.ok(t.changed($$update public.audit_logs set reason_code = 'edited'$$) =
   'and no session can edit or delete one');
 
 -- ---------------------------------------------------------------------------
-\echo == Backup codes (20270102130508)
+\echo == Backup codes (20270102132508)
 -- ---------------------------------------------------------------------------
 \set salt '00112233445566778899aabbccddeeff'
 \set hash 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -344,7 +344,7 @@ select t.as_visitor();
 select t.ok(t.refused($$select id from public.mfa_backup_codes$$), 'a visitor reads nothing');
 
 -- ---------------------------------------------------------------------------
-\echo == Acknowledging an alert (20270102130509)
+\echo == Acknowledging an alert (20270102132509)
 -- ---------------------------------------------------------------------------
 \set alert '00000000-0000-4000-8000-0000000000e1'
 select t.as_server();
@@ -404,7 +404,7 @@ select t.ok((select count(*) = 2 from public.admin_activity_log where resource_t
   'only an admin''s own acknowledgement is written to the change log');
 
 -- ---------------------------------------------------------------------------
-\echo == has_role answers for the caller (20270102130510)
+\echo == has_role answers for the caller (20270102132510)
 -- ---------------------------------------------------------------------------
 -- More cases, with a suspended admin, are in access-rules.test.sql.
 select t.sign_in(:'admin');
@@ -436,7 +436,7 @@ select t.ok(t.error_of('select public.admin_platform_health()') like '%Admin rol
 \endif
 
 -- ---------------------------------------------------------------------------
-\echo == The clean-up helper is the owner's alone (20270102130511)
+\echo == The clean-up helper is the owner's alone (20270102132511)
 -- ---------------------------------------------------------------------------
 select t.as_owner();
 select t.ok(public.run_logged_cleanup('t-clean-up',
@@ -457,7 +457,7 @@ select t.as_owner();
 select t.ok(not exists (select 1 from public.cron_run_log where job_name = 'x'), 'a refused call leaves no trace of a run');
 
 -- ---------------------------------------------------------------------------
-\echo == The service key goes to this project only (20270102130512)
+\echo == The service key goes to this project only (20270102132512)
 -- ---------------------------------------------------------------------------
 \set fn 'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/'
 select t.as_owner();
@@ -495,7 +495,7 @@ select t.sign_in(:'admin');
 select t.ok(t.refused(format('select public.call_edge_with_service_role(%L)', :'fn' || 'soc-cluster')), 'a session still cannot call the helper');
 
 -- ---------------------------------------------------------------------------
-\echo == Public reads never ask for a role (20270102130513)
+\echo == Public reads never ask for a role (20270102132513)
 -- ---------------------------------------------------------------------------
 \set shown '00000000-0000-4000-8000-0000000000c1'
 \set hidden '00000000-0000-4000-8000-0000000000c2'
@@ -545,7 +545,7 @@ select t.ok(not exists (
   'no policy a visitor can reach asks for a role, on any table');
 
 -- ---------------------------------------------------------------------------
-\echo == Left-over grants (20270102130514)
+\echo == Left-over grants (20270102132514)
 -- ---------------------------------------------------------------------------
 \set locked '(biomarker_hub|provider_test_biomarkers|known_scrape_junk_labels|biomarker_category_map|clinical_loinc_mappings|clinical_snomed_mappings|biomarker_library_public|biomarkers_library|biomarker_data_quality|biomarker_guard|biomarker_ddl_guard|biomarker_lock_|refresh_provider_test_biomarkers)'
 select current_setting('server_version_num')::integer >= 170000 as has_maintain \gset
@@ -660,7 +660,7 @@ select t.ok(not exists (
 \endif
 
 -- ---------------------------------------------------------------------------
-\echo == No view a visitor may select refuses them (20270102130557)
+\echo == No view a visitor may select refuses them (20270102132557)
 -- ---------------------------------------------------------------------------
 select t.as_owner();
 create function t.views_that_refuse_a_visitor() returns text[] language plpgsql as $$

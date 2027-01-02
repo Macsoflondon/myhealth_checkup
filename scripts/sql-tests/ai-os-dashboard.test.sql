@@ -108,7 +108,7 @@ select pg_temp.expect_error('range reversed', $q$select public.os_clicks_summary
 select pg_temp.expect_error('range too long', $q$select public.os_clicks_summary('2024-01-01Z', '2026-10-01Z')$q$, '22023');
 
 -- Live metrics counts provider clicks with private.qualified_click_count()
--- (20270102130601). It must give the number the summary calls qualified for
+-- (20270102132601). It must give the number the summary calls qualified for
 -- any span: a whole window, the one before, and spans that end or start
 -- inside the sweep, whose clicks before or after the span decide the answer.
 reset role;

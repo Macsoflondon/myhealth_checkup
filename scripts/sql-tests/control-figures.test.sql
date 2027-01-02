@@ -146,7 +146,7 @@ insert into public.api_rate_limits (endpoint, client_key, request_count, window_
   ('a', 'x', 3, now() - interval '5 minutes'), ('b', 'x', 2, now()), ('a', 'y', 9, now() - interval '2 hours');
 insert into public.affiliate_clicks (traffic_flag) values (null), ('bot');
 -- A page sweep in the last hour: twelve clicks on one page inside a minute.
--- The Clicks section leaves them out, so Live metrics does too (20270102130601).
+-- The Clicks section leaves them out, so Live metrics does too (20270102132601).
 insert into public.affiliate_clicks (source_page, clicked_at)
 select '/provider/swept', now() - interval '20 minutes' + n * interval '5 seconds' from generate_series(0, 11) n;
 -- Nine clicks on another page inside a minute stay: a sweep starts at ten.
@@ -242,7 +242,7 @@ select pg_temp.check_that(
   and not has_function_privilege('anon', 'public.get_biomarker_validation_issues()', 'EXECUTE')
   and not has_table_privilege('anon', 'public.provider_price_changes', 'SELECT'), 'visitors can call and read none of it');
 reset role;
--- mcp_price_movements() (20270102130525): one change leaves one history row, so
+-- mcp_price_movements() (20270102132525): one change leaves one history row, so
 -- it reads the recorded changes.
 delete from public.provider_price_changes;
 insert into public.provider_tests (id, provider_id, test_name)

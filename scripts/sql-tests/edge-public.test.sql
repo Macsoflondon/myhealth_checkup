@@ -1,4 +1,4 @@
--- Scenarios for the migrations 20270102130552 onwards. Raises on the first
+-- Scenarios for the migrations 20270102132552 onwards. Raises on the first
 -- wrong answer.
 create function public.check_that(p_ok boolean, p_label text) returns void
 language plpgsql as $$
@@ -46,7 +46,7 @@ select check_that(
   and not has_function_privilege('authenticated', 'public.daily_limit_hit(text, text, integer)', 'execute'),
   'only the functions'' own role may count');
 
--- The comparison panels job is retired (20270102130559).
+-- The comparison panels job is retired (20270102132559).
 select check_that(
   (select array_agg(jobname) = array['another-job'] from cron.job),
   'the panels job is gone and no other job is');

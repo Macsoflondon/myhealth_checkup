@@ -46,7 +46,7 @@ describe("Live metrics tab", () => {
     await pass(10);
     expect(screen.getByText("13:00:00")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
-    // The database counts by the rule of the Clicks section (20270102130601).
+    // The database counts by the rule of the Clicks section (20270102132601).
     expect(
       screen.getByText("Automated clicks and page sweeps left out"),
     ).toBeInTheDocument();

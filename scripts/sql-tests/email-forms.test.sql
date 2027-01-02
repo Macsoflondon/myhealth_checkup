@@ -1,6 +1,6 @@
 -- Scenarios for the complaints table and its admin list (migration
--- 20270102130520) and for the newsletter's confirmation step (migration
--- 20270102130521). Raises on the first wrong answer.
+-- 20270102132520) and for the newsletter's confirmation step (migration
+-- 20270102132521). Raises on the first wrong answer.
 create function public.check_that(p_ok boolean, p_label text) returns void
 language plpgsql as $$
 begin

@@ -1,4 +1,4 @@
--- Scenarios for 20270102130602_new_test_columns_stay_readable.sql.
+-- Scenarios for 20270102132602_new_test_columns_stay_readable.sql.
 -- Run through run-new-columns-readable.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -18,7 +18,7 @@ grant select on public.provider_tests to anon, authenticated;
 -- What the draft leaves: no grant on the whole table, one on each column it shows.
 revoke select on public.provider_tests from anon, authenticated;
 grant select (id, test_name) on public.provider_tests to anon, authenticated;
--- The release's columns, as 20270102130538 and 20270102130540 add them.
+-- The release's columns, as 20270102132538 and 20270102132540 add them.
 alter table public.provider_tests
   add column earlier_slugs text[] not null default '{}',
   add column biomarker_count_qualifier text,
