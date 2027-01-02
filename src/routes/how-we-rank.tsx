@@ -7,7 +7,7 @@ export const Route = createFileRoute("/how-we-rank")({
     buildRouteHead({
       title: "How we rank tests | YourHealth Checkup",
       description:
-        "The order each list of tests uses, what Most popular means, what our prices include and how commission is kept out of the order.",
+        "The order each list of tests uses, what Most popular means, what our prices include and whether any provider pays us commission.",
       path: "/how-we-rank",
     }),
   component: HowWeRankPage,

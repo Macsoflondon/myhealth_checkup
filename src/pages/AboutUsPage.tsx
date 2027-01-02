@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { Helmet } from "react-helmet-async";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import Header from "@/components/layout/Header";
@@ -44,12 +45,11 @@ const AboutUsPage = () => {
               <p>
                 YourHealth Checkup is an independent comparison platform for
                 private health testing in the UK. No paid rankings. No in-house
-                lab promotions. Some providers pay us a commission when you book
-                through our links. It never changes the order of results. Just
-                transparent, biomarker-level comparison across blood tests,
-                cancer screening, wellness panels, hormone testing, and
-                longevity diagnostics.
+                lab promotions. Just transparent, biomarker-level comparison
+                across blood tests, cancer screening, wellness panels, hormone
+                testing, and longevity diagnostics.
               </p>
+              <p>{COMMISSION.summary}</p>
               <p>
                 Our platform lists private diagnostic providers from across the
                 UK. You can compare tests not just by price, but by the specific

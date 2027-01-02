@@ -311,26 +311,67 @@ describe("claims no record backs", () => {
     expect(TYPED_TIME.test(text)).toBe(typed);
   });
 
-  it("claims no vetting of providers and no complete market", () => {
-    // The home page said both until 01/01/2027. We list providers that publish
-    // their prices, two with no accreditation shown, and leave some tests out.
-    const claim =
-      /(?:meet|meets|pass|passes) our (?:full |strict )?(?:compliance|quality) (?:criteria|standards|checks)|every test\. every provider/i;
-    const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
-    expect(found).toEqual([]);
+  it("claims no complete market, and says that providers meet our criteria in one place", () => {
+    // The home page said "every test. every provider" until 01/01/2027. We
+    // leave some tests out.
+    const market = /every test\. every provider/i;
+    expect(stating(market).map(({ file, line }) => `${file}:${line}`)).toEqual(
+      [],
+    );
+    // It also said that listed providers meet our criteria. The owner
+    // confirmed on 02/01/2027 that every listed provider meets the four
+    // listing rules on /how-we-rank, so that one sentence stands. Any other
+    // page points at the rules.
+    const vetting =
+      /(?:meet|meets|pass|passes) our (?:full |strict )?(?:compliance|quality) (?:criteria|standards|checks)/i;
+    expect([...new Set(stating(vetting).map(({ file }) => file))]).toEqual([
+      "src/components/sections/DecisionInfrastructureSection.tsx",
+    ]);
   });
 
-  it("calls no accreditation a condition of listing", () => {
-    // The record shows no UKAS or CQC entry for two of the nine providers we
-    // list. Until 01/01/2027 the discovery file for AI crawlers headed the
-    // four bodies "Our inclusion standard for providers".
+  it("publishes the four listing rules and the review cycle the owner confirmed", () => {
+    // Confirmed by the owner on 02/01/2027, with the instruction to leave
+    // them as they are: four listing rules that every listed provider meets,
+    // provider profiles re-checked at least quarterly, the biomarker library
+    // and the regulatory pages reviewed each year, and a provider that fails
+    // an accreditation check removed.
+    const page = readFileSync(
+      join(ROOT, "src/components/compliance/HowWeRank.tsx"),
+      "utf8",
+    ).replace(/\s+/g, " ");
+    const rules =
+      /const INCLUSION: readonly string\[\] = \[(.*?)\];/.exec(page)?.[1] ?? "";
+    expect(rules.match(/"[^"]+",/g)).toHaveLength(4);
+    for (const words of [
+      "a provider must meet all four criteria below",
+      "Samples processed in a UKAS-accredited ISO 15189 laboratory, or for clinic-based services, a CQC-registered facility.",
+      "re-checked at least quarterly",
+      "Biomarker library reviewed annually",
+      "This page, privacy and terms reviewed at least annually",
+      "Providers that fail an accreditation check",
+    ])
+      expect(page).toContain(words);
+  });
+
+  it("types the laboratory rule once, and says what a provider's entry shows", () => {
+    // The first listing rule is about where samples are analysed. A provider
+    // can meet it through a laboratory or clinic that another company runs,
+    // and the record shows no UKAS or CQC entry under the names of two of the
+    // nine providers. So no page says that we list only accredited providers,
+    // or heads the four bodies "Our inclusion standard for providers", as the
+    // discovery file for AI crawlers did until 01/01/2027.
     const claim =
       /inclusion standards? for providers|\b(?:only|all) (?:list|include|compare)s? (?:UKAS|CQC|accredited)/i;
     const found = stating(claim).map(({ file, line }) => `${file}:${line}`);
     expect(found).toEqual([]);
-    expect(
-      readFileSync(join(ROOT, "src/discovery/llms.txt"), "utf8"),
-    ).toContain("A provider can be listed without one of these.");
+    const llms = readFileSync(join(ROOT, "src/discovery/llms.txt"), "utf8");
+    for (const words of [
+      "samples are processed in a UKAS-accredited ISO 15189 laboratory or, for clinic-based services, a CQC-registered facility",
+      "A provider can meet it through a laboratory or clinic that another company runs.",
+      "A claim we could not confirm is not listed.",
+      "An empty list means we hold none, not that the provider has none.",
+    ])
+      expect(llms).toContain(words);
   });
 
   it("promises no rating for every provider", () => {

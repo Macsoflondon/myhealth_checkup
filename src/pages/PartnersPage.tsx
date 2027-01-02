@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { Helmet } from "react-helmet-async";
 import { Link } from "@/lib/router-compat";
@@ -93,7 +94,8 @@ const PartnersPage = () => {
                 Providers we list
               </h3>
               <p className="font-medium text-[#081129]">
-                In alphabetical order. The order is not a ranking.
+                In alphabetical order. The order is not a ranking.{" "}
+                {COMMISSION.statement}
               </p>
             </div>
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">

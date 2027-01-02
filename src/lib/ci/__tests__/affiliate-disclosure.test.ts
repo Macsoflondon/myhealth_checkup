@@ -3,9 +3,8 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * A test card has a Book button on its face, and some providers pay us when
- * a visitor books. So every screen that lists cards says so before the first
- * card. Until 30/12/2026 the note sat only inside each card's details
+ * A test card has a Book button on its face, so every screen that lists cards
+ * says before the first one whether providers pay us commission. Until 30/12/2026 the note sat only inside each card's details
  * dialog: the category pages, /compare, the search page and the finder's
  * results showed Book buttons and no word about commission.
  */
@@ -23,11 +22,11 @@ const SHOWN_BY: Record<string, { file: string; says: RegExp }> = {
   // The home page states it in its own section, in words.
   "src/components/sections/HeroPopularTests.tsx": {
     file: "src/components/sections/DecisionInfrastructureSection.tsx",
-    says: /pay us a commission/,
+    says: /COMMISSION\.summary/,
   },
   "src/components/sections/DreamHealthShowcase.tsx": {
     file: "src/components/sections/DecisionInfrastructureSection.tsx",
-    says: /pay us a commission/,
+    says: /COMMISSION\.summary/,
   },
   // Shown by the one page that mounts each.
   "src/components/providers/ProviderTestsGrid.tsx": {
@@ -75,7 +74,7 @@ describe("affiliate disclosure beside booking links", () => {
     const COVERED: Record<string, { file: string; says: RegExp }> = {
       "src/components/compare/ProviderComparisonTable.tsx": {
         file: "src/pages/ComparisonResultsPage.tsx",
-        says: /We may earn a commission if you book/,
+        says: /<p>\{COMMISSION\.note\}<\/p>/,
       },
       "src/components/compare/EnhancedComparisonTable.tsx": {
         file: "src/pages/CancerComparisonPage.tsx",

@@ -290,11 +290,22 @@ describe("no typed accreditation", () => {
   });
 
   it("only the record's own wording calls a laboratory, a provider or a test accredited", () => {
+    // One typed sentence stands: the first listing rule on /how-we-rank. It
+    // states a condition of listing, not what a named provider holds, and the
+    // owner confirmed on 02/01/2027 that every listed provider meets it, some
+    // through a laboratory or clinic that another company runs. Every other
+    // page points at the rules and types no claim of its own.
+    const isListingRule = ({ file, text: words }: Found) =>
+      file === "src/components/compliance/HowWeRank.tsx" &&
+      words ===
+        "Samples processed in a UKAS-accredited ISO 15189 laboratory, or for clinic-based services, a CQC-registered facility.";
+    expect(text.filter(isListingRule)).toHaveLength(1);
     const found = text
       .filter(
         ({ file }) =>
           file !== "src/lib/provider-accreditation.ts" && !isMcp(file),
       )
+      .filter((shown) => !isListingRule(shown))
       .filter(({ text: words }) => CLAIM.test(words));
     expect(where(found)).toEqual([]);
   });

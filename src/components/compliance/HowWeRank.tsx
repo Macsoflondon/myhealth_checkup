@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "@/lib/router-compat";
-import { AFFILIATE_COMMISSION_TEXT } from "@/components/compliance/AffiliateCommissionNote";
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { providers } from "@/constants/providers";
 import { MAX_RATING_AGE_DAYS } from "@/services/provider-ratings-service";
 import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-times";
@@ -146,10 +146,12 @@ const bestSellerNames = new Intl.ListFormat("en-GB").format(
   BEST_SELLER_PROVIDERS.map(({ name }) => name),
 );
 
-// Accreditation is not in this list: the record does not show it for every
-// provider we list, so the page cannot call it a condition of listing. The
-// paragraph under the list says what we do instead.
+// The four listing rules. The owner confirmed on 02/01/2027 that every listed
+// provider meets them, and that a provider with no laboratory or clinic of its
+// own meets the first through the one it contracts. The paragraph under the
+// list says what the site shows from the public registers.
 const INCLUSION: readonly string[] = [
+  "Samples processed in a UKAS-accredited ISO 15189 laboratory, or for clinic-based services, a CQC-registered facility.",
   "Lawful UK operation, complying with UK GDPR, the Data Protection Act 2018 and applicable MHRA guidance.",
   "Transparent pricing, published sample-collection methods and a documented complaints and results-query process.",
   "A clinically interpretable result, such as a doctor-reviewed report, GP-friendly PDF or biomarker reference ranges.",
@@ -175,7 +177,7 @@ const CADENCE: readonly Item[] = [
   {
     icon: FileSearch,
     title: "Provider profiles",
-    body: "Where a provider's page shows a UKAS or CQC entry, it gives the date we last checked that entry against the public register.",
+    body: "Accreditation, contact details and services re-checked at least quarterly, and on any detected change. Where a provider's page shows a UKAS or CQC entry, it gives the date we last checked that entry against the public register.",
   },
   {
     icon: Stethoscope,
@@ -203,12 +205,12 @@ const INDEPENDENCE: readonly Item[] = [
   {
     icon: Scale,
     title: "The same rules for every provider",
-    body: "A provider is listed by the same rules whether or not it pays us commission. In price order the lower price comes first. In the Most popular order a best seller comes first, even when another provider’s test costs less.",
+    body: "Every provider is listed by the same rules. In price order the lower price comes first. In the Most popular order a best seller comes first, even when another provider’s test costs less.",
   },
   {
     icon: FileSearch,
     title: "No sponsored places",
-    body: "No list on this site has a sponsored or promoted entry. The homepage also has a Featured Partner section, which shows one provider’s tests. We choose that provider by hand, and the section plays no part in the order of any list.",
+    body: "No list on this site has a sponsored or promoted entry. The homepage also has a Featured Partner section, which shows one provider’s tests. We choose that provider by hand, it does not pay for the section, and the section plays no part in the order of any list.",
   },
 ];
 
@@ -266,8 +268,7 @@ const HowWeRank = () => {
         <p className="text-base sm:text-lg leading-relaxed text-muted-foreground">
           YourHealth Checkup is an independent UK comparison platform for
           private diagnostic tests. This page explains how we choose providers,
-          how we order results, and how our commercial relationships are kept
-          separate from editorial decisions.
+          how we order results, and whether any provider pays us.
         </p>
         <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-muted-foreground">
           <ShieldCheck
@@ -397,7 +398,7 @@ const HowWeRank = () => {
           <SectionHeading
             eyebrow="Standards"
             title="Which providers we list"
-            intro="We prioritise depth of vetting over breadth of listings. To appear on YourHealth Checkup, a provider must meet all three criteria below."
+            intro="We prioritise depth of vetting over breadth of listings. To appear on YourHealth Checkup, a provider must meet all four criteria below."
           />
           <ol className="space-y-3">
             {INCLUSION.map((item, index) => (
@@ -416,14 +417,15 @@ const HowWeRank = () => {
           </ol>
           <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
             We record what the UKAS and CQC public registers show for each
-            provider. A test or a provider page carries a UKAS or CQC badge only
-            where we hold the register reference, and the provider's page gives
-            the reference and the date we checked it.
+            provider. A provider can meet the first rule through a laboratory or
+            clinic that another company runs. A test or a provider page carries
+            a UKAS or CQC badge only where we hold the register reference, and
+            the provider's page gives the reference and the date we checked it.
           </p>
           <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
-            A provider that stops meeting the criteria above, or that we observe
-            making unsupported clinical claims, is removed from comparison until
-            the issue is resolved.
+            Providers that fail an accreditation check, that we cannot reach for
+            verification, or that we observe making unsupported clinical claims
+            are removed from comparison until the issue is resolved.
           </p>
         </section>
 
@@ -434,12 +436,10 @@ const HowWeRank = () => {
               Independence
             </p>
             <h2 className="mt-2 type-section-title text-white">
-              Commercial relationships, kept separate
+              Payment never changes the order
             </h2>
             <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/75">
-              We operate affiliate and referral relationships with some listed
-              providers. That is how a free comparison service is funded. It
-              never changes the order of results.
+              {COMMISSION.summary}
             </p>
           </header>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -464,12 +464,11 @@ const HowWeRank = () => {
               Pages that list tests with booking links carry this note:
             </p>
             <blockquote className="mt-3 border-l-2 border-[#22c0d4] pl-4 text-sm leading-relaxed text-white">
-              {AFFILIATE_COMMISSION_TEXT}
+              {COMMISSION.note}
             </blockquote>
             <p className="mt-5 text-sm leading-relaxed text-white/75">
               We comply in full with the Competition and Markets Authority and
-              the Digital Markets, Competition and Consumers Act 2024. Our
-              relationships are documented in our{" "}
+              the Digital Markets, Competition and Consumers Act 2024. Read our{" "}
               <Link
                 to="/affiliate-disclosure"
                 className="font-semibold text-[#22c0d4] underline underline-offset-2"

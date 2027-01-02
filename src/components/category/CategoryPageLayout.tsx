@@ -282,8 +282,7 @@ export function CategoryPageLayout({
                 resultCount={filtered.length}
               />
 
-              {/* Each card has a Book button, so the page says how we are
-                  paid before the first one. */}
+              {/* Each card has a Book button, so the page says whether providers pay us before the first one. */}
               <AffiliateCommissionNote className="mb-4" />
 
               {/* Cards grid */}

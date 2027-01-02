@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-times";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Shield, CheckCircle, Scale, FileText } from "lucide-react";
@@ -84,12 +85,13 @@ const FairTradingPolicy = () => {
           <CardContent>
             <p>
               This policy governs: the operation of our comparison platform,
-              including how we display, order, and compare tests; all commercial
-              and affiliate relationships with partner laboratories or health
-              testing providers; and our consumer communications, advertising,
+              including how we display, order, and compare tests; any commercial
+              or affiliate relationship we agree with a laboratory or health
+              testing provider; and our consumer communications, advertising,
               and digital marketing activity. It applies across the United
               Kingdom, including England, Scotland, Wales, and Northern Ireland.
             </p>
+            <p className="mt-3">{COMMISSION.summary}</p>
           </CardContent>
         </Card>
 

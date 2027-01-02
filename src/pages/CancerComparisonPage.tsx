@@ -270,7 +270,7 @@ export default function CancerComparisonPage() {
                 </Card>
               )}
 
-              {/* How we are paid, before the first Book button. */}
+              {/* Whether providers pay us commission, before the first Book button. */}
               <AffiliateCommissionNote />
 
               {/* Test Grid */}

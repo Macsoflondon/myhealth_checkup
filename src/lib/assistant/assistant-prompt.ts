@@ -1,3 +1,7 @@
+import {
+  COMMISSION,
+  commissionProviderIds,
+} from "@/lib/affiliate/commission-disclosure";
 import { BEST_SELLER_PROVIDERS } from "@/lib/listing-order";
 import { providers } from "@/constants/providers";
 import {
@@ -7,7 +11,12 @@ import {
 import { joinWords } from "../../../supabase/functions/_shared/health-text";
 
 /** Site assistant prompt and model, kept in one place. */
-export const ASSISTANT_PROMPT_VERSION = "2027-01-02";
+// A stored version is never overwritten, so a provider that starts to pay
+// commission, which changes the text below, changes the version too.
+export const ASSISTANT_PROMPT_VERSION = [
+  "2027-01-02-2",
+  ...commissionProviderIds(),
+].join("+");
 export const ASSISTANT_MODEL: ClaudeModel = CLAUDE_SONNET;
 const ASSISTANT_MAX_INPUT_CHARS = 1000;
 
@@ -19,7 +28,7 @@ About the site:
 - Listings show the test name, the full biomarker list, the price in pounds, the typical turnaround, the sample method and the collection options.
 - Prices are read from the providers' own websites about every 6 hours. Visitors should check the price with the provider before they book.
 - Each list has a stated order. Category pages open with tests from the best-seller lists that ${joinWords(BEST_SELLER_PROVIDERS.map(({ name }) => name))} publish, then the lowest test price. Price comparisons put the lowest price first. /how-we-rank explains every order. Commission never changes the order or the filters, and nobody can pay for a higher place in a list.
-- The site may earn a commission when someone books through a link. The visitor pays the same price.
+- ${COMMISSION.summary}
 - Turnaround times are typical, never guaranteed.
 - Useful pages: /compare (search and compare tests), /biomarker-database (biomarker library), /find-test (help with choosing a test), /how-we-rank, /faqs, /privacy-policy.
 

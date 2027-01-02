@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { Mail, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,7 @@ const PrivacyPolicy = () => {
     <div className="max-w-4xl mx-auto p-6 space-y-8">
       <div className="text-center mb-12">
         <p className="text-brand-navy mt-4">Effective date: 06/08/2026</p>
-        <p className="text-brand-navy">Last updated: 1 January 2027</p>
+        <p className="text-sm text-brand-navy">Text updated 02/01/2027</p>
       </div>
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
@@ -125,12 +126,7 @@ const PrivacyPolicy = () => {
           </div>
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
-            <p className="text-brand-navy">
-              From providers or their affiliate networks, which can tell us that
-              a booking followed a click. That report holds a reference, the
-              provider, the date and the amounts. We store no name or contact
-              details from it.
-            </p>
+            <p className="text-brand-navy">{COMMISSION.privacy.received}</p>
           </div>
         </div>
       </Card>
@@ -180,7 +176,7 @@ const PrivacyPolicy = () => {
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              To provide our comparison and referral services.
+              To provide our comparison service.
             </p>
           </div>
           <div className="flex items-start gap-3">
@@ -217,10 +213,10 @@ const PrivacyPolicy = () => {
           <div className="flex items-start gap-3">
             <div className="w-2 h-2 bg-health-600 rounded-full mt-2"></div>
             <p className="text-brand-navy">
-              <strong>Referral partners:</strong> When you follow a link to a
-              provider, we do not send it your name, contact details or answers.
-              The link can carry labels that say you came from this website. You
-              give the provider your details on its own website.
+              <strong>Providers:</strong> When you follow a link to a provider,
+              we do not send it your name, contact details or answers. The link
+              can carry labels that say you came from this website. You give the
+              provider your details on its own website.
             </p>
           </div>
           <div className="flex items-start gap-3">
@@ -234,18 +230,14 @@ const PrivacyPolicy = () => {
         <p className="text-brand-navy mt-4 font-medium">
           We do not sell your personal data.
         </p>
-        <h3 className="text-lg font-semibold mt-6 mb-2">
-          Booking link clicks and commission
-        </h3>
+        <h3 className="text-lg font-semibold mt-6 mb-2">Booking link clicks</h3>
         <p className="text-brand-navy mb-2">
           When you click a booking or provider link, we record a random click
           reference, the time, the provider, the test, the page you clicked from
           (without any query string), where on the page the link was, and the
           provider&apos;s website address. We do not record your IP address,
           name, email or account with the click. Nothing is stored on your
-          device. Where a provider&apos;s affiliate network supports it, the
-          random reference is added to the link so the network can tell us if a
-          booking followed.
+          device. {COMMISSION.privacy.reference}
         </p>
         <p className="text-brand-navy mb-2">
           To tell people from automated programs, we read the name your browser
@@ -256,9 +248,7 @@ const PrivacyPolicy = () => {
           {RETENTION.clickCode}.
         </p>
         <p className="text-brand-navy mb-2">
-          We use this to measure which links are used and to reconcile
-          commission we may earn. Commission does not change the price you pay
-          or how we rank results. Our lawful basis is legitimate interests.
+          {COMMISSION.privacy.use} Our lawful basis is legitimate interests.
         </p>
         <p className="text-brand-navy">
           Click records are deleted automatically after{" "}

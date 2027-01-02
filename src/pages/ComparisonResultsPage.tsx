@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { useNavigate } from "@/lib/router-compat";
 import MainLayout from "@/layouts/MainLayout";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -72,10 +73,7 @@ const ComparisonResultsPage = () => {
                     typical and not guaranteed. YourHealth Checkup does not
                     provide medical care or diagnosis.
                   </p>
-                  <p>
-                    We may earn a commission if you book through this link. This
-                    does not change the price you pay or how we rank results.
-                  </p>
+                  <p>{COMMISSION.note}</p>
                 </div>
 
                 <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
