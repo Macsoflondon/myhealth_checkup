@@ -382,6 +382,21 @@ Before this commit the repository and production held the same 536 versions (md5
 - **Test input:** `scripts/sql-tests/public-reads.test.sql` now loads the final migration,
   through `scripts/sql-tests/run-public-reads.sh`, on a throwaway database.
 
+## Update, 2 January 2027: approved provider test score columns and biomarker products read rules
+
+- **New migration `20270102114100` hide_provider_test_scores_and_inactive_products.** Promotes
+  `docs/access-rules-review-2026-12-31-scores.sql`, explicitly approved by the owner after
+  publishing commit `cf4a580b6`, with its executable SQL and rollback unchanged. Revokes public
+  and authenticated read access to `trustpilot_rating`, `trustpilot_review_count` and
+  `trustpilot_last_checked` on `provider_tests` via column-level grants, and limits public reads
+  on `provider_biomarker_products` to active rows while admins with two-step sign-in retain read
+  access to all rows.
+- **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
+  integration applies it after the commit reaches GitHub; live verification follows separately.
+  No existing migration, existing row or biomarker key is changed.
+- **Test input:** `scripts/sql-tests/public-score-columns.test.sql` now loads the final migration,
+  through `scripts/sql-tests/run-public-score-columns.sh`, on a throwaway database.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

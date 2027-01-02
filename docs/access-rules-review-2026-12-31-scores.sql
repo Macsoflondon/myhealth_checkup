@@ -1,5 +1,6 @@
--- DRAFT, NOT APPLIED. Waits for the owner's approval.
--- Kept outside supabase/migrations because the GitHub integration applies every new file there.
+-- Approved by the owner on 02/01/2027 as migration 20270102114100.
+-- Final file: supabase/migrations/20270102114100_hide_provider_test_scores_and_inactive_products.sql.
+-- GitHub integration applies it after the commit reaches GitHub; live verification is separate.
 -- Tested on a throwaway local database: scripts/sql-tests/run-public-score-columns.sh.
 --
 -- ORDER: publish the site first, then apply. The test page's provider comparison and

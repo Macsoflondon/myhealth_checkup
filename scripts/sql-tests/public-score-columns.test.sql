@@ -1,4 +1,4 @@
--- Stand-ins plus scenario checks for docs/access-rules-review-2026-12-31-scores.sql.
+-- Stand-ins plus scenario checks for migration 20270102114100.
 -- Run through run-public-score-columns.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -68,7 +68,7 @@ select expect('before: a visitor reads a hidden score', 'anon', '',
   'select trustpilot_rating from provider_tests', '4.5');
 select expect('before: a visitor reads an inactive product', 'anon', '', :'products', '1,2');
 
-\ir ../../docs/access-rules-review-2026-12-31-scores.sql
+\ir ../../supabase/migrations/20270102114100_hide_provider_test_scores_and_inactive_products.sql
 
 select expect(format('%s cannot read %s', r, c), r, case r when 'anon' then '' else :'admin2' end,
   format('select %I from provider_tests', c), 'refused')
