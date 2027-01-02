@@ -22,7 +22,7 @@ Rules the function keeps:
 - A request past the ten is refused with "Too many recovery attempts from this network" before anything is looked up. The first such refusal in the hour is logged (reason `too_many_attempts`). The ones after it are not, so a flood of requests cannot fill the log.
 - Ten failed attempts on one account in an hour are also the limit, whatever network they come from. Each failure after that is refused with "Too many failed recovery attempts for this account" and logged (reason `too_many_failed_attempts`). A valid token is never refused for failures made by someone else.
 - When a two-step device cannot be removed, the answer says how many are left. The password is already changed and the token is spent, so ask for a new token and redeem again.
-- The admin role ends with the session. A browser that was signed in before the recovery can no longer read or change anything in Crux Control, and goes to the sign-in page when the page next checks its session or renews it, within an hour at most. Nobody is sent a message about it.
+- The admin role ends with the session. A browser that was signed in before the recovery can no longer read or change anything in Crux Control, and goes to the sign-in page when the page next checks its session, or when its access token runs out. Nobody is sent a message about it.
 
 ## 2. What must be true first: the sending domain
 
