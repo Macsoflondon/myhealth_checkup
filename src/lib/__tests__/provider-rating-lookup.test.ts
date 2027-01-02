@@ -9,12 +9,12 @@ import {
   providerPageTitle,
 } from "@/lib/seo/provider-page-description";
 import { normalizeProviderId, PROVIDER_NAMES } from "@/constants/providers";
-import {
-  MAX_RATING_AGE_DAYS,
-  toLiveRatings,
-} from "@/services/provider-ratings-service";
+import { toLiveRatings } from "@/services/provider-ratings-service";
+import { MAX_SCORE_AGE_DAYS } from "../../../supabase/functions/_shared/review-scores";
 
 const SITE = "https://provider.example/";
+const LISTING = "https://uk.trustpilot.com/review/provider.example";
+const PLACE = "https://www.google.com/maps/place/Provider";
 const CHECKED = "2026-11-09T18:00:00Z";
 const daysAfter = (days: number) => Date.parse(CHECKED) + days * 86_400_000;
 const rows = toLiveRatings(
@@ -24,6 +24,7 @@ const rows = toLiveRatings(
       is_provider_stated: true,
       source: "trustpilot",
       source_url: SITE,
+      listing_url: LISTING,
       rating: 4.5,
       review_count: 2759,
       checked_at: "2026-11-09T18:00:00Z",
@@ -33,6 +34,7 @@ const rows = toLiveRatings(
       is_provider_stated: true,
       source: "trustpilot",
       source_url: SITE,
+      listing_url: LISTING,
       rating: 4.8,
       review_count: 3600,
       checked_at: CHECKED,
@@ -42,6 +44,7 @@ const rows = toLiveRatings(
       is_provider_stated: true,
       source: "trustpilot",
       source_url: SITE,
+      listing_url: LISTING,
       rating: 4.7,
       review_count: 100,
       checked_at: CHECKED,
@@ -51,6 +54,7 @@ const rows = toLiveRatings(
       is_provider_stated: true,
       source: "trustpilot",
       source_url: SITE,
+      listing_url: LISTING,
       rating: null,
       review_count: null,
       checked_at: CHECKED,
@@ -89,6 +93,7 @@ describe("provider rating lookup", () => {
         is_provider_stated: true,
         source: "trustpilot",
         source_url: SITE,
+        listing_url: LISTING,
         rating: 4,
         review_count: 10,
         checked_at: CHECKED,
@@ -108,14 +113,15 @@ describe("a rating too old to trust, or with no check date", () => {
     is_provider_stated: true,
     source: "trustpilot",
     source_url: SITE,
+    listing_url: LISTING,
     rating: 4.5,
     review_count: 2819,
   };
   const at = (checked_at: string | null, now: number) =>
     toLiveRatings([{ ...row, checked_at }], now).length;
   it("is not shown", () => {
-    expect(at(CHECKED, daysAfter(MAX_RATING_AGE_DAYS))).toBe(1);
-    expect(at(CHECKED, daysAfter(MAX_RATING_AGE_DAYS) + 1)).toBe(0);
+    expect(at(CHECKED, daysAfter(MAX_SCORE_AGE_DAYS))).toBe(1);
+    expect(at(CHECKED, daysAfter(MAX_SCORE_AGE_DAYS) + 1)).toBe(0);
     expect(at(null, daysAfter(0))).toBe(0);
     expect(at("not a date", daysAfter(0))).toBe(0);
   });
@@ -131,6 +137,7 @@ describe("a provider-stated rating", () => {
     is_provider_stated: true,
     source: "google" as string | null,
     source_url: SITE as string | null,
+    listing_url: PLACE as string | null,
     rating: 4.9 as number | null,
     review_count: 383 as number | null,
     checked_at: CHECKED,
@@ -141,9 +148,14 @@ describe("a provider-stated rating", () => {
     expect(live({})[0]).toMatchObject({
       platform: "Google",
       sourceUrl: SITE,
+      listingUrl: PLACE,
       reviewCount: 383,
     });
-    expect(live({ source: "feefo", review_count: null })[0]).toMatchObject({
+    const feefo = {
+      source: "feefo",
+      listing_url: "https://www.feefo.com/en-GB/reviews/provider",
+    };
+    expect(live({ ...feefo, review_count: null })[0]).toMatchObject({
       platform: "Feefo",
       reviewCount: null,
     });
@@ -155,6 +167,10 @@ describe("a provider-stated rating", () => {
       { source: null },
       { source: "elsewhere" },
       { source_url: null },
+      { listing_url: null },
+      // A listing on another platform, and a link that hides where it leads.
+      { listing_url: LISTING },
+      { listing_url: "https://share.google/abc" },
       { rating: null },
       { rating: 0.5 },
       { rating: 5.5 },

@@ -105,6 +105,7 @@ const PAGES = [
   "/randox/$",
   "/recommendations",
   "/reset-password",
+  "/review-scores-policy",
   "/reviews",
   "/search",
   "/security",

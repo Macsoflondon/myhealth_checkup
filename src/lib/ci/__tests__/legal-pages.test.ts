@@ -381,7 +381,8 @@ describe("how long the legal pages say we keep a record", () => {
 /** Law that is revoked or repealed, and a regulator whose office has ended. */
 const GONE = new RegExp(
   [
-    "Consumer Protection from Unfair Trading Regulations",
+    // Named only to say what took its place.
+    "(?<!replaced the )Consumer Protection from Unfair Trading Regulations",
     "\\bCPRs\\b",
     "Data Protection Act 1998",
     "Disability Discrimination Act",

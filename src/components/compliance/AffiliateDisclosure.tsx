@@ -1,4 +1,8 @@
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
+import {
+  ADVERTISING_AIM,
+  CONSUMER_GUIDANCE_AIM,
+} from "@/lib/legal/site-statements";
 import { Shield, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
@@ -13,8 +17,9 @@ const AffiliateDisclosure = () => {
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
         <p className="text-sm text-brand-navy">
           <strong>Company:</strong> YOURHEALTH CHECKUP LTD
-          <br />
-          <strong>CMA & ASA Compliant</strong>
+        </p>
+        <p className="mt-2 text-sm text-brand-navy">
+          {CONSUMER_GUIDANCE_AIM} {ADVERTISING_AIM}
         </p>
       </div>
 

@@ -7,6 +7,7 @@ import { syncState } from "@/lib/admin/platform-health";
 import { formatDateTime, formatInt, providerName } from "@/lib/os/format";
 import { PageReadsPanel } from "../page-reads-panel";
 import { PRICE_CHANGE_DAYS, PriceChangesPanel } from "../price-changes-panel";
+import { ProviderScoresPanel } from "../provider-scores-panel";
 import { ReadState } from "../read-state";
 import { SectionShell, StatCard } from "../SectionShell";
 
@@ -18,6 +19,7 @@ export default function ProvidersSection() {
         <ReadState query={syncs} what="The providers" rows={9}>
           {(rows) => <Providers rows={rows} />}
         </ReadState>
+        <ProviderScoresPanel />
         <PriceChangesPanel />
         <PageReadsPanel />
       </div>

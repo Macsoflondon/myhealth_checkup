@@ -60,6 +60,7 @@ const SLUG_LABELS: Record<string, string> = {
   "affiliate-disclosure": "Affiliate disclosure",
   "modern-slavery": "Modern slavery statement",
   "fair-trading-policy": "Fair trading policy",
+  "review-scores-policy": "Review scores policy",
   accessibility: "Accessibility",
   legal: "Legal",
   partners: "Partners",

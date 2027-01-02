@@ -10,6 +10,18 @@ import { PROVIDER_PAGES } from "./provider-pages.ts";
 
 const handler = await captureHandler(() => import("./index.ts"));
 const IDS = Object.keys(PROVIDER_PAGES);
+/** The providers whose saved page links the score to their own listing. */
+const LISTED = ["lola-health", "goodbody-clinic"];
+/** What a check without that link leaves of an earlier score. */
+const CLEARED = {
+  is_provider_stated: false,
+  source: null,
+  source_url: null,
+  listing_url: null,
+  rating: null,
+  review_count: null,
+  checked_at: null,
+};
 
 const saved = Object.fromEntries(
   await Promise.all(
@@ -62,7 +74,7 @@ async function refresh(
               : Response.json(
                   IDS.map((provider_id) => ({
                     provider_id,
-                    is_provider_stated: false,
+                    listing_url: null,
                   })),
                 );
           const id = url.searchParams.get("provider_id")!.replace("eq.", "");
@@ -120,8 +132,8 @@ const rowOf = (results: Write[], id: string) =>
 Deno.test(
   "each provider's own page is asked for once, with an honest name, and no review platform",
   async () => {
-    const { status, body, asked } = await refresh();
-    assertEquals([status, body["checked"]], [200, 4]);
+    const { status, asked } = await refresh();
+    assertEquals(status, 200);
     assertEquals(
       asked.map((call) => call.url),
       IDS.flatMap((id) => {
@@ -137,61 +149,82 @@ Deno.test(
   },
 );
 
-Deno.test("a score is stored as the provider's own statement", async () => {
+Deno.test(
+  "a score is stored as the provider's own statement, with its listing",
+  async () => {
+    const { body, results } = await refresh();
+    assertEquals(body["rated"], LISTED);
+    const stored = results.filter(({ id }) => LISTED.includes(id));
+    assertEquals(
+      stored.map(({ id, row }) => [
+        id,
+        row["source"],
+        row["rating"],
+        row["review_count"],
+        row["source_url"],
+        row["listing_url"],
+        row["is_provider_stated"],
+        row["last_status"],
+      ]),
+      [
+        [
+          "lola-health",
+          "trustpilot",
+          4.5,
+          null,
+          "https://lolahealth.com/",
+          "https://uk.trustpilot.com/review/lolahealth.co",
+          true,
+          "ok",
+        ],
+        [
+          "goodbody-clinic",
+          "trustpilot",
+          4.8,
+          null,
+          "https://goodbodyclinic.com/",
+          "https://uk.trustpilot.com/review/goodbodyclinic.com",
+          true,
+          "ok",
+        ],
+      ],
+    );
+    for (const { row } of stored)
+      assertEquals(
+        new Date(String(row["checked_at"])).toISOString().slice(0, 10),
+        new Date().toISOString().slice(0, 10),
+      );
+  },
+);
+
+Deno.test(
+  "a score without its listing link is cleared, with the reason, and the run succeeds",
+  async () => {
+    const { status, body, results } = await refresh();
+    const reasons = {
+      medichecks:
+        "the link beside the score goes to www.medichecks.com, which does not show that it is the provider's own Feefo listing",
+      clinilabs:
+        "the link beside the score goes to share.google, which does not show that it is the provider's own Google listing",
+    };
+    assertEquals([status, body["withheld"]], [200, reasons]);
+    for (const [id, reason] of Object.entries(reasons)) {
+      const { updated_at: _when, ...row } = rowOf(results, id);
+      assertEquals(row, {
+        ...CLEARED,
+        last_status: "no_listing_link",
+        last_error: reason,
+      });
+    }
+  },
+);
+
+Deno.test("a score an admin removed is never put back by a check", async () => {
   const { results } = await refresh();
-  assertEquals(
-    results.map(({ id, row }) => [
-      id,
-      row["source"],
-      row["rating"],
-      row["review_count"],
-      row["source_url"],
-      row["is_provider_stated"],
-      row["last_status"],
-    ]),
-    [
-      [
-        "lola-health",
-        "trustpilot",
-        4.5,
-        null,
-        "https://lolahealth.com/",
-        true,
-        "ok",
-      ],
-      [
-        "goodbody-clinic",
-        "trustpilot",
-        4.8,
-        null,
-        "https://goodbodyclinic.com/",
-        true,
-        "ok",
-      ],
-      [
-        "medichecks",
-        "feefo",
-        4.7,
-        null,
-        "https://www.medichecks.com/",
-        true,
-        "ok",
-      ],
-      [
-        "clinilabs",
-        "google",
-        4.9,
-        383,
-        "https://www.clinilabs.co.uk/",
-        true,
-        "ok",
-      ],
-    ],
-  );
   for (const { row } of results)
     assertEquals(
-      new Date(String(row["checked_at"])).toISOString().slice(0, 10),
-      new Date().toISOString().slice(0, 10),
+      Object.keys(row).filter((column) => column.startsWith("hidden")),
+      [],
     );
 });
 
@@ -206,7 +239,7 @@ Deno.test(
         (url) =>
           url.pathname === "/" ? new Response("<p>New look</p>") : null,
         "score_not_found",
-        "the page no longer states a score with the name Feefo where it did",
+        "the page no longer states a score with the name Trustpilot where it did",
       ],
       [
         "server error",
@@ -249,22 +282,18 @@ Deno.test(
     for (const [name, answer, lastStatus, reason] of cases) {
       const { status, body, results, asked } = await refresh({
         answer: (url) =>
-          url.hostname === "www.medichecks.com" ? answer(url) : null,
+          url.hostname === "goodbodyclinic.com" ? answer(url) : null,
       });
       assertEquals([name, status], [name, 502]);
       assertEquals(
         body["error"],
-        `Ratings were not fully refreshed. medichecks: ${reason}.`,
+        `Ratings were not fully refreshed. goodbody-clinic: ${reason}.`,
       );
-      assertEquals(body["rated"], [
-        "lola-health",
-        "goodbody-clinic",
-        "clinilabs",
-      ]);
-      const { updated_at: _when, ...row } = rowOf(results, "medichecks");
+      assertEquals(body["rated"], ["lola-health"]);
+      const { updated_at: _when, ...row } = rowOf(results, "goodbody-clinic");
       assertEquals(row, { last_status: lastStatus, last_error: reason });
       const visits = asked.filter(
-        (c) => c.url === "https://www.medichecks.com/",
+        (c) => c.url === "https://goodbodyclinic.com/",
       );
       assertEquals(visits.length, name.startsWith("robots") ? 0 : 1);
     }
@@ -277,14 +306,14 @@ Deno.test(
     const first = await refresh();
     const second = await refresh({
       answer: (url) =>
-        url.href === "https://www.medichecks.com/"
+        url.href === "https://goodbodyclinic.com/"
           ? new Response(
-              saved[url.hostname]!.replace(/4\.7(\s*\/\s*5)/g, "4.6$1"),
+              saved[url.hostname]!.replace("&nbsp;4.8<", "&nbsp;4.7<"),
             )
           : null,
     });
     for (const run of [first, second]) {
-      assertEquals([run.status, run.body["rated"]], [200, IDS]);
+      assertEquals([run.status, run.body["rated"]], [200, LISTED]);
       assertEquals(run.attempts, IDS);
       for (const id of IDS)
         assertEquals(
@@ -295,10 +324,12 @@ Deno.test(
     }
     // The new score and a later check date are stored, not skipped.
     assertEquals(
-      [first, second].map((run) => rowOf(run.results, "medichecks")["rating"]),
-      [4.7, 4.6],
+      [first, second].map(
+        (run) => rowOf(run.results, "goodbody-clinic")["rating"],
+      ),
+      [4.8, 4.7],
     );
-    for (const id of IDS)
+    for (const id of LISTED)
       assertEquals(
         String(rowOf(second.results, id)["checked_at"]) >
           String(rowOf(first.results, id)["checked_at"]),
@@ -312,14 +343,14 @@ Deno.test(
   async () => {
     const down = await refresh({
       answer: (url) =>
-        url.hostname === "www.medichecks.com"
+        url.hostname === "goodbodyclinic.com"
           ? new Response("", { status: 503 })
           : null,
     });
     assertEquals(down.status, 502);
     const next = await refresh();
-    assertEquals([next.status, next.body["rated"]], [200, IDS]);
-    assertEquals(rowOf(next.results, "medichecks")["last_error"], null);
+    assertEquals([next.status, next.body["rated"]], [200, LISTED]);
+    assertEquals(rowOf(next.results, "goodbody-clinic")["last_error"], null);
   },
 );
 

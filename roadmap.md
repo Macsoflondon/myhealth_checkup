@@ -509,3 +509,10 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Every reply time on the site and in emails is "within 14 working days", from one shared constant with a guard test.
 - [x] Out-of-date About section (funding, partner count, launch date) removed.
 - [ ] Owner publishes the pages; merging redeploys `submit-complaint`, so its email changes first.
+
+## Review scores policy and honest consumer law wording (02/01/2027)
+
+- [x] No page, email, prompt or public file says we comply with the CMA, the DMCC Act, the ASA or consumer law; guard test added.
+- [x] `/review-scores-policy` page, listing link rule in the refresh function, listing link beside each score, and a remove action in Crux Control (Provider monitoring).
+- [ ] Waiting for the owner: approve `docs/access-rules-review-2027-01-02-review-listings.sql`. Order: function, migration, one check, publish. Until the migration is live the function stores nothing and Crux Control cannot remove a score.
+- [ ] Owner decides: open the Clinilabs share.google link by hand and confirm whether it is its own Google listing; wording that says we comply with UK GDPR; whether legal and regulatory advisers help with the fair trading policy.

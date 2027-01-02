@@ -45,8 +45,6 @@
 
 - Provider navigation and profile lookup use the shared provider-ID normaliser; legacy aliases redirect to canonical profiles so directory links and catalogue lookups cannot disagree.
 
-- Randox scrapers share their pure sample parser under `_shared/scrape`, because edge deployment bundles include shared files but not sibling function folders.
-
 - Homepage bands use the hero's available outer width and homepage-section-inner for shared gutters; the featured partner is not hidden behind a lazy-mount reveal, so empty navy reservations cannot precede its heading.
 
 - Test-card pictures share TestCardImage and use source product URLs with a neutral failure fallback; provider identity logos remain separate so image behaviour cannot drift across listings.
@@ -55,15 +53,11 @@
 
 - Collection variants use the view's selected-route pricing and public provider fee rules for additional routes; availability flags, not charges, establish clinic options so postage and clinical review cannot become blood-draw fees.
 
-- The one public MCP server is `public-api/mcp` (`supabase/functions/public-api`): no sign-in, eight read-only tools, 120 requests a minute from one address. `/.well-known/mcp.json`, `web-mcp.json` and `/llms.txt` point to it, and `public-api/handler.test.ts` holds the two manifests in `src/discovery` equal to what it serves. `mcp-public` is retired and answers 410. Why: two servers gave two answers to one question.
-- The signed-in MCP server (`src/lib/mcp/index.ts` → `supabase/functions/mcp`) keeps OAuth, admin role checks and audit logging of every admin call, failed ones included. Each tool allows an account 60 calls a minute (`user-limit.ts`). Why: favourites and admin tools need a verified user, and the SDK has no hook before a tool runs.
 - Every AI call that is not Gemini goes to Claude through `supabase/functions/_shared/claude.ts` or `claude-stream.ts`; never add OpenAI or a second AI client. Why: the owner replaced OpenAI on 29/12/2026, and one client keeps limits, failures and logs the same.
 - Mark anything a visitor typed, and any text AI wrote for them, `data-no-translate="true"`. Why: the page translator sends page text to a second AI service and stores it.
 - Homepage comparison slots share one cached service-layer catalogue query and a single compact presentation component, so their appearance and panel allocation cannot drift.
 - The homepage loader prefetches that shared public comparison query before rendering; query failure keeps the existing unavailable state instead of failing the page. Why: crawlers need source-backed comparison rows in the initial HTML, not a loading-only catalogue.
 - The upper comparison reserves full blood count; deduplicate panel slugs before rotating the lower pair so no test panel appears in multiple slots.
-- Reusable library exports live in the self-contained `src/design-system` subtree; preview routes and data services stay outside it so attached consumers receive no application dependencies.
-- The library barrel imports its self-contained theme, not the preview stylesheet, so attached consumers receive the comparison utilities and tokens without site-wide application styling.
 - Medical Diagnosis kit boxes are pre-rendered per test name in `src/assets/providers/medical-diagnosis-kits` and take priority over stored provider photos for that provider, so every Medical Diagnosis card looks consistent.
 - Paid public AI endpoints on the site server count visitors through `sharedRateLimit` (`src/lib/server/shared-rate-limit.ts`, database counter, IP HMAC) and fail closed with 503. Why: per-isolate counters never trip and each call costs credits. The homepage test explainer was deleted on 12/12/2026 (git history holds it).
 
@@ -73,11 +67,10 @@
 - Category names that double as catalogue keys stay unchanged in data; menus render them through displayLabel() in src/lib/display-label.ts. Why: sentence-case display must not break catalogue matching.
 
 - Product photos with baked-in provider promotions are blocked by path in src/lib/promotional-images.ts (checked in TestCardImage and resolveTestCardImage) and fall back to the neutral placeholder. Why: comparison content must not carry provider marketing.
-- Page titles pass through withBrand() in src/lib/seo/route-head.ts so every route and Helmet title ends with the brand once. Why: per-file suffixes drifted.
 
 - Anonymous visitors have no database write privileges; public writes go only through `/api/public/*` handlers using the server-only key with strict zod schemas, a 4 KB cap and the shared salted IP-hash limit in `src/lib/server/visitor-rate-limit.ts` (booking clicks: catalogue-validated, server-derived host, redirect to the catalogue URL only; quiz funnel: `/api/public/quiz-event`, known events and quiz node IDs only). Admin-only table writes carry restrictive aal2 policies. Why: public writes must pass server validation and admin edits must need two-factor sign-in.
 
-- Provider ratings are the overall score a provider states on its own website: stored only in `provider_ratings`, read in `src/services/provider-ratings-service.ts`, shown only through `ProviderRatingBadge` with platform, page link and check date. Never sort, rank, filter, badge, compare or publish them as structured data, nor type one into the code. Why: a provider's claim must not pass as our check (`ratings-source.test.ts`; reader rules in `supabase/functions/refresh-trustpilot-ratings`).
+- Provider ratings are the overall score a provider states on its own website: stored only in `provider_ratings`, read in `src/services/provider-ratings-service.ts`, shown only through `ProviderRatingBadge` with platform, page link, listing link and check date, only when that page links to the provider's listing by the score (rules in `_shared/review-scores.ts`, which `/review-scores-policy` reads). Never sort, rank, filter, badge, compare or publish them as structured data, nor type one into the code. Why: a provider's claim must not pass as our check (`ratings-source.test.ts`; reader rules in `supabase/functions/refresh-trustpilot-ratings`).
 
 - Accreditation comes only from `provider_accreditations`, read through `useProviderAccreditations()` (`src/hooks/queries/useProviderAccreditations.ts`), and every badge and detail line is worded in `src/lib/provider-accreditation.ts`. A row shows for `verified`, or `owner_confirmed` with a reference, and for the CQC only when the registration covers testing. Never type a scheme, a count or the word accredited into a page, a constants file or a route head, and never read the three `lab_*` flags of a test in a page. Why: four typed tables and about sixty sentences disagreed with the record for six of nine providers (`src/lib/ci/__tests__/no-typed-accreditation.test.ts`).
 - A test whose `in_stock` is false shows "Sold out at the provider", offers no booking link and is left out of every cheapest pick, recommendation and assistant answer. Empty or true changes nothing. Read it through `useSoldOutTests()` or `withoutSoldOut()` (`src/services/sold-out-tests.ts`), a read kept apart from the prices. Why: four sold-out tests were offered with a Book button, and a column missing from the database must not take the prices down with it (`src/lib/ci/__tests__/sold-out-tests.test.ts`).
@@ -85,7 +78,6 @@
 - The test page's provider settings (`src/constants/providerTestPageConfig.ts`) hold a name and a logo, nothing else. The page says what the test's listed row holds, what the accreditation record shows and the one copy of contact details (`src/constants/providerContacts.ts`). Why: typed features called stool, urine and swab tests blood tests, and claimed a doctor's review the listing does not record.
 
 - Educational test comparisons share a deduplicated public catalogue service and route-prefetched query, with deterministic panel/biomarker matching and tracked product links. Why: guide pages must not invent prices, counts or provider destinations.
-- Similar-test queries resolve canonical category slugs or category IDs and stop when neither exists. Why: raw nullable display categories must never become catalogue filters.
 - Public accessibility overrides live under the route-aware public-accessibility boundary and exclude brand identity. Why: text and form floors must not resize deliberate wordmarks or admin surfaces.
 
 - AI test finder serves guests AI results; per-IP caps bound cost. Why: no account gate.
@@ -102,7 +94,7 @@
 - The host calls `src/server.ts` with the request only, and its `waitUntil` is on that request: take it through `platformWaitUntil()` (`src/lib/server/public-html-cache.ts`), never from `ctx`. With none, the page is stored before the response ends. Why: every stored page was dropped, so no visitor ever got a cached one.
 - A test page's loader reads the test, its stock and its biomarkers, and `ProviderBookingLink` is its one booking link. A loader that reads outside the query cache calls `markRenderDegraded()` when the read fails, and no loader returns a query's result (`src/lib/ci/__tests__/loader-data.test.ts`). Why: a query a component starts never finishes on the server, and returned rows were written into the page twice.
 - A long listing starts with 24 tests and `ShowMoreTests` adds the rest. Why: 184 cards made 3 MB of HTML.
-- Complaint times come from `COMPLAINT_TIMES` (`supabase/functions/_shared/complaint-times.ts`), on pages and in emails. Why: four copies gave three answers.
+- Every reply of ours has one time, `REPLY_TIME` (`supabase/functions/_shared/reply-time.ts`), on pages, in emails and in Crux Control, with `DATA_REQUEST_LIMIT` for a data protection request. Why: the owner committed to one time on 02/01/2027, and four copies had given three answers.
 - A test card is an `article` with sibling controls (a "View details" link, Compare, Book), and its picture layer is `aria-hidden` because the body repeats it. Its details, and a kit's, open in `DetailDialog` (`src/components/common/DetailDialog.tsx`), which holds the focus and gives it back. Why: buttons inside a `role="button"` were not announced, and the dialog left the keyboard on the page behind.
 - Card adapters pass null for what a listing does not state, `undefined` for a description not read yet, the stored `test_name` unchanged, and the category as the database's label through `categoryLabel()` (`src/lib/category-label.ts`). The card words what is missing, once. Why: defaults written on the way read as facts, and a tidied name lost the test's picture.
 - `compareStore` holds at most `MAX_COMPARE_IDS` tests and `add` says "full". The tray prints prices it reads now, never the stored copy. Why: a sixth test was dropped without a word, and a selection can be weeks old.
@@ -113,4 +105,4 @@
 - A listing's query leaves out descriptions and biomarker lists, and `TestLinksWithoutScript` links to the tests past the first 24. Why: the text of 184 kits put half a megabyte into /at-home-tests.
 - `isLoading` from `useAuth()` stays true until the second sign-in step has been checked for that account. Why: a member page sent its reads before the code screen.
 - The column guard (`query-columns-exist.test.ts`) trusts `types.ts`; `scripts/check-types-match-live.mjs` holds that file to the database each day.
-- See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`.
+- See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`, `src/lib/mcp/AGENTS.md`, `src/design-system/AGENTS.md`.

@@ -13,6 +13,7 @@ import {
   filteredColumns,
   selectedColumns,
 } from "./helpers/database-uses";
+import { awaitedColumns } from "./helpers/awaiting-approval";
 
 /**
  * A query that names a column the table does not have answers an error, and
@@ -77,6 +78,8 @@ const missingColumns = (read: typeof uses) =>
   read.flatMap(([file, { columns }]) =>
     columns
       .filter(({ table, column }) => tables.get(table)?.has(column) === false)
+      // A column of a draft the owner has not applied yet.
+      .filter(({ table, column }) => !awaitedColumns.has(`${table}.${column}`))
       .map(
         ({ line, table, method, column }) =>
           `${file}:${line} ${method} ${table}.${column}`,

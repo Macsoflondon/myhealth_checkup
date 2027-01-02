@@ -48,6 +48,11 @@ export const ACTION_LABELS: Record<string, string> = {
   person_data_erased: "A person's data erased",
   person_data_looked_up: "A person's data looked up",
   promotion_run: "Tests linked again",
+  // Written by admin_set_provider_score_hidden(), which comes with the review
+  // listings change the owner has yet to apply
+  // (docs/access-rules-review-2027-01-02-review-listings.sql).
+  review_score_removed: "Review score removed",
+  review_score_restored: "Review score put back",
   test_category_confirmed: "Test category confirmed",
   test_master_changed: "Test moved to another master test",
   // Written by hand before 31/12/2026. Nothing writes these now.
@@ -75,6 +80,7 @@ export const RESOURCE_LABELS: Record<string, string> = {
   os_plugin: "Plugin",
   personal_data: "Personal data",
   price_sync: "Price sync",
+  provider_rating: "Review score",
   provider_test: "Test category",
   provider_test_mapping: "Test links",
   provider_tests: "Provider test",

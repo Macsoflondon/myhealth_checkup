@@ -48,10 +48,7 @@ const SupportSLA: React.FC<Props> = ({ className }) => (
       </ul>
       <div className="flex items-center gap-2 text-xs text-muted-foreground border-t pt-3">
         <Mail className="h-3.5 w-3.5 shrink-0" />
-        <span>
-          Aligned with our CMA, DMCC Act 2024, GDPR, and Equality Act
-          obligations for fair, timely consumer response handling.
-        </span>
+        <span>We aim to handle every message fairly and on time.</span>
       </div>
     </CardContent>
   </Card>

@@ -234,6 +234,7 @@ const WRITING_FUNCTIONS = [
   "admin_erase_complaint",
   "admin_erase_person",
   "admin_request_price_sync",
+  "admin_set_provider_score_hidden",
   "import_affiliate_conversions",
   "os_set_plugin_secret",
 ];
@@ -247,6 +248,7 @@ const READING_FUNCTIONS = [
   "admin_person_data",
   "admin_price_sync_status",
   "admin_provider_accreditations",
+  "admin_provider_scores",
   "admin_soc_incident_counts",
   "admin_test_mapper_counts",
   "affiliate_performance",

@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { awaitedFunctions } from "./helpers/awaiting-approval";
 
 /**
  * Every table, view and function the site and the edge functions name must be
@@ -89,7 +90,10 @@ describe("database names in the code", () => {
   const unknown = (uses: Use[]) =>
     uses
       .filter(({ kind, name }) =>
-        kind === "from" ? !relations.has(name) : !functions.has(name),
+        kind === "from"
+          ? !relations.has(name)
+          : // A function of a draft the owner has not applied yet.
+            !functions.has(name) && !awaitedFunctions.has(name),
       )
       .map(({ file, line, kind, name }) => `${file}:${line} ${kind} ${name}`);
   const uses = [...walk("src"), ...walk("supabase/functions")]

@@ -6,7 +6,7 @@ import {
   type ProviderRatingLookup,
 } from "@/lib/provider-rating-lookup";
 
-const providerRatingsQueryKey = ["provider-ratings"] as const;
+export const PROVIDER_RATINGS_QUERY_KEY = ["provider-ratings"] as const;
 
 /**
  * Provider-stated ratings from public.provider_ratings. The lookup returns null
@@ -18,7 +18,7 @@ export function useProviderRatings(): {
   isLoading: boolean;
 } {
   const { data, isLoading } = useQuery({
-    queryKey: providerRatingsQueryKey,
+    queryKey: PROVIDER_RATINGS_QUERY_KEY,
     queryFn: fetchProviderRatings,
     staleTime: 60 * 60 * 1000,
   });

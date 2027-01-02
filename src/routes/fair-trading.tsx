@@ -7,7 +7,7 @@ export const Route = createFileRoute("/fair-trading")({
     buildRouteHead({
       title: "Fair trading statement | YourHealth Checkup",
       description:
-        "Our commitments on transparent pricing, honest comparison and CMA-compliant consumer information.",
+        "Our commitments on clear pricing, honest comparison and fair treatment, and the consumer law guidance we aim to follow.",
       path: "/fair-trading",
     }),
   component: FairTradingPolicyPage,

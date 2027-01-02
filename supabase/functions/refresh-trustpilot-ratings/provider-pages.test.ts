@@ -1,7 +1,12 @@
 // Each parser against a complete copy of the provider's page, saved on
 // 02/01/2027 with the reader's own user agent (fixtures/*.html.gz).
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
-import { PROVIDER_PAGES, readStatedRating } from "./provider-pages.ts";
+import { listingAddress } from "../_shared/review-scores.ts";
+import {
+  PROVIDER_PAGES,
+  type Reading,
+  readStatedRating,
+} from "./provider-pages.ts";
 import { robotsAllow } from "./robots.ts";
 
 async function savedPage(providerId: string): Promise<string> {
@@ -26,60 +31,107 @@ function changed(html: string, from: string | RegExp, to: string): string {
   return result;
 }
 
+type Broken = Record<string, [string | RegExp, string]>;
 const PAGES: Array<{
   id: string;
   platform: string;
-  rating: number;
-  count: number | null;
+  /** What the page gives today. */
+  today: Reading;
   /** Each leaves a page that must not give a score. */
-  broken: Record<string, [string | RegExp, string]>;
+  broken: Broken;
+  /** Each leaves the score and takes its listing link away. */
+  unlinked: Broken;
 }> = [
   {
     id: "lola-health",
     platform: "trustpilot",
-    rating: 4.5,
-    count: null,
+    today: {
+      ok: true,
+      rating: 4.5,
+      count: null,
+      listing: "https://uk.trustpilot.com/review/lolahealth.co",
+    },
     broken: {
-      "another platform": ["uk.trustpilot.com/review", "www.feefo.com/reviews"],
       "score removed": ["Rated Excellent · 4.5 out of 5", "Read our reviews"],
       "out of range": ["· 4.5 out of 5", "· 7.5 out of 5"],
+    },
+    unlinked: {
+      "another platform": ["uk.trustpilot.com/review", "www.feefo.com/reviews"],
+      "another company's listing": [
+        "trustpilot.com/review/lolahealth.co",
+        "trustpilot.com/review/medichecks.com",
+      ],
+      "no links": ["<a ", "<span "],
     },
   },
   {
     id: "goodbody-clinic",
     platform: "trustpilot",
-    rating: 4.8,
-    count: null,
+    today: {
+      ok: true,
+      rating: 4.8,
+      count: null,
+      listing: "https://uk.trustpilot.com/review/goodbodyclinic.com",
+    },
     broken: {
       "another platform": ["</svg>Trustpilot</span>", "</svg>Feefo</span>"],
       "score removed": ["</strong>&nbsp;4.8", "</strong>"],
       "out of range": ["</strong>&nbsp;4.8", "</strong>&nbsp;0.8"],
     },
+    unlinked: {
+      // Its other Trustpilot links stay, in blocks without the score.
+      "the link by the score only": [
+        'class="hv_tp" href="https://uk.trustpilot.com/review/goodbodyclinic.com"',
+        'class="hv_tp" href="/pages/reviews"',
+      ],
+      "a look-alike address": ["uk.trustpilot.com/", "trustpilot.com.example/"],
+    },
   },
   {
     id: "medichecks",
     platform: "feefo",
-    rating: 4.7,
-    count: null,
+    today: {
+      ok: false,
+      status: "no_listing_link",
+      reason:
+        "the link beside the score goes to www.medichecks.com, which does not show that it is the provider's own Feefo listing",
+    },
     broken: {
       "another platform": ["Feefo 4.7/5", "Trustpilot 4.7/5"],
       "score removed": ["Feefo 4.7/5", "Feefo reviews"],
       "another scale": ["Feefo 4.7/5", "Feefo 4.7/50"],
       "out of range": ["Feefo 4.7/5", "Feefo 9.4/5"],
     },
+    unlinked: {},
   },
   {
     id: "clinilabs",
     platform: "google",
-    rating: 4.9,
-    count: 383,
+    today: {
+      ok: false,
+      status: "no_listing_link",
+      reason:
+        "the link beside the score goes to share.google, which does not show that it is the provider's own Google listing",
+    },
     broken: {
       "another platform": ["Google rating", "Trustpilot rating"],
       "score removed": ['data-count="4.9">4.9<', ">Loved<"],
       "out of range": ['data-count="4.9">4.9<', ">5.9<"],
     },
+    unlinked: {
+      "a Google search": [
+        "https://share.google/1QX1WY85DiFiLB4Yw",
+        "https://www.google.com/search?q=Clinilabs+Reviews",
+      ],
+      "another company's map listing": [
+        "https://share.google/1QX1WY85DiFiLB4Yw",
+        "https://www.google.com/maps/place/Another+Clinic/",
+      ],
+    },
   },
 ];
+
+const statusOf = (reading: Reading) => (reading.ok ? "ok" : reading.status);
 
 Deno.test("exactly the four providers that state a score are read", () => {
   assertEquals(
@@ -90,42 +142,101 @@ Deno.test("exactly the four providers that state a score are read", () => {
     assertEquals(/trustpilot|feefo|google/.test(url), false, url);
 });
 
-for (const { id, platform, rating, count, broken } of PAGES) {
-  Deno.test(
-    `${id}: the saved page gives ${rating} on ${platform}`,
-    async () => {
-      assertEquals(PROVIDER_PAGES[id]!.platform, platform);
-      assertEquals(read(id, await savedPage(id)), { ok: true, rating, count });
-    },
-  );
-  for (const [change, [from, to]] of Object.entries(broken))
-    Deno.test(`${id}: a changed page (${change}) gives no score`, async () => {
-      const html = changed(await savedPage(id), from, to);
-      assertEquals(read(id, html).ok, false);
-    });
+for (const { id, platform, today, broken, unlinked } of PAGES) {
+  Deno.test(`${id}: the page saved on 02/01/2027`, async () => {
+    assertEquals(PROVIDER_PAGES[id]!.platform, platform);
+    assertEquals(read(id, await savedPage(id)), today);
+  });
+  for (const [status, changes] of [
+    ["score_not_found", broken],
+    ["no_listing_link", unlinked],
+  ] as const)
+    for (const [change, [from, to]] of Object.entries(changes))
+      Deno.test(`${id}: ${change} gives ${status}`, async () => {
+        const html = changed(await savedPage(id), from, to);
+        assertEquals(statusOf(read(id, html)), status);
+      });
   Deno.test(`${id}: an empty page gives no score`, () =>
-    assertEquals(read(id, "<html><body></body></html>").ok, false),
+    assertEquals(
+      statusOf(read(id, "<html><body></body></html>")),
+      "score_not_found",
+    ),
   );
 }
 
-Deno.test("a number of reviews is stored only when it is stated", async () => {
-  const page = await savedPage("clinilabs");
-  const without = changed(page, "from 383 reviews", "on our clinic");
-  assertEquals(read("clinilabs", without), {
-    ok: true,
-    rating: 4.9,
-    count: null,
-  });
-  const larger = changed(page, "from 383 reviews", "from 1,383 reviews");
-  assertEquals(read("clinilabs", larger), {
-    ok: true,
-    rating: 4.9,
-    count: 1383,
-  });
+Deno.test(
+  "the two unlinked scores show once their pages link them",
+  async () => {
+    const medichecks = changed(
+      await savedPage("medichecks"),
+      'href="/pages/feefo-reviews"',
+      'href="https://www.feefo.com/en-GB/reviews/medichecks?utm_source=site"',
+    );
+    assertEquals(read("medichecks", medichecks), {
+      ok: true,
+      rating: 4.7,
+      count: null,
+      listing: "https://www.feefo.com/en-GB/reviews/medichecks",
+    });
+    const clinilabs = changed(
+      await savedPage("clinilabs"),
+      "https://share.google/1QX1WY85DiFiLB4Yw",
+      "https://www.google.com/maps/place/Clinilabs/@51.5,-0.1,17z",
+    );
+    const listing =
+      "https://www.google.com/maps/place/Clinilabs/@51.5,-0.1,17z";
+    assertEquals(read("clinilabs", clinilabs), {
+      ok: true,
+      rating: 4.9,
+      count: 383,
+      listing,
+    });
+    // The number of reviews is stored only when it is stated.
+    for (const [words, count] of [
+      ["on our clinic", null],
+      ["from 1,383 reviews", 1383],
+    ] as const)
+      assertEquals(
+        read("clinilabs", changed(clinilabs, "from 383 reviews", words)),
+        { ok: true, rating: 4.9, count, listing },
+      );
+  },
+);
+
+const FEEFO = "https://www.feefo.com/en-GB/reviews/medichecks";
+
+Deno.test("the link must stand in the same block as the score", () => {
+  const ok = [
+    `<a href="${FEEFO}">Feefo 4.7/5</a>`,
+    `<p>Feefo <b>4.7</b>/5 <a href='${FEEFO}/'>Read them</a></p>`,
+    `<div><div>Feefo</div><div>4.7/5</div><a href="${FEEFO}">All reviews</a></div>`,
+    `<ul><li>Fast<li>Feefo 4.7/5 <a href=${FEEFO}>Reviews</a></ul>`,
+  ];
+  for (const html of ok)
+    assertEquals(
+      statusOf(read("medichecks", `<div>${html}</div>`)),
+      "ok",
+      html,
+    );
+  const apart = [
+    `<p>Feefo 4.7/5</p><p><a href="${FEEFO}">Read them</a></p>`,
+    `<ul><li>Feefo 4.7/5<li><a href="${FEEFO}">Reviews</a></ul>`,
+    `<p>Feefo 4.7/5 <!-- <a href="${FEEFO}">Reviews</a> --></p>`,
+    `<p>Feefo 4.7/5 <a data-href="${FEEFO}">Reviews</a></p>`,
+    `<p>Feefo 4.7/5 ${FEEFO}</p>`,
+    "<p>Feefo 4.7/5</p>",
+  ];
+  for (const html of apart)
+    assertEquals(
+      statusOf(read("medichecks", `<div>${html}</div>`)),
+      "no_listing_link",
+      html,
+    );
 });
 
 Deno.test("two different scores for the platform give none", () => {
-  const result = read("medichecks", "<p>Feefo 4.7/5</p><p>Feefo 4.2/5</p>");
+  const link = (score: string) => `<a href="${FEEFO}">Feefo ${score}/5</a>`;
+  const result = read("medichecks", link("4.7") + link("4.2"));
   assertStringIncludes(result.ok ? "" : result.reason, "more than one Feefo");
 });
 
@@ -134,11 +245,25 @@ Deno.test("a score in a comment or a script is not read", () => {
     "<!-- Feefo 4.7/5 -->",
     "<script>var t = 'Feefo 4.7/5'</script>",
   ])
-    assertEquals(read("medichecks", html).ok, false);
-  const link =
-    '<a href="https://uk.trustpilot.com/review/lolahealth.co">Rated Excellent · 4.5 out of 5</a>';
-  assertEquals(read("lola-health", link).ok, true);
-  assertEquals(read("lola-health", `<!-- ${link} -->`).ok, false);
+    assertEquals(statusOf(read("medichecks", html)), "score_not_found");
+});
+
+Deno.test("only a listing on the named platform is a listing address", () => {
+  const cases: Array<[string, string, boolean]> = [
+    ["trustpilot", "https://uk.trustpilot.com/review/a.com", true],
+    ["trustpilot", "https://uk.trustpilot.com/review/a.com?utm_medium=x", true],
+    ["trustpilot", "http://uk.trustpilot.com/review/a.com", false],
+    ["trustpilot", "https://uk.trustpilot.com/", false],
+    ["trustpilot", "https://trustpilot.com.example/review/a.com", false],
+    ["feefo", "https://uk.trustpilot.com/review/a.com", false],
+    ["feefo", "https://www.feefo.com/en-GB/reviews/a", true],
+    ["google", "https://maps.app.goo.gl/abc", true],
+    ["google", "https://share.google/abc", false],
+    ["elsewhere", "https://uk.trustpilot.com/review/a.com", false],
+  ];
+  for (const [platform, href, good] of cases)
+    assertEquals(listingAddress(platform, href) !== null, good, href);
+  assertEquals(listingAddress("google", null), null);
 });
 
 Deno.test("robots.txt: our own group, then *, longest rule first", () => {
