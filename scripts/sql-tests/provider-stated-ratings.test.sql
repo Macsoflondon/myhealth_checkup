@@ -1,4 +1,4 @@
--- Stand-ins plus scenario checks for the provider-stated ratings draft.
+-- Stand-ins plus scenario checks for migration 20270102125200.
 -- Run through run-provider-stated-ratings.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -70,7 +70,7 @@ create function public.store(_id text, _source text, _url text, _rating text, _c
     'update provider_ratings set is_provider_stated = %s, source = %L, source_url = %L, rating = %s, review_count = %s, checked_at = %s, last_status = ''ok'', last_error = null where provider_id = %L',
     _stated, _source, _url, _rating, _count, _checked, _id)) $$;
 
-\ir ../../docs/access-rules-review-2027-01-02-provider-stated-ratings.sql
+\ir ../../supabase/migrations/20270102125200_provider_stated_ratings.sql
 
 select check_that('no old Trustpilot score is left', (select count(*)::text from provider_ratings
   where num_nonnulls(source, source_url, rating, review_count, checked_at) > 0 or is_provider_stated), '0');

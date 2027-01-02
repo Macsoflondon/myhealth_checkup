@@ -8,7 +8,8 @@
 - [x] Owner confirmed publish of `cf4a580b6` and approved `docs/access-rules-review-2026-12-31-scores.sql` as one new migration; prepared `20270102114100` for the GitHub integration with executable SQL and rollback unchanged and `scripts/sql-tests/run-public-score-columns.sh` pointed at the final file.
 - [ ] After `20270102114100` reaches live: verify column permissions on `provider_tests` and policies on `provider_biomarker_products` as a signed-out visitor.
 - [x] Provider ratings: owner decided on 02/01/2027 that there will be no Trustpilot key. Replaced with the score each provider states on its own website.
-- [ ] Provider-stated ratings go live: owner publishes, `refresh-trustpilot-ratings` is deployed, then the owner approves `docs/access-rules-review-2027-01-02-provider-stated-ratings.sql` as one new migration, then the function runs once. Until then no new score is stored.
+- [x] Owner confirmed publish and approved `docs/access-rules-review-2027-01-02-provider-stated-ratings.sql` as one new migration; prepared `20270102125200` for the GitHub integration with executable SQL and rollback unchanged and `scripts/sql-tests/run-provider-stated-ratings.sh` pointed at the final file.
+- [ ] After `20270102125200` reaches live and `refresh-trustpilot-ratings` runs once (manually or at 02:50): verify signed-out reads and that `checked_at` moves for the four providers that state a score.
 
 ## 31 December category toolbar
 

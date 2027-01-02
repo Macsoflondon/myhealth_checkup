@@ -1,4 +1,6 @@
--- DRAFT for the owner's approval. Not applied. Written 02/01/2027.
+-- Approved by the owner on 02/01/2027 as migration 20270102125200.
+-- Final file: supabase/migrations/20270102125200_provider_stated_ratings.sql.
+-- GitHub integration applies it after the commit reaches GitHub; live verification is separate.
 -- Tested on a throwaway local database, with its rollback:
 --   scripts/sql-tests/run-provider-stated-ratings.sh.
 --
