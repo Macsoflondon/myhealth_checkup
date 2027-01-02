@@ -1,6 +1,6 @@
 // Every rating on the site comes from provider_ratings through
 // provider-ratings-service.ts, which holds the check date and the age limit. It is
-// the score the provider states on its own website, never checked by us.
+// the score the provider states on its own website, with a link to its listing.
 // A rating typed into the code has neither, and structured data cannot carry a
 // date: search engines were told each listed test had its provider's score.
 import { execFileSync } from "node:child_process";

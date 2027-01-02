@@ -278,7 +278,7 @@ const routeMetadata: Record<string, RouteMeta> = {
   "/fair-trading": {
     title: "Fair Trading Policy | YourHealth Checkup",
     description:
-      "Our commitment to CMA-compliant fair trading practices. Honest comparisons, transparent pricing, no pay-to-rank.",
+      "Our fair trading commitments and the consumer law guidance we aim to follow. Honest comparisons, transparent pricing, no pay-to-rank.",
     url: `${BASE_URL}/fair-trading`,
   },
   "/modern-slavery": {

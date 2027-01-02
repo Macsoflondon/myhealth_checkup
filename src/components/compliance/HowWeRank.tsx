@@ -16,7 +16,15 @@ import {
   SEARCH_SORTS,
   TABLE_SORTS,
 } from "@/lib/listing-order";
+import {
+  CONSUMER_GUIDANCE_AIM,
+  SCORE_CHECKS,
+} from "@/lib/legal/site-statements";
 import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
+import {
+  MAX_SCORE_AGE_DAYS,
+  SCORE_CHECK_HOURS,
+} from "../../../supabase/functions/_shared/review-scores";
 import {
   ListOrdered,
   RefreshCw,
@@ -164,7 +172,7 @@ const CADENCE: readonly Item[] = [
   {
     icon: FileSearch,
     title: "Review scores",
-    body: "The overall score a provider states on its own website, with the review platform it names there. Checked about every 6 hours and hidden after 60 days without a successful check. We do not verify the score, and it never affects how results are ordered: scores from different platforms are not comparable. Providers that state no score show none.",
+    body: `The overall score a provider states on its own website, with the review platform it names there. Checked about every ${SCORE_CHECK_HOURS} hours and hidden after ${MAX_SCORE_AGE_DAYS} days without a successful check. ${SCORE_CHECKS} A score never affects how results are ordered, and scores from different platforms are not comparable.`,
   },
   {
     icon: FileSearch,
@@ -452,8 +460,7 @@ const HowWeRank = () => {
               {COMMISSION.note}
             </blockquote>
             <p className="mt-5 text-sm leading-relaxed text-white/75">
-              We comply in full with the Competition and Markets Authority and
-              the Digital Markets, Competition and Consumers Act 2024. Read our{" "}
+              {CONSUMER_GUIDANCE_AIM} Read our{" "}
               <Link
                 to="/affiliate-disclosure"
                 className="font-semibold text-[#22c0d4] underline underline-offset-2"
@@ -473,6 +480,16 @@ const HowWeRank = () => {
             intro="Different content types are checked on different schedules. Where a provider's website changes after our refresh, the provider's own site is the authoritative source."
           />
           <TileGrid items={CADENCE} />
+          <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
+            Read our{" "}
+            <Link
+              to="/review-scores-policy"
+              className="font-semibold text-[#0e7490] underline underline-offset-2"
+            >
+              review scores policy
+            </Link>{" "}
+            for when we hide a score and how to report one that looks wrong.
+          </p>
         </section>
 
         {/* Limitations */}

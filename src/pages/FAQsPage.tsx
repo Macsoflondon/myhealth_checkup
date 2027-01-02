@@ -347,7 +347,7 @@ const faqCategories = [
     faqs: [
       {
         q: "How do you select providers?",
-        a: "All providers must meet strict criteria: UKAS-accredited labs, CQC registration where applicable, ISO certifications, and transparent pricing. Review scores are not one of them: where a provider states a score on its own website, we show it with the review platform it names and the date we checked.",
+        a: "All providers must meet strict criteria: UKAS-accredited labs, CQC registration where applicable, ISO certifications, and transparent pricing. Review scores are not one of them: where a provider states a score on its own website, we show it only when its page links to its own listing on the review platform, with that link and the date we checked.",
         popular: true,
       },
       {

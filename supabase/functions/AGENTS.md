@@ -25,3 +25,4 @@
 - `ai_operation_logs` holds one row for each AI request, written by `_shared/ai-log.ts`, with no words from a visitor or an answer. Why: the health check judges each feature by its newest row.
 - `ai-test-mapper` suggests and saves in two steps, and `os-plugins` writes a briefing only when asked with a range. Why: both spent credits or wrote rows without anyone confirming.
 - Compare tests on `costWithSample` (`_shared/test-match.ts`), not the listed total. Why: 203 of 739 totals leave out the blood draw.
+- Randox scrapers share their pure sample parser under `_shared/scrape`, because edge deployment bundles include shared files but not sibling function folders.

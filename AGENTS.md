@@ -45,7 +45,6 @@
 
 - Provider navigation and profile lookup use the shared provider-ID normaliser; legacy aliases redirect to canonical profiles so directory links and catalogue lookups cannot disagree.
 
-- Randox scrapers share their pure sample parser under `_shared/scrape`, because edge deployment bundles include shared files but not sibling function folders.
 
 - Homepage bands use the hero's available outer width and homepage-section-inner for shared gutters; the featured partner is not hidden behind a lazy-mount reveal, so empty navy reservations cannot precede its heading.
 
@@ -55,15 +54,11 @@
 
 - Collection variants use the view's selected-route pricing and public provider fee rules for additional routes; availability flags, not charges, establish clinic options so postage and clinical review cannot become blood-draw fees.
 
-- Public MCP server lives in `src/lib/mcp/public.ts` and is generated into `supabase/functions/mcp-public`. It needs no sign-in, has seven read-only catalogue tools and allows 60 requests per minute per IP through a `Deno.serve` wrapper. Why: the SDK can't set sign-in per tool and has no middleware hook.
-- The signed-in MCP server (`src/lib/mcp/index.ts` → `supabase/functions/mcp`) keeps OAuth, admin role checks and audit logging. Why: favourites and admin tools need a verified user.
 - Every AI call that is not Gemini goes to Claude through `supabase/functions/_shared/claude.ts` or `claude-stream.ts`; never add OpenAI or a second AI client. Why: the owner replaced OpenAI on 29/12/2026, and one client keeps limits, failures and logs the same.
 - Mark anything a visitor typed, and any text AI wrote for them, `data-no-translate="true"`. Why: the page translator sends page text to a second AI service and stores it.
 - Homepage comparison slots share one cached service-layer catalogue query and a single compact presentation component, so their appearance and panel allocation cannot drift.
 - The homepage loader prefetches that shared public comparison query before rendering; query failure keeps the existing unavailable state instead of failing the page. Why: crawlers need source-backed comparison rows in the initial HTML, not a loading-only catalogue.
 - The upper comparison reserves full blood count; deduplicate panel slugs before rotating the lower pair so no test panel appears in multiple slots.
-- Reusable library exports live in the self-contained `src/design-system` subtree; preview routes and data services stay outside it so attached consumers receive no application dependencies.
-- The library barrel imports its self-contained theme, not the preview stylesheet, so attached consumers receive the comparison utilities and tokens without site-wide application styling.
 - Medical Diagnosis kit boxes are pre-rendered per test name in `src/assets/providers/medical-diagnosis-kits` and take priority over stored provider photos for that provider, so every Medical Diagnosis card looks consistent.
 - Paid public AI endpoints on the site server count visitors through `sharedRateLimit` (`src/lib/server/shared-rate-limit.ts`, database counter, IP HMAC) and fail closed with 503. Why: per-isolate counters never trip and each call costs credits. The homepage test explainer was deleted on 12/12/2026 (git history holds it).
 
@@ -73,14 +68,12 @@
 - Category names that double as catalogue keys stay unchanged in data; menus render them through displayLabel() in src/lib/display-label.ts. Why: sentence-case display must not break catalogue matching.
 
 - Product photos with baked-in provider promotions are blocked by path in src/lib/promotional-images.ts (checked in TestCardImage and resolveTestCardImage) and fall back to the neutral placeholder. Why: comparison content must not carry provider marketing.
-- Page titles pass through withBrand() in src/lib/seo/route-head.ts so every route and Helmet title ends with the brand once. Why: per-file suffixes drifted.
 
 - Anonymous visitors have no database write privileges; public writes go only through `/api/public/*` handlers using the server-only key with strict zod schemas, a 4 KB cap and the shared salted IP-hash limit in `src/lib/server/visitor-rate-limit.ts` (booking clicks: catalogue-validated, server-derived host, redirect to the catalogue URL only; quiz funnel: `/api/public/quiz-event`, known events and quiz node IDs only). Admin-only table writes carry restrictive aal2 policies. Why: public writes must pass server validation and admin edits must need two-factor sign-in.
 
-- Provider ratings are the overall score a provider states on its own website: stored only in `provider_ratings`, read in `src/services/provider-ratings-service.ts`, shown only through `ProviderRatingBadge` with platform, page link and check date. Never sort, rank, filter, badge, compare or publish them as structured data, nor type one into the code. Why: a provider's claim must not pass as our check (`ratings-source.test.ts`; reader rules in `supabase/functions/refresh-trustpilot-ratings`).
+- Provider ratings are the overall score a provider states on its own website: stored only in `provider_ratings`, read in `src/services/provider-ratings-service.ts`, shown only through `ProviderRatingBadge` with platform, page link, listing link and check date, only when that page links to the provider's listing by the score (rules in `_shared/review-scores.ts`, which `/review-scores-policy` reads). Never sort, rank, filter, badge, compare or publish them as structured data, nor type one into the code. Why: a provider's claim must not pass as our check (`ratings-source.test.ts`; reader rules in `supabase/functions/refresh-trustpilot-ratings`).
 
 - Educational test comparisons share a deduplicated public catalogue service and route-prefetched query, with deterministic panel/biomarker matching and tracked product links. Why: guide pages must not invent prices, counts or provider destinations.
-- Similar-test queries resolve canonical category slugs or category IDs and stop when neither exists. Why: raw nullable display categories must never become catalogue filters.
 - Public accessibility overrides live under the route-aware public-accessibility boundary and exclude brand identity. Why: text and form floors must not resize deliberate wordmarks or admin surfaces.
 
 - AI test finder serves guests AI results; per-IP caps bound cost. Why: no account gate.
@@ -94,4 +87,4 @@
 - `ProviderComparisonTable` is row-per-test with client sorting; Lato and JetBrains Mono are self-hosted via @fontsource (`font-lato`, `font-data`); no font CDN.
 - The database decides a test's page (`category_for_test()`): the confirmed decision for its provider and product path (`test_category_decisions`), then the rule for the provider's section, then the page it has. `category_pages` holds the 17 values allowed; triggers keep `canonical_category` and its label `category` in step, and a sync's own section goes to `source_section`. Never write either column from code. Why: a wrong first guess used to stay for ever.
 - A category address reads its tests through `categoryListingFilter()`; `wholeCategories` in `subcategoryMap.ts` lists a category's tests without matching words. Why: matching words hid tests from their own page and put women's tests on the men's one.
-- See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`.
+- See also `supabase/functions/AGENTS.md`, `src/lib/admin/AGENTS.md`, `src/lib/mcp/AGENTS.md`, `src/design-system/AGENTS.md`.

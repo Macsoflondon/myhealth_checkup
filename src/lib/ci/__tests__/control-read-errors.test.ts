@@ -19,9 +19,14 @@ const FILES = [
   ...["biomarkerAudit", "catalogue", "clinicalSafety", "control"].map(
     (name) => `src/api/supabase/${name}.api.ts`,
   ),
-  ...["control-figures", "dataSharing", "imageCheck", "os", "priceSync"].map(
-    (name) => `src/api/supabase/${name}.api.ts`,
-  ),
+  ...[
+    "control-figures",
+    "dataSharing",
+    "imageCheck",
+    "os",
+    "priceSync",
+    "provider-scores",
+  ].map((name) => `src/api/supabase/${name}.api.ts`),
   ...["runLog", "securityScans", "socIncidents", "socWatch"].map(
     (name) => `src/api/supabase/${name}.api.ts`,
   ),
@@ -133,6 +138,7 @@ describe("Crux Control reads", () => {
     const WRITES: Record<string, number> = {
       "src/api/supabase/priceSync.api.ts": 1, // requestPriceSync
       "src/api/supabase/affiliate.api.ts": 1, // importAffiliateConversions
+      "src/api/supabase/provider-scores.api.ts": 1, // setProviderScoreHidden
       "src/api/supabase/os.api.ts": 2, // savePluginSettings, setPluginSecret
     };
     const raw = /new Error\(\s*\w*[eE]rror\.message\s*\)/g;

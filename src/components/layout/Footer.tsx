@@ -238,6 +238,13 @@ const StayInformedSection = () => {
           </Link>
           {" · "}
           <Link
+            to="/review-scores-policy"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            Review scores policy
+          </Link>
+          {" · "}
+          <Link
             to="/trust"
             className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
           >

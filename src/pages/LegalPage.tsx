@@ -3,6 +3,7 @@ import { Link } from "@/lib/router-compat";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import PageBanner from "@/components/sections/PageBanner";
+import { CONSUMER_GUIDANCE_AIM } from "@/lib/legal/site-statements";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   FileText,
@@ -15,6 +16,7 @@ import {
   Accessibility,
   Stethoscope,
   MessageSquareWarning,
+  Star,
 } from "lucide-react";
 
 const legalPages = [
@@ -60,6 +62,13 @@ const legalPages = [
     path: "/how-we-rank",
     icon: Award,
     description: "How we order tests and what our prices include.",
+  },
+  {
+    title: "Review scores policy",
+    path: "/review-scores-policy",
+    icon: Star,
+    description:
+      "Which provider review scores we show, what we check and how to report one.",
   },
   {
     title: "Accessibility statement",
@@ -116,22 +125,20 @@ const LegalPage = () => {
             ))}
           </div>
 
-          {/* ========== CMA / DMCC Compliance Statement ========== */}
+          {/* ========== What we aim to follow in consumer law ========== */}
           <section
             id="cma-dmcc-compliance"
-            aria-label="CMA and DMCC compliance statement"
+            aria-label="Our approach to consumer law"
             className="max-w-4xl mx-auto mt-10 bg-brand-navy text-white rounded-2xl border border-brand-turquoise/30 shadow-lg p-6 sm:p-8"
           >
             <h2 className="font-semibold text-brand-turquoise text-lg sm:text-xl mb-3">
-              CMA &amp; DMCC compliance
+              Our approach to consumer law
             </h2>
             <p className="text-sm sm:text-base leading-relaxed text-white/85">
-              YourHealth Checkup operates in full compliance with the UK
-              Competition and Markets Authority (CMA) and the Digital Markets,
-              Competition and Consumers Act 2024. Each price includes the
-              mandatory fees we know of, or says what it leaves out. No list has
-              a sponsored place, we explain how each list is ordered, and we
-              read provider prices about every 6 hours. Read our{" "}
+              {CONSUMER_GUIDANCE_AIM} Each price includes the mandatory fees we
+              know of, or says what it leaves out. No list has a sponsored
+              place, we explain how each list is ordered, and we read provider
+              prices about every 6 hours. Read our{" "}
               <Link
                 to="/how-we-rank"
                 className="underline hover:text-brand-turquoise transition-colors"

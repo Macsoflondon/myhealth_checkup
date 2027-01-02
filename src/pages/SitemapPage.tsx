@@ -60,6 +60,7 @@ const siteStructure: SitemapSection[] = [
       { name: "Privacy policy", path: "/privacy-policy" },
       { name: "Terms and conditions", path: "/terms" },
       { name: "Cookie policy", path: "/cookies" },
+      { name: "Review scores policy", path: "/review-scores-policy" },
       { name: "Accessibility", path: "/accessibility" },
     ],
   },

@@ -50,6 +50,7 @@ import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as QuizRouteImport } from './routes/quiz'
 import { Route as RecommendationsRouteImport } from './routes/recommendations'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ReviewScoresPolicyRouteImport } from './routes/review-scores-policy'
 import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SecurityRouteImport } from './routes/security'
@@ -349,6 +350,11 @@ const RecommendationsRoute = RecommendationsRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReviewScoresPolicyRoute = ReviewScoresPolicyRouteImport.update({
+  id: '/review-scores-policy',
+  path: '/review-scores-policy',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReviewsRoute = ReviewsRouteImport.update({
@@ -879,6 +885,7 @@ export interface FileRoutesByFullPath {
   '/quiz': typeof QuizRoute
   '/recommendations': typeof RecommendationsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/review-scores-policy': typeof ReviewScoresPolicyRoute
   '/reviews': typeof ReviewsRoute
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
@@ -1015,6 +1022,7 @@ export interface FileRoutesByTo {
   '/quiz': typeof QuizRoute
   '/recommendations': typeof RecommendationsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/review-scores-policy': typeof ReviewScoresPolicyRoute
   '/reviews': typeof ReviewsRoute
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
@@ -1153,6 +1161,7 @@ export interface FileRoutesById {
   '/quiz': typeof QuizRoute
   '/recommendations': typeof RecommendationsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/review-scores-policy': typeof ReviewScoresPolicyRoute
   '/reviews': typeof ReviewsRoute
   '/search': typeof SearchRoute
   '/security': typeof SecurityRoute
@@ -1292,6 +1301,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/recommendations'
     | '/reset-password'
+    | '/review-scores-policy'
     | '/reviews'
     | '/search'
     | '/security'
@@ -1428,6 +1438,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/recommendations'
     | '/reset-password'
+    | '/review-scores-policy'
     | '/reviews'
     | '/search'
     | '/security'
@@ -1565,6 +1576,7 @@ export interface FileRouteTypes {
     | '/quiz'
     | '/recommendations'
     | '/reset-password'
+    | '/review-scores-policy'
     | '/reviews'
     | '/search'
     | '/security'
@@ -1703,6 +1715,7 @@ export interface RootRouteChildren {
   QuizRoute: typeof QuizRoute
   RecommendationsRoute: typeof RecommendationsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ReviewScoresPolicyRoute: typeof ReviewScoresPolicyRoute
   ReviewsRoute: typeof ReviewsRoute
   SearchRoute: typeof SearchRoute
   SecurityRoute: typeof SecurityRoute
@@ -2080,6 +2093,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/review-scores-policy': {
+      id: '/review-scores-policy'
+      path: '/review-scores-policy'
+      fullPath: '/review-scores-policy'
+      preLoaderRoute: typeof ReviewScoresPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reviews': {
@@ -2806,6 +2826,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuizRoute: QuizRoute,
   RecommendationsRoute: RecommendationsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ReviewScoresPolicyRoute: ReviewScoresPolicyRoute,
   ReviewsRoute: ReviewsRoute,
   SearchRoute: SearchRoute,
   SecurityRoute: SecurityRoute,

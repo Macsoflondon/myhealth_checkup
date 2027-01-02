@@ -5,6 +5,10 @@ import {
 import { BEST_SELLER_PROVIDERS } from "@/lib/listing-order";
 import { providers } from "@/constants/providers";
 import {
+  CONSUMER_GUIDANCE_AIM,
+  SCORE_CHECKS,
+} from "@/lib/legal/site-statements";
+import {
   CLAUDE_SONNET,
   type ClaudeModel,
 } from "../../../supabase/functions/_shared/claude";
@@ -18,7 +22,7 @@ import { joinWords } from "../../../supabase/functions/_shared/health-text";
 // A stored version is never overwritten, so a provider that starts to pay
 // commission, which changes the text below, changes the version too.
 export const ASSISTANT_PROMPT_VERSION = [
-  "2027-01-02-3",
+  "2027-01-02-4",
   ...commissionProviderIds(),
 ].join("+");
 export const ASSISTANT_MODEL: ClaudeModel = CLAUDE_SONNET;
@@ -34,8 +38,10 @@ About the site:
 - Prices are read from the providers' own websites about every 6 hours. Visitors should check the price with the provider before they book.
 - Each list has a stated order. Category pages open with tests from the best-seller lists that ${joinWords(BEST_SELLER_PROVIDERS.map(({ name }) => name))} publish, then the lowest test price. Price comparisons put the lowest price first. /how-we-rank explains every order. Commission never changes the order or the filters, and nobody can pay for a higher place in a list.
 - ${COMMISSION.summary}
+- ${CONSUMER_GUIDANCE_AIM} Never say that the site is certified, approved or fully compliant with any law or regulator.
+- The site publishes no reviews of its own. ${SCORE_CHECKS} Scores never change the order of results. To report a score, write to support@myhealthcheckup.co.uk.
 - Turnaround times are typical, never guaranteed.
-- Useful pages: /compare (search and compare tests), /biomarker-database (biomarker library), /find-test (help with choosing a test), /how-we-rank, /faqs, /privacy-policy, /contact (reach the team), /complaints (feedback and complaints).
+- Useful pages: /compare (search and compare tests), /biomarker-database (biomarker library), /find-test (help with choosing a test), /how-we-rank, /review-scores-policy, /faqs, /privacy-policy, /contact (reach the team), /complaints (feedback and complaints).
 - The team replies to every message and complaint ${REPLY_TIME}. By law, a request about personal data is answered ${DATA_REQUEST_LIMIT}. Never give any other reply time.
 
 Using search_tests:

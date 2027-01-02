@@ -395,6 +395,12 @@ const rawEntries: SitemapEntry[] = [
     priority: "0.3",
   },
   {
+    path: "/review-scores-policy",
+    lastmod: "2027-01-02",
+    changefreq: "yearly",
+    priority: "0.3",
+  },
+  {
     path: "/complaints",
     lastmod: "2026-05-28",
     changefreq: "yearly",

@@ -12,6 +12,7 @@ const RATING: ProviderStatedRating = {
   providerId: "medichecks",
   platform: "Feefo",
   sourceUrl: "https://www.medichecks.com/",
+  listingUrl: "https://www.feefo.com/en-GB/reviews/medichecks",
   rating: 4.7,
   reviewCount: null,
   checkedAt: "2027-01-02T02:50:04Z",
@@ -22,14 +23,22 @@ describe("ProviderRatingBadge", () => {
     state.rating = RATING;
   });
 
-  it("says where the score comes from, links to the page and gives the date", () => {
-    const { container, getByRole } = render(
+  it("says where the score comes from, links to the page and the listing, and gives the date", () => {
+    const { container, getAllByRole } = render(
       <ProviderRatingBadge provider="medichecks" />,
     );
     expect(container.textContent).toBe(
-      "4.7 out of 5 on Feefo, as stated on the provider’s website. Checked 02/01/2027",
+      "4.7 out of 5 on Feefo, as stated on the provider’s website. Checked 02/01/2027. See the listing on Feefo",
     );
-    expect(getByRole("link").getAttribute("href")).toBe(RATING.sourceUrl);
+    expect(
+      getAllByRole("link").map((link) => [
+        link.textContent,
+        link.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["the provider’s website", RATING.sourceUrl],
+      ["See the listing on Feefo", RATING.listingUrl],
+    ]);
   });
 
   it("gives a number of reviews only when one is stored", () => {

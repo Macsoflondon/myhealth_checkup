@@ -1,3 +1,9 @@
+import { Link } from "@/lib/router-compat";
+import {
+  ADVERTISING_AIM,
+  CONSUMER_GUIDANCE_AIM,
+  SCORE_CHECKS,
+} from "@/lib/legal/site-statements";
 import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,20 +63,16 @@ const FairTradingPolicy = () => {
           </CardHeader>
           <CardContent>
             <p>
-              At YourHealth Checkup, we are dedicated to upholding the highest
-              standards of transparency, honesty, and fairness in full alignment
-              with the{" "}
-              <strong>
-                Consumer Protection from Unfair Trading Regulations 2008 (CPRs)
-              </strong>{" "}
-              and the{" "}
+              {CONSUMER_GUIDANCE_AIM} The law on unfair commercial practices is
+              in the{" "}
               <strong>
                 Digital Markets, Competition and Consumers Act 2024 (DMCC)
               </strong>
-              . Our purpose is to empower individuals to make informed health
-              decisions with clarity and confidence. We are committed to
-              accurate, impartial, and responsible presentation of all
-              information displayed on our platform.
+              , which replaced the Consumer Protection from Unfair Trading
+              Regulations 2008. Our purpose is to empower individuals to make
+              informed health decisions with clarity and confidence. We are
+              committed to accurate, impartial, and responsible presentation of
+              all information displayed on our platform.
             </p>
           </CardContent>
         </Card>
@@ -99,20 +101,25 @@ const FairTradingPolicy = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <CheckCircle className="w-5 h-5 text-primary" />
-              3. Compliance with the Consumer Protection from Unfair Trading
-              Regulations 2008 (CPRs)
+              3. Clear and accurate information
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p>
-              We ensure that all information displayed on our platform is
-              accurate, transparent, and not misleading. Mandatory fees,
-              commercial relationships, and coverage limitations are disclosed
-              clearly. We publish no customer reviews. Where a provider states
-              an overall review score on its own website, we show it with the
-              review platform it names, a link to that page and the date we
-              checked. Our marketing complies with Advertising Standards
-              Authority (ASA) and CMA requirements.
+              We aim to show information that is accurate, clear and not
+              misleading. Mandatory fees, commercial relationships, and coverage
+              limitations are disclosed clearly. {ADVERTISING_AIM}
+            </p>
+            <p className="mt-3">
+              We publish no customer reviews. Some providers state an overall
+              review score on their own website. {SCORE_CHECKS} Read our{" "}
+              <Link
+                to="/review-scores-policy"
+                className="text-primary underline underline-offset-2"
+              >
+                review scores policy
+              </Link>
+              .
             </p>
           </CardContent>
         </Card>
@@ -121,17 +128,16 @@ const FairTradingPolicy = () => {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Scale className="w-5 h-5 text-primary" />
-              4. Compliance with the Digital Markets, Competition and Consumers
-              Act 2024 (DMCC)
+              4. Prices and choices
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p>
-              We provide total price transparency, avoid manipulative design
-              practices, and ensure fair competition. We read prices from
-              provider websites about every 6 hours, and we prohibit parity
-              clauses or MFN terms. Subscription and membership features will
-              include full pre-contract information, clear cancellation
+              Each price includes the mandatory fees we know of, or says what it
+              leaves out. We aim to avoid manipulative design practices. We read
+              prices from provider websites about every 6 hours, and we prohibit
+              parity clauses or MFN terms. Subscription and membership features
+              will include full pre-contract information, clear cancellation
               processes, and renewal reminders.
             </p>
           </CardContent>
@@ -167,8 +173,7 @@ const FairTradingPolicy = () => {
             <p>
               This policy is reviewed annually or whenever legislation or CMA
               guidance changes. We work with legal and regulatory advisers to
-              ensure continuous compliance with UK consumer protection and
-              competition law.
+              help us follow UK consumer protection and competition law.
             </p>
           </CardContent>
         </Card>
