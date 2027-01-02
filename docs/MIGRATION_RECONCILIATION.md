@@ -414,6 +414,18 @@ Before this commit the repository and production held the same 536 versions (md5
   `scripts/sql-tests/run-provider-stated-ratings.sh` now load the final migration and its rollback
   on a throwaway database.
 
+## Update, 2 January 2027: approved 6 hour ratings schedule
+
+- **New migration `20270102131122` provider_ratings_every_6_hours.** Promotes
+  `docs/access-rules-review-2027-01-02-ratings-every-6-hours.sql`, explicitly approved by the
+  owner after deploying `refresh-trustpilot-ratings` version 195, with its executable SQL and
+  rollback unchanged. Moves the cron job `refresh-provider-ratings` from `50 2 * * *` to
+  `52 */6 * * *` and corrects the table comment on `provider_ratings`.
+- **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
+  integration applies it after the commit reaches GitHub; live verification follows separately.
+- **Test input:** `scripts/sql-tests/run-ratings-schedule.sh` now loads the final migration and its
+  rollback on a throwaway database.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

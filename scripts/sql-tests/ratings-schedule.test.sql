@@ -28,7 +28,7 @@ select check_that((select count(*) = 15 and bool_and(private.cron_longest_gap(sc
   'all 15 price sync jobs run every 6 hours');
 select check_that(pg_temp.clashes('50 */6 * * *') like '%soc-cluster-every-5-min%system-health-check%', 'the clash check finds the jobs at minute 50');
 
-\ir ../../docs/access-rules-review-2027-01-02-ratings-every-6-hours.sql
+\ir ../../supabase/migrations/20270102131122_provider_ratings_every_6_hours.sql
 
 select check_that(pg_temp.schedule_of('refresh-provider-ratings') = '52 */6 * * *', 'the ratings job runs at minute 52 of every sixth hour');
 select check_that((select array_agg(s order by s) = array[52, 412, 772, 1132] from pg_temp.starts(pg_temp.schedule_of('refresh-provider-ratings')) s),
@@ -78,7 +78,7 @@ select check_that(pg_temp.verdict('mhc-randox') like 'false%' and pg_temp.verdic
 update cron.job set command = 'select 1' where jobname = 'mhc-randox';
 
 -- Safe to run twice, and the rollback puts everything back.
-\ir ../../docs/access-rules-review-2027-01-02-ratings-every-6-hours.sql
+\ir ../../supabase/migrations/20270102131122_provider_ratings_every_6_hours.sql
 select check_that((select count(*) = 1 from cron.job where jobname = 'refresh-provider-ratings'), 'a second run adds no second job');
 \i :rollback
 select check_that(not exists ((table jobs_before except table cron.job) union all (table cron.job except table jobs_before)), 'the rollback restores every job exactly');

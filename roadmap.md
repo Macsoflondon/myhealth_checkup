@@ -11,7 +11,8 @@
 - [x] Owner confirmed publish and approved `docs/access-rules-review-2027-01-02-provider-stated-ratings.sql` as one new migration; prepared `20270102125200` for the GitHub integration with executable SQL and rollback unchanged and `scripts/sql-tests/run-provider-stated-ratings.sh` pointed at the final file.
 - [x] `20270102125200` is on live: signed-out reads checked, and the 12:54 UTC run on 02/01/2027 stored all four scores.
 - [x] Ratings are read on every run instead of once a day; text, comments and tests updated.
-- [ ] Waiting for the owner: deploy `refresh-trustpilot-ratings`, approve `docs/access-rules-review-2027-01-02-ratings-every-6-hours.sql` (minute 52 of every sixth hour), then publish.
+- [x] Owner deployed `refresh-trustpilot-ratings` (version 195) and approved the 6 hour schedule; prepared `20270102131122` for the GitHub integration with executable SQL and rollback unchanged.
+- [ ] After `20270102131122` reaches live: check the schedule, publish the site, then confirm the first :52 run moves `checked_at` for all four providers.
 
 ## 31 December category toolbar
 

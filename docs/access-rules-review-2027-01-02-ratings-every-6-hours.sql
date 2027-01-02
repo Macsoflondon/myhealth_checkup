@@ -1,4 +1,5 @@
--- DRAFT, not applied. Waiting for the owner's approval.
+-- Approved by the owner on 02/01/2027 as migration 20270102131122.
+-- Final file: supabase/migrations/20270102131122_provider_ratings_every_6_hours.sql.
 -- Tests: scripts/sql-tests/run-ratings-schedule.sh.
 --
 -- Checks the provider-stated ratings once in every 6 hour price sync cycle instead of once a day.
