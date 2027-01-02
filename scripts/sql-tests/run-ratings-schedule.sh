@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks the draft that moves the ratings check into the 6 hour price sync cycle, and its rollback,
+# Checks migration 20270102131122, which moves the ratings check into the 6 hour price sync cycle, and its rollback,
 # against the real health check function and every job schedule the migrations set.
 # Needs a disposable PostgreSQL server; never point it at a real project.
 #   PGHOST=/tmp PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/run-ratings-schedule.sh
@@ -8,12 +8,12 @@ cd "$(dirname "$0")/../.."
 DB="${RATINGS_SCHEDULE_TEST_DB:-ratings_schedule_test}"
 HERE=scripts/sql-tests
 MIGRATIONS=supabase/migrations
-DRAFT=docs/access-rules-review-2027-01-02-ratings-every-6-hours.sql
+MIGRATION=supabase/migrations/20270102131122_provider_ratings_every_6_hours.sql
 ROLLBACK="$(mktemp)"
 psql -qc "drop database if exists ${DB}" -c "create database ${DB}"
 trap 'rm -f "${ROLLBACK}"; psql -qc "drop database if exists ${DB}" >/dev/null 2>&1 || true' EXIT
-# The rollback exactly as written in the draft's comments.
-sed -n '/^-- begin;$/,$p' "${DRAFT}" | sed 's/^-- \{0,1\}//' > "${ROLLBACK}"
+# The rollback exactly as written in the migration's comments.
+sed -n '/^-- begin;$/,$p' "${MIGRATION}" | sed 's/^-- \{0,1\}//' > "${ROLLBACK}"
 
 sql() {
   PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 "$@" >/dev/null
@@ -34,7 +34,7 @@ perl -0777 -ne '
   END {
     print "delete from cron.job where true;\n";
     print "insert into cron.job (jobname, schedule, command) values (\x27$_\x27, \x27$job{$_}\x27, \x27select 1\x27);\n" for sort keys %job;
-  }' "${MIGRATIONS}"/*.sql | sql
+  }' $(ls "${MIGRATIONS}"/*.sql | grep -vF "${MIGRATION}") | sql
 
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -qAt -v ON_ERROR_STOP=1 -v rollback="${ROLLBACK}" -f "${HERE}/ratings-schedule.test.sql" 2>&1 \
