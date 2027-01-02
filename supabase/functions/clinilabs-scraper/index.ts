@@ -4,7 +4,11 @@
  * provenance pipeline (history + change events + safety rails).
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import {
   upsertWithProvenance,
   parseTurnaround,
@@ -20,6 +24,9 @@ import {
   reconcileBiomarkerCount,
   type ParsedBiomarkers,
 } from "../_shared/scrape/biomarkerParsers.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -96,9 +103,10 @@ async function fetchProductBiomarkers(
     await acquireRateToken(PROVIDER_ID, getProviderRateLimit(PROVIDER_ID));
     const res = await fetch(`${SHOPIFY_BASE}/products/${handle}`, {
       headers: { "User-Agent": "MyHealthCheckup/1.0", Accept: "text/html" },
+      signal: AbortSignal.timeout(20_000),
     });
     if (res.ok) {
-      const parsed = parseClinilabsProductPage(await res.text());
+      const parsed = parseClinilabsProductPage(await limitedText(res));
       if (parsed.biomarkers.length > 0) return { ...parsed, source: "page" };
     } else {
       await res.body?.cancel();
@@ -147,17 +155,26 @@ async function fetchShopifyPage(page: number): Promise<ShopifyProduct[]> {
       "User-Agent": "MyHealthCheckup/1.0",
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`Shopify products.json HTTP ${res.status}`);
-  const json = await res.json();
+  const json = JSON.parse(await limitedText(res));
   return json.products || [];
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -318,8 +335,8 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
-    const msg = getErrorMessage(err);
-    console.error("[clinilabs] fatal:", msg);
+    console.error("[clinilabs] fatal:", getErrorMessage(err));
+    const msg = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scraping_jobs")
       .update({ status: "failed", error_message: msg })

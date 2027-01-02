@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, Search } from "lucide-react";
-import { fetchActivity, type ActivityRow } from "@/api/supabase/auditTrail.api";
+import {
+  fetchActivity,
+  type ActivityColumn,
+} from "@/api/supabase/auditTrail.api";
+import { OlderButton } from "@/components/control/older-button";
 import { ReadState } from "@/components/control/read-state";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -23,44 +26,63 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDateTimeYear } from "@/lib/os/format";
+import { usePagedRead, useSettled } from "@/hooks/os/use-paged-read";
+import {
+  actionLabel,
+  RESOURCE_LABELS,
+  resourceLabel,
+} from "@/lib/admin/change-log-labels";
+import { formatDateTimeYear, formatInt } from "@/lib/os/format";
 
-const DAY_OPTIONS = ["1", "3", "7", "30"];
+const DAY_OPTIONS = ["1", "3", "7", "30", "90", "400"];
+const ROWS_A_PAGE = 100;
+const SEARCH_COLUMNS: { value: ActivityColumn; label: string }[] = [
+  { value: "action", label: "Action" },
+  { value: "resource_name", label: "Resource name" },
+  { value: "resource_id", label: "Resource id" },
+  { value: "admin_user_id", label: "Admin id" },
+];
+const RESOURCE_TYPES = Object.entries(RESOURCE_LABELS).sort(([, a], [, b]) =>
+  a.localeCompare(b),
+);
 
 export default function AdminChangeLogPage() {
   const [days, setDays] = useState("7");
   const [search, setSearch] = useState("");
   const [resourceType, setResourceType] = useState<string>("all");
 
-  const listQuery = useQuery({
-    queryKey: ["control", "admin-change-log", days],
-    queryFn: () => fetchActivity(Number(days)),
-    refetchInterval: 60_000,
-  });
-  const types = [
-    ...new Set((listQuery.data?.rows ?? []).map((row) => row.resource_type)),
-  ].sort();
-
-  const matches = (row: ActivityRow): boolean => {
-    if (resourceType !== "all" && row.resource_type !== resourceType)
-      return false;
-    if (!search) return true;
-    const s = search.toLowerCase();
-    return (
-      row.action.toLowerCase().includes(s) ||
-      (row.resource_name ?? "").toLowerCase().includes(s) ||
-      (row.resource_id ?? "").toLowerCase().includes(s) ||
-      (row.admin_user_id ?? "").toLowerCase().includes(s)
-    );
-  };
+  const [column, setColumn] = useState<ActivityColumn>("action");
+  const text = useSettled(search).trim();
+  const log = usePagedRead(
+    [
+      "control",
+      "admin-change-log",
+      days,
+      resourceType,
+      text ? column : null,
+      text,
+    ],
+    (before) =>
+      fetchActivity({
+        days: Number(days),
+        resourceType: resourceType === "all" ? undefined : resourceType,
+        find: text ? { column, text } : undefined,
+        before,
+        limit: ROWS_A_PAGE,
+      }),
+  );
+  const listQuery = log.query;
+  const filtered = resourceType !== "all" || text !== "";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-end gap-2">
         <div className="w-32">
-          <Label className="text-xs">Window</Label>
+          <Label className="text-xs" htmlFor="chg-window">
+            Period
+          </Label>
           <Select value={days} onValueChange={setDays}>
-            <SelectTrigger>
+            <SelectTrigger id="chg-window">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -73,16 +95,38 @@ export default function AdminChangeLogPage() {
           </Select>
         </div>
         <div className="w-48">
-          <Label className="text-xs">Resource type</Label>
+          <Label className="text-xs" htmlFor="chg-type">
+            Resource type
+          </Label>
           <Select value={resourceType} onValueChange={setResourceType}>
-            <SelectTrigger>
+            <SelectTrigger id="chg-type">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All types</SelectItem>
-              {types.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
+              {RESOURCE_TYPES.map(([type, label]) => (
+                <SelectItem key={type} value={type}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="w-40">
+          <Label className="text-xs" htmlFor="chg-column">
+            Search in
+          </Label>
+          <Select
+            value={column}
+            onValueChange={(value) => setColumn(value as ActivityColumn)}
+          >
+            <SelectTrigger id="chg-column">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SEARCH_COLUMNS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -98,32 +142,33 @@ export default function AdminChangeLogPage() {
               id="chg-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Action, resource, admin id…"
+              maxLength={80}
+              placeholder={
+                column === "admin_user_id" ? "The whole admin id" : "Search"
+              }
               className="pl-9"
             />
           </div>
         </div>
-        <Button
+        <BusyButton
           variant="outline"
-          disabled={listQuery.isFetching}
+          busy={listQuery.isFetching}
           onClick={() => void listQuery.refetch()}
         >
           <RefreshCw className="mr-2 h-4 w-4" />
           Refresh
-        </Button>
+        </BusyButton>
       </div>
 
       <Card variant="outlined" className="p-4">
         <ReadState query={listQuery} what="The change log" rows={8}>
           {({ total, rows }) => {
-            const filtered = rows.filter(matches);
             return (
               <>
                 <p className="mb-3 text-xs text-muted-foreground">
-                  {filtered.length} shown.{" "}
-                  {total > rows.length
-                    ? `The newest ${rows.length} of ${total} actions in this period are read.`
-                    : `${total} actions in this period.`}
+                  {listQuery.isPlaceholderData
+                    ? "Reading the actions that match."
+                    : `${formatInt(rows.length)} of ${formatInt(Math.max(total, rows.length))} actions listed, newest first.`}
                 </p>
                 <Table>
                   <TableHeader>
@@ -137,7 +182,7 @@ export default function AdminChangeLogPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filtered.map((row) => (
+                    {rows.map((row) => (
                       <TableRow key={row.id}>
                         <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                           {formatDateTimeYear(row.created_at)}
@@ -148,11 +193,16 @@ export default function AdminChangeLogPage() {
                             : "system"}
                         </TableCell>
                         <TableCell className="text-sm text-foreground">
-                          {row.action}
+                          {actionLabel(row.action) ?? row.action}
+                          {actionLabel(row.action) && (
+                            <div className="break-all font-mono text-xs text-muted-foreground">
+                              {row.action}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-sm">
                           <div className="text-foreground">
-                            {row.resource_type}
+                            {resourceLabel(row.resource_type)}
                           </div>
                           <div className="text-xs text-muted-foreground">
                             {row.resource_name ?? row.resource_id ?? "–"}
@@ -163,6 +213,8 @@ export default function AdminChangeLogPage() {
                             <Badge className="bg-error text-error-foreground">
                               Failed
                             </Badge>
+                          ) : row.success === null ? (
+                            <Badge variant="secondary">Not recorded</Badge>
                           ) : (
                             <Badge className="bg-primary-container text-primary-on-container">
                               OK
@@ -211,20 +263,30 @@ export default function AdminChangeLogPage() {
                         </TableCell>
                       </TableRow>
                     ))}
-                    {filtered.length === 0 && (
+                    {rows.length === 0 && (
                       <TableRow>
                         <TableCell
                           colSpan={6}
                           className="py-8 text-center text-muted-foreground"
                         >
-                          {rows.length === 0
-                            ? "No admin action was logged in this period."
-                            : "No action matches these filters."}
+                          {filtered
+                            ? "No action matches these filters."
+                            : "No admin action was logged in this period."}
                         </TableCell>
                       </TableRow>
                     )}
                   </TableBody>
                 </Table>
+                <div className="mt-3">
+                  <OlderButton
+                    shown={rows.length}
+                    total={total}
+                    noun="actions"
+                    hasOlder={log.hasOlder}
+                    loading={log.loadingOlder}
+                    onOlder={log.loadOlder}
+                  />
+                </div>
               </>
             );
           }}

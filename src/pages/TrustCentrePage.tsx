@@ -35,12 +35,11 @@ const TrustCentrePage = () => {
             <p className="text-sm text-muted-foreground">
               This page is maintained by YOURHEALTH CHECKUP LTD to answer common
               security and privacy questions about YourHealth Checkup. It
-              describes controls currently in place and is editable project
-              content — it is not an independent certification or attestation.
-              Lovable provides the underlying hosting platform; certain
-              platform-level capabilities are noted below, but the controls
-              described here remain the responsibility of YOURHEALTH CHECKUP
-              LTD.
+              describes controls currently in place. It is our own account, not
+              an independent certification or attestation. Lovable provides the
+              underlying hosting platform; certain platform-level capabilities
+              are noted below, but the controls described here remain the
+              responsibility of YOURHEALTH CHECKUP LTD.
             </p>
 
             <div className="grid md:grid-cols-2 gap-6">
@@ -93,10 +92,9 @@ const TrustCentrePage = () => {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
-                  We collect the minimum data needed to run the comparison
-                  service: name, email, phone number (optional), and saved
-                  tests/providers. Your account does not store test results,
-                  biomarker readings or health scores yet.
+                  Our forms take your name, your email address, your message
+                  and, if you give it, your phone number. Your account does not
+                  store test results, biomarker readings or health scores yet.
                 </CardContent>
               </Card>
 
@@ -172,9 +170,8 @@ const TrustCentrePage = () => {
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground space-y-2">
                 <p>
-                  {DATA_LAWS}
-                  Provider listings are restricted to UKAS-accredited
-                  laboratories and CQC-regulated clinics where applicable — see{" "}
+                  {DATA_LAWS} We record what the UKAS and CQC public registers
+                  show for each provider. See{" "}
                   <Link to="/how-we-rank" className="underline">
                     How we rank
                   </Link>{" "}

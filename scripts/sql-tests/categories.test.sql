@@ -64,6 +64,16 @@ insert into provider_tests (id, provider_id, test_name, url, category) values
 select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000013') = 'vitamins / Vitamins & Minerals', 'a new test follows the rule for its section');
 select pg_temp.check(pg_temp.open('00000000-0000-4000-8000-000000000013') ->> 'decided_by' = 'rule', 'a test placed by a rule still waits for an admin');
 
+-- Two providers can use one path: a decision is for its own provider.
+insert into test_category_decisions (provider_id, product_key, canonical_category, reason) values ('clinilabs', '/products/shared-path', 'heart', 'test');
+insert into provider_tests (id, provider_id, test_name, url) values
+  ('00000000-0000-4000-8000-000000000014', 'medichecks', 'Shared Path Test', 'https://www.medichecks.com/products/shared-path');
+select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000014') = 'general-health / General Health', 'a decision for one provider does not place another provider''s test on the same path');
+delete from provider_tests where id = '00000000-0000-4000-8000-000000000014';
+delete from test_category_decisions where product_key = '/products/shared-path';
+update provider_tests set test_name = 'Thyroid Check' where id = '00000000-0000-4000-8000-000000000004';
+select pg_temp.check(not exists (select 1 from category_test_mapping where provider_test_id = '00000000-0000-4000-8000-000000000004' and source = 'crawl'), 'a test no longer listed gains no taxonomy link');
+
 -- A sync run over confirmed tests.
 update provider_tests set category = 'Single Marker', price = 41, canonical_category = 'sexual-health' where id = '00000000-0000-4000-8000-000000000001';
 select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000001') = 'general-health / General Health', 'a sync cannot move or relabel a confirmed test');
@@ -103,6 +113,8 @@ select pg_temp.check((select t ->> 'id' = '00000000-0000-4000-8000-000000000003'
 select pg_temp.check((admin_category_review('%') ->> 'matching')::int = 0, 'a search is plain text, not a pattern');
 delete from test_category_decisions where provider_id = 'randox' and product_key = '/en-gb/product/home/new-iron';
 select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000013') = 'vitamins / Vitamins & Minerals' and pg_temp.open('00000000-0000-4000-8000-000000000013') ->> 'decided_by' = 'none', 'without its decision a test keeps its page and waits for an admin');
+update provider_tests set canonical_category = 'made-up' where id = '00000000-0000-4000-8000-000000000013';
+select pg_temp.check(pg_temp.page('00000000-0000-4000-8000-000000000013') = 'vitamins / Vitamins & Minerals', 'an unknown category leaves it on the page it had');
 select pg_temp.check(pg_temp.raises($$select admin_confirm_test_categories('[]')$$, '22023') and pg_temp.raises($$select admin_confirm_test_categories('{}')$$, '22023') and pg_temp.raises($$select admin_confirm_test_categories(null)$$, '22023'), 'an empty request is refused');
 
 -- Even with the trigger off, a listed test cannot be stored without a page.
@@ -112,6 +124,24 @@ select pg_temp.check(pg_temp.raises($$update provider_tests set canonical_catego
 update provider_tests set canonical_category = 'heart' where id = '00000000-0000-4000-8000-000000000001';
 alter table provider_tests enable trigger trg_provider_tests_autoset_canonical;
 select pg_temp.check(pg_temp.open('00000000-0000-4000-8000-000000000001') @> '{"current":"heart","proposed":"general-health","decided_by":"confirmed"}', 'a test that disagrees with the rules is listed with its old and new page');
+
+-- A section nobody wrote a rule for is found behind 200 newer tests.
+insert into provider_tests (provider_id, test_name, source_section, canonical_category, url, created_at)
+  select 'clinilabs', 'Newer ' || n, 'crowded-section', 'heart', 'https://www.clinilabs.co.uk/products/newer-' || n, now() + interval '1 day' from generate_series(1, 201) n;
+insert into provider_tests (provider_id, test_name, source_section, canonical_category, url, created_at)
+  values ('randox', 'Oldest', 'forgotten-section', 'heart', 'https://randoxhealth.com/en-GB/product/home/oldest', now() - interval '9 days');
+-- A test with no section at all is open too, and names no section to write a rule for.
+insert into provider_tests (provider_id, test_name, source_section, canonical_category, url, created_at)
+  values ('randox', 'Sectionless', null, 'heart', 'https://randoxhealth.com/en-GB/product/home/sectionless', now() - interval '9 days'),
+         ('randox', 'Sectionless two', '', 'heart', 'https://randoxhealth.com/en-GB/product/home/sectionless-two', now() - interval '9 days');
+create temp table reviewed as select admin_category_review() as r;
+select pg_temp.check((select jsonb_array_length(r -> 'tests') = 200 and not exists (select 1 from jsonb_array_elements(r -> 'tests') t where t ->> 'test_name' = 'Oldest') from reviewed), 'the list stops at 200 tests');
+select pg_temp.check((select r -> 'sections_without_rule' @> '[{"provider_id":"randox","source_section":"forgotten-section","tests":1,"example":"Oldest"},{"provider_id":"clinilabs","source_section":"crowded-section","tests":201}]' from reviewed), 'the sections with no rule are counted over every open test');
+select pg_temp.check((select not exists (select 1 from jsonb_array_elements(r -> 'sections_without_rule') n join provider_section_category_map m on m.provider_id = n ->> 'provider_id' and m.source_section = n ->> 'source_section') from reviewed), 'a section with a rule is not among them');
+select pg_temp.check((select (r ->> 'open')::int >= 204 and not exists (select 1 from jsonb_array_elements(r -> 'sections_without_rule') n where coalesce(n ->> 'source_section', '') = '') from reviewed), 'and neither is a test with no section');
+select pg_temp.check(admin_category_review('nothing like this') -> 'sections_without_rule' = (select r -> 'sections_without_rule' from reviewed), 'and do not depend on the search');
+select pg_temp.check((admin_category_review('Randox Health') ->> 'matching')::int = (select count(*) from provider_tests where provider_id = 'randox' and is_active) and (admin_category_review('medichecks') ->> 'matching')::int > 0, 'a search finds a provider by its name, and by its id when it has no name');
+delete from provider_tests where source_section in ('crowded-section', 'forgotten-section') or test_name like 'Sectionless%';
 
 -- Who may do what.
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-9000-000000000001","aal":"aal1"}', false);

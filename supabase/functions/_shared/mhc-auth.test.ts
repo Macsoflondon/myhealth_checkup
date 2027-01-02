@@ -10,6 +10,8 @@ import {
   constantTimeEqual,
   createMhcSyncSecretCheck,
   type MhcRpcClient,
+  syncRefusal,
+  withPriceSyncFreeze,
 } from "./mhc-auth.ts";
 
 const SECRET = "test-only-not-a-real-secret-0123456789";
@@ -161,4 +163,64 @@ Deno.test("concurrent first requests share one Vault read", async () => {
   );
   assert(results.every((r) => r.ok));
   assertEquals(calls.length, 1);
+});
+
+Deno.test(
+  "a Vault fault answers 503, a wrong secret 401, each in one sentence",
+  async () => {
+    assertEquals(syncRefusal({ ok: true, source: "vault" }), null);
+    for (const [reason, status, error] of [
+      ["not_configured", 503, "The sync secret could not be read from Vault."],
+      ["mismatch", 401, "The sync secret is missing or wrong."],
+      [
+        "frozen",
+        423,
+        "An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.",
+      ],
+    ] as const) {
+      const answer = syncRefusal({ ok: false, reason });
+      assertEquals([answer?.status, await answer?.json()], [status, { error }]);
+    }
+  },
+);
+
+Deno.test(
+  "a frozen sync does not run, and an unread freeze stops nothing",
+  async () => {
+    const run = async (freeze: Reply, secret = SECRET) => {
+      const { db, calls } = fakeDb({ data: SECRET, error: null }, freeze);
+      const { log, lines } = capture();
+      const check = withPriceSyncFreeze(createMhcSyncSecretCheck({ log }), log);
+      return { result: await check(hdr(secret), db, "t"), calls, lines };
+    };
+    const ok = { ok: true, source: "vault" } as const;
+    const frozen = await run({ data: true, error: null });
+    assertEquals(frozen.result, { ok: false, reason: "frozen" });
+    assertEquals(frozen.calls, ["mhc_sync_secret", "price_syncs_frozen"]);
+    assertEquals((await run({ data: false, error: null })).result, ok);
+    // Not there yet, or down: the sync carries on and says so in its log.
+    for (const fault of [
+      { data: null, error: { message: "function does not exist" } },
+      new Error("network"),
+    ] as Reply[]) {
+      const { result, lines } = await run(fault);
+      assertEquals(result, ok);
+      assert(lines.some((line) => line.includes("freeze could not be read")));
+    }
+    // A stranger is refused first, and learns nothing about a freeze.
+    const stranger = await run({ data: true, error: null }, "wrong");
+    assertEquals(stranger.result, { ok: false, reason: "mismatch" });
+    assertEquals(stranger.calls, ["mhc_sync_secret"]);
+  },
+);
+
+Deno.test("a release counts from the next run", async () => {
+  const { db } = fakeDb(
+    { data: SECRET, error: null },
+    { data: true, error: null },
+    { data: false, error: null },
+  );
+  const check = withPriceSyncFreeze(createMhcSyncSecretCheck(), capture().log);
+  assertEquals((await check(hdr(SECRET), db, "t")).ok, false);
+  assertEquals((await check(hdr(SECRET), db, "t")).ok, true);
 });

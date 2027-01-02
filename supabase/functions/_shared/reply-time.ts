@@ -20,7 +20,11 @@ export const DATA_REQUEST_LIMIT =
  */
 export const DATA_COMPLAINT_LIMIT = "within 30 days of receiving it";
 
-/** public/llms.txt with its complaints line brought up to date. */
+/**
+ * llms.txt with its complaints line brought up to date. The /llms.txt route
+ * answers with this, and reply-time.test.tsx keeps the line in
+ * src/discovery/llms.txt the same.
+ */
 export function withReplyTimeLine(llms: string): string {
   return llms.replace(
     /^- \[Feedback and complaints\].*$/m,

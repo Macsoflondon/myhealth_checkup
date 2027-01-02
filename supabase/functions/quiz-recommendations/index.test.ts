@@ -1,30 +1,43 @@
-// The retired function answers 410 and reads or writes nothing, even with
-// the service key. Needs no network.
+// The retired function answers 410 and asks no AI service. Needs no network.
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
-import {
-  SERVICE_KEY,
-  withFakeSupabase,
-} from "../_shared/testing/admin-scenarios.ts";
 
 const handler = await captureHandler(() => import("./index.ts"));
 
+const ask = (method: string, body?: string) =>
+  handler(
+    new Request("https://test.local/quiz-recommendations", {
+      method,
+      headers: {
+        Authorization: "Bearer any",
+        "content-type": "application/json",
+      },
+      body,
+    }),
+  );
+
 Deno.test(
-  "quiz-recommendations is retired: 410 and no database work",
+  "quiz-recommendations: a signed-in call is refused and sends nothing",
   async () => {
-    let status = 0;
-    await withFakeSupabase({}, async (work) => {
-      const response = await handler(
-        new Request("https://test.local/quiz-recommendations", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${SERVICE_KEY}` },
-          body: "{}",
-        }),
-      );
-      status = response.status;
-      assertEquals(typeof (await response.json()).error, "string");
-      assertEquals(work, []);
-    });
-    assertEquals(status, 410);
+    const original = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = () => {
+      requests++;
+      return Promise.resolve(Response.json({}));
+    };
+    try {
+      for (const body of ['{"goal":"energy"}', "not json"]) {
+        const response = await ask("POST", body);
+        assertEquals(response.status, 410);
+        assertEquals(typeof (await response.json()).error, "string");
+      }
+      assertEquals(requests, 0);
+    } finally {
+      globalThis.fetch = original;
+    }
   },
 );
+
+Deno.test("quiz-recommendations: a preflight request is answered", async () => {
+  assertEquals((await ask("OPTIONS")).status, 200);
+});

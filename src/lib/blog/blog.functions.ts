@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { BlogArticle } from "@/types/blog.types";
-import { decodeEntities } from "./decode-entities";
+import { readListedArticles } from "./listed-articles";
 
 /**
  * Public read of aggregated provider blog posts. Uses the publishable key so
@@ -14,7 +14,8 @@ export const getAggregatedBlogArticles = createServerFn({
   const url = process.env["SUPABASE_URL"];
   const key =
     process.env["SUPABASE_PUBLISHABLE_KEY"] ?? process.env["SUPABASE_ANON_KEY"];
-  if (!url || !key) return [];
+  // An empty list would read as "no articles" and be kept for half an hour.
+  if (!url || !key) throw new Error("The articles cannot be read: not set up");
 
   const supabasePublic = createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -33,24 +34,5 @@ export const getAggregatedBlogArticles = createServerFn({
     },
   });
 
-  const { data, error } = await supabasePublic
-    .from("provider_blog_posts")
-    .select(
-      "title, excerpt, url, image_url, provider_name, category, published_at, last_seen_at",
-    )
-    .order("published_at", { ascending: false })
-    .limit(500);
-
-  if (error || !data) return [];
-
-  return data.map((row) => ({
-    title: decodeEntities(row.title),
-    excerpt: decodeEntities(row.excerpt),
-    url: row.url,
-    image: row.image_url ?? "",
-    provider: row.provider_name,
-    category: row.category,
-    date: row.published_at,
-    checkedAt: row.last_seen_at,
-  }));
+  return readListedArticles(supabasePublic);
 });

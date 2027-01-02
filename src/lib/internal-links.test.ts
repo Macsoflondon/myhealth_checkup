@@ -82,7 +82,7 @@ describe("internal-links", () => {
     expect(groups.map((g) => g.title)).toEqual([
       "Related test categories",
       "Compare side by side",
-      "Other accredited providers",
+      "Other providers",
     ]);
   });
 });

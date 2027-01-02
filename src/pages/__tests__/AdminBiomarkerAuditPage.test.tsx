@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -7,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderControl } from "@/test/render-control";
 import { summariseComparison } from "@/lib/admin/biomarker-comparison";
 
 const api = vi.hoisted(() => ({
@@ -142,6 +144,8 @@ describe("Biomarker audit tab", () => {
     show();
 
     expect(await screen.findByText("140 of 163")).toBeVisible();
+    // Some of these pages do give a list: the library does not know a name.
+    expect(screen.getByText("Tests not compared (2)")).toBeVisible();
     expect(screen.getByText("Magnesium").tagName).toBe("STRONG");
     expect(screen.getByText("Urea").tagName).toBe("STRONG");
     fireEvent.click(
@@ -191,5 +195,22 @@ describe("Biomarker audit tab", () => {
       "permission denied",
     );
     expect(screen.queryByText("None yet")).toBeNull();
+  });
+
+  it("keeps the figures, and says they are old, when a refresh fails", async () => {
+    api.audit.mockResolvedValueOnce({
+      ...summariseComparison(["medical-diagnosis"], []),
+      currentLists: new Map(),
+    });
+    const { client } = renderControl(<AdminBiomarkerAuditPage />);
+    expect(await screen.findByText("None yet")).toBeVisible();
+    api.audit.mockRejectedValue(new Error("timeout"));
+    await act(() =>
+      client.invalidateQueries({ queryKey: ["control", "biomarker-audit"] }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /The refresh at .* failed, so these figures are from/,
+    );
+    expect(screen.getByText("None yet")).toBeVisible();
   });
 });

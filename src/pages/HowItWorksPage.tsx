@@ -16,7 +16,7 @@ const HowItWorksPage = () => {
         <PageBanner
           title="How It"
           accent="Works"
-          subtitle="Our simple process makes health testing convenient and accessible. From choosing your test to receiving your results — typically within a few days."
+          subtitle="Compare tests here, then book with the provider you choose. The provider takes your sample and sends your results."
         />
 
         <HowItWorks />
@@ -35,9 +35,10 @@ const HowItWorksPage = () => {
                     How accurate are the tests?
                   </h3>
                   <p className="text-brand-navy">
-                    All the laboratories we list are UKAS-accredited and use the
-                    same equipment and standards as NHS laboratories, ensuring
-                    hospital-grade accuracy.
+                    Accuracy depends on the laboratory and on the sample. UKAS
+                    assesses medical laboratories against ISO 15189. A test
+                    shows a UKAS badge where we hold the register reference for
+                    the laboratory that analyses it.
                   </p>
                 </div>
 
@@ -46,8 +47,8 @@ const HowItWorksPage = () => {
                     Do I need a doctor's referral?
                   </h3>
                   <p className="text-muted-foreground">
-                    No referral needed. You can book any test directly through
-                    our platform and get tested at your convenience.
+                    You can book the tests we list without a referral. You book
+                    with the provider, on its own website.
                   </p>
                 </div>
 
@@ -56,8 +57,8 @@ const HowItWorksPage = () => {
                     How long do results take?
                   </h3>
                   <p className="text-muted-foreground">
-                    Most results are available within 2–5 working days,
-                    depending on the test and provider.
+                    It depends on the test and the provider. Each test shows the
+                    result time its provider states.
                   </p>
                 </div>
 

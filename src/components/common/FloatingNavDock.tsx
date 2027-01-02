@@ -2,6 +2,11 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "@/lib/router-compat";
 import { Home, ArrowLeft, ArrowUp } from "lucide-react";
 
+/** Stands on the comparison tray while it is open: the dock is above it in the
+ *  stack and would cover its Compare button. */
+const ABOVE_TRAY =
+  "bottom-[calc(1rem+var(--compare-tray-h,0px))] sm:bottom-[calc(1.5rem+var(--compare-tray-h,0px))]";
+
 const FloatingNavDock = () => {
   const [showTop, setShowTop] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -35,12 +40,14 @@ const FloatingNavDock = () => {
     return (
       <button
         onClick={scrollToTop}
-        className={`group/btn fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[60] !h-11 !w-11 sm:!h-9 sm:!w-9 rounded-lg border-2 border-[#e70d69] text-[#e70d69] bg-white/90 backdrop-blur-xs shadow-md flex items-center justify-center transition-all duration-500 hover:bg-[#e70d69] hover:text-white hover:scale-110 ${
+        className={`group/btn fixed ${ABOVE_TRAY} right-3 sm:right-6 z-[60] !h-11 !w-11 sm:!h-9 sm:!w-9 rounded-lg border-2 border-[#e70d69] text-[#e70d69] bg-white/90 backdrop-blur-xs shadow-md flex items-center justify-center transition-all duration-500 hover:bg-[#e70d69] hover:text-white hover:scale-110 ${
           showTop
             ? "opacity-100 translate-y-0"
             : "opacity-0 translate-y-4 pointer-events-none"
         }`}
         aria-label="Back to top"
+        // Out of the tab order while it cannot be seen.
+        inert={!showTop}
       >
         <span className={labelBase}>Top</span>
         <ArrowUp className="h-4 w-4" />
@@ -50,12 +57,13 @@ const FloatingNavDock = () => {
 
   return (
     <div
-      className={`fixed bottom-4 right-3 sm:bottom-6 sm:right-6 z-[60] flex flex-col items-center gap-1.5 sm:gap-2 transition-all duration-500 ease-out ${
+      className={`fixed ${ABOVE_TRAY} right-3 sm:right-6 z-[60] flex flex-col items-center gap-1.5 sm:gap-2 transition-all duration-500 ease-out ${
         mounted ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
       }`}
     >
       {/* Top button - appears when scrolled */}
       <div
+        inert={!showTop}
         className={`transition-all duration-300 ${
           showTop
             ? "opacity-100 scale-100"

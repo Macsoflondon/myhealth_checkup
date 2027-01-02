@@ -102,6 +102,64 @@ describe("the secret scan", () => {
     expect(clean.output).toContain("ripgrep is not installed");
   });
 
+  it("names the file and line of a key, and never prints it", () => {
+    for (const path of [process.env["PATH"] ?? "", pathWithoutRipgrep()]) {
+      const { output } = scan(folder(PLANTED), path);
+      expect(output).toContain("src/resend.ts:1");
+      // Each planted key holds one of these.
+      expect(output).not.toMatch(/abcdef|ABCDEF/);
+    }
+  });
+
+  it("prints no key when the search broke off after it found one", () => {
+    const bin = mkdtempSync(join(tmpdir(), "secret-scan-rg-"));
+    made.push(bin);
+    const key = PLANTED[".lovable/notes.md"]!;
+    writeFileSync(
+      join(bin, "rg"),
+      `#!/bin/sh\necho 'src/a.ts:7:const k = "${key}"'\nexit 2\n`,
+      { mode: 0o755 },
+    );
+    const { status, output } = scan(
+      folder(HARMLESS),
+      `${bin}${delimiter}${process.env["PATH"]}`,
+    );
+    expect(status).toBe(2);
+    expect(output).toContain("src/a.ts:7");
+    expect(output).not.toContain(key);
+  });
+
+  it("lets the publishable key pass, and nothing beside it or in its place", () => {
+    const jwt = (role: string) =>
+      [{ alg: "HS256" }, { iss: "supabase", role }, { made: "up, not signed" }]
+        .map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
+        .join(".");
+    const env = (key: string) => `VITE_SUPABASE_PUBLISHABLE_KEY="${key}"`;
+    const anon = jwt("anon");
+    expect(scan(folder({ ".env": env(anon), "src/a.ts": anon })).status).toBe(
+      0,
+    );
+    const beside = scan(
+      folder({
+        ".env": env(anon),
+        "src/a.ts": `["${anon}", "${PLANTED[".lovable/notes.md"]}"]`,
+      }),
+    );
+    expect(beside.status).toBe(1);
+    expect(beside.output).toContain("src/a.ts:1");
+    for (const key of [jwt("service_role"), PLANTED[".lovable/notes.md"]!]) {
+      const { status, output } = scan(folder({ ".env": env(key) }));
+      expect(status).toBe(1);
+      expect(output).toContain(".env:1");
+    }
+  });
+
+  it("reads a folder whose .env names no key", () => {
+    const { status, output } = scan(folder({ ".env": "OTHER=1" }));
+    expect(output).toContain("OK: no secret patterns matched");
+    expect(status).toBe(0);
+  });
+
   it("fails when it cannot search at all", () => {
     const bin = mkdtempSync(join(tmpdir(), "secret-scan-empty-"));
     made.push(bin);

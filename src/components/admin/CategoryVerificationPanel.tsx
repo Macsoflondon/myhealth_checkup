@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { csvSafeCell } from "@/lib/csv-safe";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getProviderName } from "@/constants/providers";
 import { readAll } from "@/api/supabase/read-all";
@@ -270,10 +270,10 @@ export const CategoryVerificationPanel = () => {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CardTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5" />
-            Category Mapping Verification
+            Cards on category pages
           </CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
+            <BusyButton
               size="sm"
               variant="outline"
               onClick={exportCsv}
@@ -281,8 +281,8 @@ export const CategoryVerificationPanel = () => {
             >
               <Download className="h-4 w-4" />
               <span className="ml-2">CSV ({mismatches.length})</span>
-            </Button>
-            <Button
+            </BusyButton>
+            <BusyButton
               size="sm"
               variant="outline"
               onClick={exportJson}
@@ -290,12 +290,12 @@ export const CategoryVerificationPanel = () => {
             >
               <Download className="h-4 w-4" />
               <span className="ml-2">JSON</span>
-            </Button>
-            <Button
+            </BusyButton>
+            <BusyButton
               size="sm"
               variant="outline"
               onClick={run}
-              disabled={loading}
+              busy={loading}
             >
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,13 +303,12 @@ export const CategoryVerificationPanel = () => {
                 <RefreshCw className="h-4 w-4" />
               )}
               <span className="ml-2">Re-check</span>
-            </Button>
+            </BusyButton>
           </div>
         </div>
         <p className="text-sm text-muted-foreground">
-          Confirms every active provider_tests row resolves to a canonical
-          category and has a real URL + image so the CTA, card and link render
-          on the matching category page.
+          Checks that every listed test has a category page, a web address and a
+          picture, so its card and link show on that page.
         </p>
       </CardHeader>
       {error && (
@@ -353,19 +352,19 @@ export const CategoryVerificationPanel = () => {
                 <Badge
                   variant={s.canonical_category ? "default" : "destructive"}
                 >
-                  {s.canonical_category ?? "UNMAPPED"}
+                  {s.canonical_category
+                    ? s.canonical_category.replace(/-/g, " ")
+                    : "No category page"}
                 </Badge>
-                <span className="text-muted-foreground">{s.total} total</span>
+                <span className="text-muted-foreground">
+                  {s.total} {s.total === 1 ? "test" : "tests"}
+                </span>
               </div>
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                <span>
-                  URL {s.with_url}/{s.total}
-                </span>
-                <span>
-                  Image {s.with_image}/{s.total}
-                </span>
+                <span>With a link: {s.with_url}</span>
+                <span>With a picture: {s.with_image}</span>
                 <span className="font-medium text-foreground">
-                  Renderable {s.renderable}
+                  Complete: {s.renderable}
                 </span>
               </div>
             </div>
@@ -385,9 +384,9 @@ export const CategoryVerificationPanel = () => {
               <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                 {i.sample.map((s) => (
                   <li key={s.id}>
-                    <code>{s.provider_id}</code> · {s.test_name}
-                    {s.source_section ? ` · section=${s.source_section}` : ""}
-                    {s.category ? ` · category=${s.category}` : ""}
+                    {getProviderName(s.provider_id)}: {s.test_name}
+                    {s.source_section ? `. Section: ${s.source_section}` : ""}
+                    {s.category ? `. Category: ${s.category}` : ""}
                   </li>
                 ))}
               </ul>

@@ -1,12 +1,15 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
 import {
-  lolaPanelBiomarkers,
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
+import {
   lolaPriceModel,
   lolaCollectionFields,
-  lolaTurnaround,
 } from "../_shared/scrape/lola-catalogue.ts";
+import { lolaPanelBiomarkers, lolaTurnaround } from "./typed-facts.ts";
 import {
   parseTurnaround,
   upsertWithProvenance,
@@ -125,11 +128,12 @@ async function fetchLolaCollectionProducts(): Promise<any[]> {
         "Mozilla/5.0 (compatible; LovableBot/1.0; +https://lovable.dev)",
       Accept: "application/json,text/plain,*/*",
     },
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!response.ok)
     throw new Error(`Lola collection fetch failed: ${response.status}`);
-  const data = await response.json();
+  const data = JSON.parse(await limitedText(response));
   return Array.isArray(data?.products) ? data.products : [];
 }
 
@@ -213,6 +217,9 @@ import {
   firecrawlMap,
   runInChunks,
 } from "../_shared/firecrawl-helpers.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 /**
  * Lola Health is a phlebotomy service: blood panels are collected by a nurse
@@ -240,11 +247,19 @@ async function mapLola(apiKey: string): Promise<string[]> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
   const _serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${_serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${_serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -509,7 +524,6 @@ Deno.serve(async (req) => {
         ...lolaCollectionFields(title, slug, priceModel),
         clinic_phlebotomy_cost: priceModel?.clinic_phlebotomy_cost ?? 0,
         home_phlebotomy_cost: priceModel?.home_phlebotomy_cost ?? 0,
-        total_expected_cost: priceModel?.total_expected_cost ?? price,
         turnaround_raw: turnaroundRaw,
         scraped_at: new Date().toISOString(),
         url_verified: true,
@@ -598,7 +612,6 @@ Deno.serve(async (req) => {
               base_price: row.base_price,
               clinic_phlebotomy_cost: row.clinic_phlebotomy_cost,
               home_phlebotomy_cost: row.home_phlebotomy_cost,
-              total_expected_cost: row.total_expected_cost,
               was_price: row.original_price ?? null,
               turnaround_days_text: row.turnaround_raw,
             })
@@ -644,8 +657,8 @@ Deno.serve(async (req) => {
       },
     );
   } catch (error) {
-    const errMsg = getErrorMessage(error);
-    console.error("Lola Health scraper error:", errMsg);
+    console.error("Lola Health scraper error:", getErrorMessage(error));
+    const errMsg = GENERIC_ERROR_MESSAGE;
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

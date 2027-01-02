@@ -15,6 +15,7 @@ export interface ProviderTestCardData {
   measurement_type?: string | null;
   who_should_test?: string | null;
   biomarker_count?: number | null;
+  count_label?: string | null;
   is_popular?: boolean | null;
   url?: string | null;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
@@ -33,10 +34,6 @@ export interface ProviderTestCardData {
   onCompareToggle?: () => void;
   is_addon?: boolean | null;
   purchase_notes?: string | null;
-  /** Real accreditation flags recorded against the row's lab. */
-  lab_ukas_accredited?: boolean | null;
-  lab_cqc_regulated?: boolean | null;
-  lab_iso15189?: boolean | null;
   /** Provider-verbatim sections captured from the provider's own test page. */
   what_is_tested?: string | null;
   preparation_notes?: string | null;

@@ -10,7 +10,6 @@ import {
   fetchCronOverview,
   fetchWebVitalsSummary,
 } from "@/api/supabase/control.api";
-import { fetchBiomarkerGaps } from "@/api/supabase/biomarkerAudit.api";
 
 const SECOND = 1_000;
 const MINUTE = 60 * SECOND;
@@ -75,17 +74,10 @@ export const usePriceChanges = (days: number) =>
     ...live(5 * MINUTE),
   });
 
-/** The routes with the most poor page loads. Summarised by whole days. */
+/** Every measure of the 40 busiest pages, most poor loads first, by whole days. */
 export const useWebVitals = (days: number) =>
   useQuery({
     queryKey: ["control", "web-vitals", days],
     queryFn: () => fetchWebVitalsSummary(days, 40),
     ...live(5 * MINUTE),
-  });
-
-export const useBiomarkerGaps = () =>
-  useQuery({
-    queryKey: ["control", "biomarker-gaps"],
-    queryFn: fetchBiomarkerGaps,
-    staleTime: MINUTE,
   });

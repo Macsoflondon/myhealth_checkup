@@ -7,15 +7,16 @@
  * cards.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { logger } from "@/lib/logger";
 import { baseTestId } from "@/lib/collectionVariants";
 import { isUuid } from "@/lib/is-uuid";
 import { publicCatalogueRead } from "@/services/public-catalogue-memo";
 
 /** Hand-picked comparisons hold at most five tests; only listing-sized sets are memoised. */
 const MEMO_MIN_IDS = 6;
+/** Ids in one request. All of them in one address can be refused as too long. */
+const IDS_PER_READ = 200;
 const NO_DETAILS: TestDetailsMap = {};
 
 interface TestDetails {
@@ -39,14 +40,22 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
       if (sortedIds.length === 0) return {};
 
       const load = async (): Promise<TestDetailsMap> => {
-        const { data: rows, error } = await supabase
-          .from("provider_tests")
-          .select("id, description, biomarkers_list")
-          .in("id", sortedIds);
-        if (error) throw error;
+        const batches: string[][] = [];
+        for (let i = 0; i < sortedIds.length; i += IDS_PER_READ)
+          batches.push(sortedIds.slice(i, i + IDS_PER_READ));
+        const rows = await Promise.all(
+          batches.map(async (batch) => {
+            const { data, error } = await supabase
+              .from("provider_tests")
+              .select("id, description, biomarkers_list")
+              .in("id", batch);
+            if (error) throw error;
+            return data ?? [];
+          }),
+        );
 
         const map: TestDetailsMap = {};
-        for (const row of rows ?? []) {
+        for (const row of rows.flat()) {
           map[row.id] = {
             description:
               typeof row.description === "string" ? row.description : null,
@@ -56,24 +65,26 @@ export function testDetailsQueryOptions(ids: readonly string[]) {
         return map;
       };
 
-      try {
-        // Public catalogue prose: on the server a listing's details are read
-        // once per five minutes, not once per request. A failure is not cached.
-        return sortedIds.length >= MEMO_MIN_IDS
-          ? await publicCatalogueRead(
-              `test-details:${sortedIds.join(",")}`,
-              load,
-              { shared: true },
-            )
-          : await load();
-      } catch (error) {
-        logger.error("Error fetching test details:", error);
-        return {};
-      }
+      // Public catalogue prose: on the server a listing's details are read
+      // once per five minutes, not once per request. A failed read throws, so
+      // React Query tries again. It once answered an empty map, which was kept
+      // for half an hour as if no test had a description.
+      return sortedIds.length >= MEMO_MIN_IDS
+        ? publicCatalogueRead(`test-details:${sortedIds.join(",")}`, load, {
+            shared: true,
+          })
+        : load();
     },
   };
 }
 
 export function useTestDetailsByIds(ids: readonly string[]): TestDetailsMap {
-  return useQuery(testDetailsQueryOptions(ids)).data ?? NO_DETAILS;
+  // "Show more" asks for a longer list. The cards on screen keep their details
+  // while it loads: the map is by id, so none can land on another card.
+  return (
+    useQuery({
+      ...testDetailsQueryOptions(ids),
+      placeholderData: keepPreviousData,
+    }).data ?? NO_DETAILS
+  );
 }

@@ -8,27 +8,17 @@
  * state), cleared after a successful save, and the settled mutation is
  * removed from the React Query cache so the value does not linger there.
  */
-import {
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ArrowRight,
   ChevronRight,
   ExternalLink,
-  Loader2,
   PlugZap,
   RefreshCw,
 } from "lucide-react";
 import { ConfirmButton } from "@/components/control/confirm-button";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -46,7 +36,7 @@ import {
   useSavePluginSettings,
   useSecretStatus,
   useSetPluginSecret,
-  useSyncLog,
+  usePluginLastRuns,
   useSyncPlugins,
   useTestPlugin,
 } from "@/hooks/os/useOs";
@@ -54,7 +44,6 @@ import { formatAgo, formatDateTime, formatInt } from "@/lib/os/format";
 import {
   checkSecretValue,
   configToForm,
-  errorText,
   formToConfig,
   pluginState,
   sameFormValues,
@@ -68,6 +57,7 @@ import type {
   PluginSettingsRow,
   PluginSyncLogRow,
 } from "@/lib/os/types";
+import { errorText } from "@/lib/admin/read-error";
 import { Link } from "@/lib/router-compat";
 import { cn } from "@/lib/utils";
 import {
@@ -179,6 +169,9 @@ export function LogStatusPill({
   if (row.status === "error") {
     return <StatusPill tone="error">Failed</StatusPill>;
   }
+  if (row.status === "running") {
+    return <StatusPill tone="idle">Running</StatusPill>;
+  }
   return <StatusPill tone="idle">Skipped</StatusPill>;
 }
 
@@ -270,7 +263,7 @@ function SubHeading({ children }: { children: ReactNode }) {
 export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
   const headingId = useId();
   const status = usePluginStatus();
-  const log = useSyncLog();
+  const lastRuns = usePluginLastRuns();
   const snapshots = usePluginSnapshots();
   const test = useTestPlugin();
   const sync = useSyncPlugins();
@@ -282,24 +275,27 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
     ? (statusPlugins.find((p) => p.plugin_id === plugin.id) ?? null)
     : null;
 
-  const logRows = useMemo(
-    () => (log.data ?? []).filter((r) => r.plugin_id === plugin.id),
-    [log.data, plugin.id],
+  // Newest first: one sync and one connection test at most.
+  const runs = useMemo(
+    () =>
+      (lastRuns.data ?? [])
+        .filter((r) => r.plugin_id === plugin.id)
+        .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at)),
+    [lastRuns.data, plugin.id],
   );
   const snapRows = useMemo(
     () => (snapshots.data ?? []).filter((r) => r.plugin_id === plugin.id),
     [snapshots.data, plugin.id],
   );
   const latestFetch = latestInstant(snapRows.map((r) => r.fetched_at));
-  const lastSync = logRows.find((r) => r.trigger !== "test");
-  const lastTest = logRows.find((r) => r.trigger === "test");
-  const logTruncated = (log.data?.length ?? 0) >= SYNC_LOG_ROWS;
+  const lastSync = runs.find((r) => r.trigger !== "test");
+  const lastTest = runs.find((r) => r.trigger === "test");
 
   const checking =
-    !native && (status.isLoading || log.isLoading || snapshots.isLoading);
+    !native && (status.isLoading || lastRuns.isLoading || snapshots.isLoading);
   const state = checking
     ? null
-    : pluginState(plugin, entry, logRows[0], latestFetch);
+    : pluginState(plugin, entry, runs[0], latestFetch);
 
   const missing =
     entry && entry.enabled
@@ -336,8 +332,7 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
         : undefined;
       if (!r) {
         toast.error(`${plugin.name} did not sync.`, {
-          description:
-            "The os-plugins function returned no result for this plugin.",
+          description: "The sync answered without a result for this plugin.",
         });
       } else if (r.status === "ok") {
         const parts = [
@@ -363,13 +358,11 @@ export function PluginCard({ plugin }: { plugin: OsPluginDefinition }) {
     }
   }
 
-  const noRow = log.isLoading
+  const noRow = lastRuns.isLoading
     ? "Loading"
-    : log.error
+    : lastRuns.error
       ? "The sync log did not load."
-      : logTruncated
-        ? `None in the latest ${SYNC_LOG_ROWS} log entries`
-        : `None in the last ${LOG_RETENTION_DAYS} days`;
+      : `None in the last ${LOG_RETENTION_DAYS} days`;
 
   return (
     <article
@@ -584,8 +577,7 @@ function SettingsForm({
     });
   }
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function onSave() {
     const parsed = formToConfig(plugin, values, row?.config);
     if (!parsed.ok) {
       setErrors(parsed.errors);
@@ -612,7 +604,8 @@ function SettingsForm({
       : "When off, the hourly sync skips this plugin.";
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-4">
+    // Enter in a field saves nothing: the button asks first.
+    <form onSubmit={(e) => e.preventDefault()} noValidate className="space-y-4">
       <SubHeading>Settings</SubHeading>
 
       <div className="flex min-h-10 items-center justify-between gap-3">
@@ -639,14 +632,23 @@ function SettingsForm({
       ))}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button
-          type="submit"
+        <ConfirmButton
           className="h-10"
-          disabled={save.isPending || !dirty}
+          title={`Save the settings for ${plugin.name}?`}
+          description={`${
+            enabled === initialEnabled
+              ? "The new values take the place of the saved ones."
+              : enabled
+                ? "This turns the plugin on."
+                : "This turns the plugin off."
+          } They count from the next time it runs. No stored credential changes.`}
+          confirmLabel="Save settings"
+          pending={save.isPending}
+          disabled={!dirty}
+          onConfirm={() => void onSave()}
         >
-          {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
           Save settings
-        </Button>
+        </ConfirmButton>
         <span className="text-xs text-muted-foreground">
           {row
             ? `Last saved ${formatDateTime(row.updated_at)}.`
@@ -911,32 +913,18 @@ function SecretField({
     }
   }
 
+  const usedElsewhere =
+    shared.length > 0
+      ? `${joinNames(shared)} ${shared.length === 1 ? "uses" : "use"} it too. `
+      : "";
+
   async function onRemove() {
-    const parts = [`Remove ${secret.label} from Vault?`];
-    if (shared.length > 0) {
-      parts.push(
-        `${joinNames(shared)} ${shared.length === 1 ? "uses" : "use"} it too.`,
-      );
-    }
-    parts.push(
-      state.kind === "env"
-        ? "The edge function environment variable stays in use."
-        : "Syncs that need it stop until you save it again.",
-    );
-    if (!window.confirm(parts.join(" "))) return;
     setError(null);
     try {
       await store("");
       toast.success(`${secret.label} removed from Vault.`);
     } catch (e) {
       setError(`Not removed. ${errorText(e)}`);
-    }
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      if (hasValue && !pending) void onSave();
     }
   }
 
@@ -998,7 +986,6 @@ function SecretField({
           ref={inputRef}
           type="password"
           onChange={(e) => setHasValue(e.target.value.trim() !== "")}
-          onKeyDown={onKeyDown}
           className={INPUT_CLASS}
           {...inputProps}
         />
@@ -1009,41 +996,39 @@ function SecretField({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {inVault ? (
-          <ConfirmButton
-            variant="outline"
-            className="h-10"
-            title={`Replace the stored ${secret.label}?`}
-            description="The value in Vault is overwritten. This page cannot read the old one back."
-            confirmLabel="Replace it"
-            pending={pending}
-            disabled={!hasValue}
-            onConfirm={() => void onSave()}
-          >
-            Save to Vault
-          </ConfirmButton>
-        ) : (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            onClick={() => void onSave()}
-            disabled={!hasValue || pending}
-          >
-            {pending && <Loader2 className="animate-spin" aria-hidden />}
-            Save to Vault
-          </Button>
-        )}
+        <ConfirmButton
+          variant="outline"
+          className="h-10"
+          title={
+            inVault
+              ? `Replace the ${secret.label} stored for ${plugin.name}?`
+              : `Store this ${secret.label} for ${plugin.name}?`
+          }
+          description={`${usedElsewhere}It takes the place of any value stored before. This page never shows a stored value.`}
+          confirmLabel={inVault ? "Replace it" : "Store it"}
+          pending={pending}
+          disabled={!hasValue}
+          onConfirm={() => void onSave()}
+        >
+          Save to Vault
+        </ConfirmButton>
         {inVault && (
-          <Button
-            type="button"
+          <ConfirmButton
             variant="ghost"
             className={cn("h-10", ROSE_TEXT)}
-            onClick={() => void onRemove()}
+            title={`Remove the ${secret.label} stored for ${plugin.name}?`}
+            description={`${usedElsewhere}${
+              state.kind === "env"
+                ? "The edge function environment variable stays in use."
+                : "Syncs that need it stop until you save it again."
+            }`}
+            confirmLabel="Remove it"
+            destructive
             disabled={pending}
+            onConfirm={() => void onRemove()}
           >
             Remove
-          </Button>
+          </ConfirmButton>
         )}
       </div>
     </div>

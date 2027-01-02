@@ -1,10 +1,11 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import type { MasterRow } from "./match.ts";
 import {
   planPromotion,
   type Listing,
+  type MarkerNames,
   type PromotionPlan,
   type StoredMapping,
+  type StoredMaster,
 } from "./plan.ts";
 
 const listing = (over: Partial<Listing> & { id: string }): Listing => ({
@@ -28,7 +29,7 @@ const master = (
   id: string,
   test_name: string,
   category = "liver",
-): MasterRow => ({
+): StoredMaster => ({
   id,
   test_name,
   category,
@@ -36,10 +37,15 @@ const master = (
   biomarker_count: null,
 });
 
+/** "Total testosterone" is "Testosterone", as in the library. */
+const names: MarkerNames = {
+  key: (label) => label.toLowerCase().replace(/^total /, ""),
+};
+
 /** The database after a plan, so the next run can be planned from it. */
 function apply(
   plan: PromotionPlan,
-  masters: MasterRow[],
+  masters: StoredMaster[],
   mappings: StoredMapping[],
 ) {
   masters.push(
@@ -75,8 +81,10 @@ function apply(
     if (gone.has(mapping.id)) mapping.availability_status = "discontinued";
   for (const { id, category } of plan.recategorised)
     masters.find((m) => m.id === id)!.category = category;
+  for (const { id, biomarkers } of plan.relisted)
+    masters.find((m) => m.id === id)!.biomarkers = biomarkers;
 }
-const world = (listings: Listing[], masters: MasterRow[] = []) => {
+const world = (listings: Listing[], masters: StoredMaster[] = []) => {
   const mappings: StoredMapping[] = [];
   let n = 0;
   return {
@@ -88,6 +96,7 @@ const world = (listings: Listing[], masters: MasterRow[] = []) => {
         listings: this.listings,
         masters,
         mappings,
+        names,
         provider,
         newId: () => `new-${++n}`,
       });
@@ -434,4 +443,236 @@ Deno.test("a price the database returns as text is not a change", () => {
   w.run();
   (w.mappings[0] as unknown as Record<string, unknown>).current_price = "12.00";
   assertEquals(w.run().unchanged, 1);
+});
+
+Deno.test(
+  "a master an admin chose is kept, whatever the older mapping says",
+  () => {
+    const iron = listing({
+      id: "a",
+      test_name: "Iron Status",
+      biomarker_count: 3,
+    });
+    const shared = listing({
+      id: "b",
+      provider_id: "medichecks",
+      test_name: "Iron Profile",
+      biomarker_count: 3,
+    });
+    // Keeps the provider in the run while its iron test is off sale.
+    const zinc = listing({ id: "z", test_name: "Zinc" });
+    const masters = [
+      { ...master("old", "Iron Status"), created_at: "2025-01-01T00:00:00Z" },
+      master("new", "Iron Profile"),
+    ];
+    const mappings: StoredMapping[] = [];
+    const run = (listings: Listing[]) => {
+      const plan = planPromotion({
+        listings,
+        masters,
+        mappings,
+        names,
+        newId: () => "made",
+      });
+      apply(plan, masters, mappings);
+      return plan;
+    };
+    const linkOf = (id: string) =>
+      mappings
+        .filter(
+          (m) =>
+            m.provider_test_uuid === id &&
+            m.availability_status === "available",
+        )
+        .map((m) => m.test_master_id);
+    run([iron, shared, zinc]);
+    assertEquals(linkOf("a"), ["old"]);
+
+    // What admin_set_test_master() leaves behind.
+    const before = mappings.find((m) => m.test_master_id === "old")!;
+    before.availability_status = "discontinued";
+    mappings.push({
+      ...before,
+      id: "chosen",
+      test_master_id: "new",
+      availability_status: "available",
+      confirmed_test_id: "a",
+    });
+    for (let i = 0; i < 2; i++) {
+      const plan = run([iron, shared, zinc]);
+      assertEquals(
+        [plan.added, plan.changed, plan.newMasters.length],
+        [0, 0, 0],
+      );
+      assertEquals(linkOf("a"), ["new"]);
+    }
+
+    // Taken off sale and listed again: the choice still holds.
+    run([shared, zinc]);
+    assertEquals(linkOf("a"), []);
+    run([iron, shared, zinc]);
+    assertEquals(linkOf("a"), ["new"]);
+
+    // While it was off sale the provider listed another test under that master:
+    // two tests of one provider never share one.
+    run([shared, zinc]);
+    const other = listing({
+      id: "c",
+      test_name: "Iron Profile",
+      biomarker_count: 3,
+    });
+    run([other, shared, zinc]);
+    assertEquals(linkOf("c"), ["new"]);
+    run([iron, other, shared, zinc]);
+    assertEquals([linkOf("a"), linkOf("c")], [["old"], ["new"]]);
+  },
+);
+
+Deno.test(
+  "a provider with no listed test left keeps no available mapping",
+  () => {
+    const w = world([
+      listing({ id: "row-1" }),
+      listing({ id: "row-2", test_name: "Bilirubin" }),
+      listing({ id: "row-3", provider_id: "medichecks", test_name: "Urea" }),
+    ]);
+    w.run();
+    const states = (provider: string) =>
+      w.mappings
+        .filter((m) => m.provider_id === provider)
+        .map((m) => m.availability_status);
+    w.listings = w.listings.filter((t) => t.provider_id === "medichecks");
+
+    assertEquals(w.run("medichecks").retired, []);
+    assertEquals(w.run().retired.length, 2);
+    assertEquals(states("lola-health"), ["discontinued", "discontinued"]);
+    assertEquals(states("medichecks"), ["available"]);
+
+    const again = w.run();
+    assertEquals([again.retired, again.changed, again.added], [[], 0, 0]);
+  },
+);
+
+Deno.test("a catalogue read with no listed test retires nothing", () => {
+  const w = world([listing({ id: "row-1" })]);
+  w.run();
+  w.listings = [];
+  assertEquals(w.run().retired, []);
+});
+
+Deno.test("a master's list is what its listed tests share now", () => {
+  const w = world([
+    listing({ id: "row-1", biomarkers_list: null }),
+    listing({
+      id: "row-2",
+      provider_id: "medichecks",
+      test_name: "Hormones",
+      biomarkers_list: ["Testosterone", "SHBG", "FSH"],
+    }),
+    listing({
+      id: "row-3",
+      provider_id: "clinilabs",
+      test_name: "Hormones",
+      biomarkers_list: ["FSH", "Total testosterone", "LH"],
+    }),
+  ]);
+  w.run();
+  const list = (name: string) =>
+    w.masters.find((m) => m.test_name === name)!.biomarkers;
+  assertEquals(list("Albumin"), []);
+  assertEquals(list("Hormones"), ["Testosterone", "FSH"]);
+  assertEquals(w.run().relisted, []);
+
+  // The providers now publish other lists. One names none.
+  w.listings[0].biomarkers_list = ["Albumin"];
+  w.listings[2].biomarkers_list = null;
+  assertEquals(w.run().relisted, [
+    { id: "new-1", biomarkers: ["Albumin"] },
+    { id: "new-2", biomarkers: [] },
+  ]);
+  assertEquals(w.run().relisted, []);
+  // A test the run leaves out still counts, and a master with no test keeps its list.
+  w.listings[2].canonical_category = null;
+  w.listings = w.listings.slice(1);
+  assertEquals(w.run().relisted, []);
+  assertEquals(list("Albumin"), ["Albumin"]);
+});
+
+Deno.test(
+  "a run for one provider, or without the library, refreshes no list",
+  () => {
+    const w = world([listing({ id: "row-1", biomarkers_list: null })]);
+    w.run();
+    w.listings[0].biomarkers_list = ["Albumin"];
+    assertEquals(w.run("lola-health").relisted, []);
+    const plan = planPromotion({
+      listings: w.listings,
+      masters: w.masters,
+      mappings: w.mappings,
+      names: null,
+      newId: () => "none",
+    });
+    assertEquals(plan.relisted, []);
+  },
+);
+
+Deno.test("a panel whose tests share one marker is still a panel", () => {
+  const w = world([
+    listing({
+      id: "row-1",
+      test_name: "Thyroid",
+      biomarker_count: 3,
+      biomarkers_list: ["TSH", "FT4", "FT3"],
+    }),
+    listing({
+      id: "row-2",
+      provider_id: "medichecks",
+      test_name: "Thyroid",
+      biomarker_count: 2,
+      biomarkers_list: ["TSH", "TPO"],
+    }),
+  ]);
+  w.run();
+  assertEquals(w.masters[0].biomarkers, ["TSH"]);
+  w.masters[0].biomarker_count = 1;
+  w.listings.push(
+    listing({
+      id: "row-3",
+      provider_id: "clinilabs",
+      test_name: "Thyroid",
+      biomarkers_list: ["TSH"],
+    }),
+  );
+  assertEquals(w.run().newMasters.length, 1);
+});
+
+Deno.test("hours, weeks and ranges become whole days on a mapping", () => {
+  const w = world(
+    (
+      [
+        ["24-48 hours", 2],
+        ["Results in 4 hours", 1],
+        ["Results in 2–3 weeks", 21],
+        ["Results in 10–20 working days", 20],
+        ["Next day results", 1],
+        [null, null],
+      ] as const
+    ).map(([text], i) =>
+      listing({
+        id: `t${i}`,
+        test_name: `Test ${i}`,
+        turnaround_days_text: text,
+      }),
+    ),
+  );
+  const plan = w.run();
+  assertEquals(
+    plan.mappings.map((m) => m.turnaround_time_days),
+    [2, 1, 21, 20, 1, null],
+  );
+  // A master made from a test without a description gets no words of ours.
+  assertEquals(
+    plan.newMasters.map((m) => [m.typical_turnaround_days, m.description])[0],
+    [2, ""],
+  );
 });

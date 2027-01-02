@@ -5,8 +5,13 @@ import {
   routeNote,
   routePriceText,
 } from "@/lib/collection-routes";
+import { countWording, measuredLabel } from "@/lib/measured-label";
 import { sampleTypeLabel } from "@/lib/sampleType";
 import { fetchViewPricing, type ViewPricing } from "@/lib/viewPricing";
+import {
+  fetchSoldOutTestIds,
+  soldOutTestIdSet,
+} from "@/services/sold-out-tests";
 import type { ClaudeTool } from "../../../supabase/functions/_shared/claude-stream";
 import {
   canBeBoughtAlone,
@@ -18,17 +23,21 @@ import {
   testMarkers,
   type CatalogueTest,
 } from "../../../supabase/functions/_shared/test-match";
+import { isForUnder18 } from "../../../supabase/functions/_shared/under-age";
 
 export interface ListedTest extends CatalogueTest {
   turnaround_days_text: string | null;
+  biomarker_count_qualifier?: string | null;
+  measurement_type?: string | null;
+  food_count?: number | null;
 }
 
-export const SEARCH_COLUMNS = `${CATALOGUE_COLUMNS}, turnaround_days_text`;
+export const SEARCH_COLUMNS = `${CATALOGUE_COLUMNS}, turnaround_days_text, biomarker_count_qualifier, measurement_type, food_count`;
 
 export const SEARCH_TOOL: ClaudeTool = {
   name: "search_tests",
   description:
-    "Searches every test on YourHealth Checkup by test name, biomarker or health topic. Returns the cheapest tests of each kind, with each price, what it covers and the test's page. match says why a test was found: name (named for the search), includes (lists it among its biomarkers) or topic (lists biomarkers linked to the topic). Search for 'blood test' to see a provider's cheapest tests.",
+    "Searches every test on YourHealth Checkup by test name, biomarker or health topic. Returns the cheapest tests of each kind, with each price, what it covers and the test's page. match says why a test was found: name (named for the search), includes (lists it among its biomarkers) or topic (lists biomarkers linked to the topic). For how much a test measures, use count_in_words as it is. Search for 'blood test' to see a provider's cheapest tests.",
   input_schema: {
     type: "object",
     additionalProperties: false,
@@ -68,6 +77,13 @@ interface FoundTest {
   matched_biomarkers: string[];
   biomarkers: string[];
   biomarker_count: number | null;
+  /** The word the provider puts before its count, such as "up to". */
+  biomarker_count_qualifier: string | null;
+  /** What the count counts, as the listing stores it. */
+  measurement_type: string | null;
+  food_count: number | null;
+  /** All of that in words, as the test's card says it. */
+  count_in_words: string | null;
   turnaround: string | null;
   sample: string | null;
 }
@@ -212,7 +228,15 @@ function toFoundTest(
       )
       .slice(0, 8),
     biomarkers: labels.slice(0, MAX_LABELS),
-    biomarker_count: test.biomarker_count,
+    // A list that names a panel counts lines, not biomarkers: only the words go.
+    biomarker_count:
+      pricing.count_label && countWording(test) === null
+        ? null
+        : test.biomarker_count,
+    biomarker_count_qualifier: test.biomarker_count_qualifier ?? null,
+    measurement_type: test.measurement_type ?? null,
+    food_count: test.food_count ?? null,
+    count_in_words: measuredLabel({ ...test, count_label: countWording(test) }),
     turnaround: test.turnaround_days_text
       ? clip(test.turnaround_days_text, 80)
       : null,
@@ -220,18 +244,32 @@ function toFoundTest(
   };
 }
 
-/** Runs one search. Prices are read live, by id, for the tests it found. */
+/**
+ * Runs one search. Prices are read live, by id, for the tests it found. A
+ * test its provider has sold out is not offered: the search returns the
+ * cheapest tests of each kind, and nobody can buy that one today.
+ */
 export async function searchTests(
   input: Record<string, unknown>,
   readTests: () => Promise<readonly ListedTest[]>,
+  readSoldOut: () => Promise<readonly string[]> = fetchSoldOutTestIds,
 ): Promise<SearchAnswer> {
   const { query, provider_id: providerId } = input;
   if (typeof query !== "string" || query.trim() === "")
     return { error: "Give a test name or a biomarker to search for." };
   const text = query.slice(0, MAX_QUERY);
+  if (isForUnder18(query))
+    return {
+      error:
+        "No search was made. The tests listed are for adults. Say that a GP is the right first step for anyone under 18.",
+    };
   try {
-    const all = (await readTests()).filter(
-      (test) => test.provider_id !== "thriva",
+    const [listed, soldOut] = await Promise.all([
+      readTests(),
+      soldOutTestIdSet(readSoldOut),
+    ]);
+    const all = listed.filter(
+      (test) => test.provider_id !== "thriva" && !soldOut.has(test.id),
     );
     const { named, include, found } = findTests(
       text,

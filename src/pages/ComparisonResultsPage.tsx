@@ -1,36 +1,49 @@
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
-import { Helmet } from "react-helmet-async";
 import { useNavigate } from "@/lib/router-compat";
 import MainLayout from "@/layouts/MainLayout";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { ProviderComparisonTable } from "@/components/compare/ProviderComparisonTable";
 import ComparisonSectionHeading from "@/components/sections/ComparisonSectionHeading";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { compareStore } from "@/stores/compareStore";
 import { useCompareUrlSync } from "@/hooks/useCompareUrlSync";
 
 const ComparisonResultsPage = () => {
-  const { selected, isHydrating, missingIds, isPanelView } =
+  const { selected, isHydrating, missingIds, loadFailed, retry, isPanelView } =
     useCompareUrlSync();
   const navigate = useNavigate();
 
   return (
     <ErrorBoundary>
-      <Helmet>
-        <meta name="robots" content="noindex,follow" />
-      </Helmet>
-
       <MainLayout mainClassName="flex-1 bg-[#f5f8fc]">
         <section className="py-12 sm:py-16 md:py-20">
           <div className="container mx-auto px-4 sm:px-6 lg:px-12">
             <ComparisonSectionHeading />
+
+            {!isHydrating && !loadFailed && missingIds.length > 0 && (
+              <p
+                role="status"
+                className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm text-amber-900"
+              >
+                {missingIds.length === 1
+                  ? "One test from this comparison is no longer listed and has been left out."
+                  : `${missingIds.length} tests from this comparison are no longer listed and have been left out.`}
+              </p>
+            )}
 
             {isHydrating ? (
               <div className="mt-8 space-y-3">
                 <Skeleton className="h-12 w-full rounded-xl" />
                 <Skeleton className="h-64 w-full rounded-2xl" />
               </div>
+            ) : loadFailed ? (
+              <ReadFailed
+                message="We could not load this comparison just now."
+                busy={isHydrating}
+                onRetry={retry}
+              />
             ) : selected.length === 0 ? (
               <div className="mx-auto mt-8 max-w-xl rounded-2xl border border-dashed border-brand-navy/25 bg-white p-10 text-center">
                 <h2 className="font-heading text-lg font-bold text-brand-navy">
@@ -49,14 +62,6 @@ const ComparisonResultsPage = () => {
               </div>
             ) : (
               <>
-                {missingIds.length > 0 && (
-                  <p className="mx-auto mt-6 max-w-2xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm text-amber-900">
-                    {missingIds.length === 1
-                      ? "One test from this link is no longer listed and has been left out."
-                      : `${missingIds.length} tests from this link are no longer listed and have been left out.`}
-                  </p>
-                )}
-
                 <div className="mt-8">
                   <ProviderComparisonTable tests={selected} />
                 </div>

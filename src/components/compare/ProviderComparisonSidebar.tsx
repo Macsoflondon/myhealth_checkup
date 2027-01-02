@@ -9,6 +9,10 @@ import {
   EducationalProviderPrice,
 } from "./educational-provider-details";
 import type { EducationalProvider } from "@/services/educational-test-catalogue";
+import { getTestDetailUrl } from "@/utils/providerRoutes";
+
+/** The full list stands beside this one, under "Price comparison". */
+const SIDEBAR_TESTS = 5;
 
 export function ProviderComparisonSidebar({
   providers,
@@ -28,7 +32,7 @@ export function ProviderComparisonSidebar({
             No matched catalogue tests available.
           </p>
         )}
-        {providers.map((provider) => (
+        {providers.slice(0, SIDEBAR_TESTS).map((provider) => (
           <div
             key={provider.id}
             className="min-w-0 space-y-3 rounded-lg border border-on-dark/20 p-4"
@@ -37,7 +41,12 @@ export function ProviderComparisonSidebar({
               {provider.name}
             </h4>
             <p className="text-sm text-on-dark-muted break-words">
-              {provider.testName}
+              <Link
+                to={getTestDetailUrl(provider.providerId, provider.id)}
+                className="underline underline-offset-2 hover:text-on-dark"
+              >
+                {provider.testName}
+              </Link>
             </p>
             <EducationalProviderPrice provider={provider} />
             <EducationalProviderDetails provider={provider} />
@@ -52,11 +61,21 @@ export function ProviderComparisonSidebar({
                 rel={providerLinkRel(provider.providerId, "noopener")}
               >
                 Book
+                <span className="sr-only">
+                  {" "}
+                  {provider.testName} with {provider.name} (opens in a new tab)
+                </span>
                 <ExternalLink className="ml-2 h-4 w-4" />
               </a>
             </Button>
           </div>
         ))}
+        {providers.length > SIDEBAR_TESTS && (
+          <p className="text-sm text-on-dark-muted">
+            These are the {SIDEBAR_TESTS} lowest prices. Price comparison lists
+            all {providers.length}.
+          </p>
+        )}
         <AffiliateCommissionNote className="text-on-dark-muted" />
         <div className="border-t border-on-dark/20 pt-4">
           <Button

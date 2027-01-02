@@ -1,8 +1,4 @@
-import {
-  displayBiomarkerCount,
-  TURNAROUND_NOT_STATED,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
+import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
@@ -44,7 +40,7 @@ export const BADGE_COLOR_BY_CATEGORY: Record<string, string> = {
 
 /** Columns required to build a CategoryTestItem from provider_tests. */
 export const CATEGORY_TEST_COLUMNS =
-  "id,provider_id,test_name,price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes";
+  "id,provider_id,test_name,price,url,url_verified,image_url,biomarker_count,turnaround_days_text,is_popular,popularity_rank,sample_type,home_kit_available,clinic_visit_available,category,source_section_label,canonical_category,is_addon,purchase_notes,in_stock";
 
 export interface ProviderTestRow {
   id: string;
@@ -57,6 +53,7 @@ export interface ProviderTestRow {
   url_verified?: boolean | null;
   image_url: string | null;
   biomarker_count: number | null;
+  count_label?: string | null;
   biomarkers_list?: unknown;
   turnaround_days_text: string | null;
   is_popular: boolean | null;
@@ -71,6 +68,7 @@ export interface ProviderTestRow {
   canonical_category: string | null;
   is_addon?: boolean | null;
   purchase_notes?: string | null;
+  in_stock?: boolean | null;
 }
 
 /** Maps a priced provider_tests row into the shared category card shape. */
@@ -88,7 +86,6 @@ export function mapProviderTestRow(
     collection_routes: listing.routes,
   });
   const biomarkers = normalizeBiomarkers(row.biomarkers_list);
-  const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
   const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
   // Neither flag true falls through to "Home Kit" below only by omission —
   // that previously claimed home-kit availability for a row with no real
@@ -102,37 +99,38 @@ export function mapProviderTestRow(
         ? "Home Kit"
         : row.clinic_visit_available
           ? "Clinic"
-          : "Not stated");
+          : null);
 
   return {
     id: listing.listingId,
     providerId: row.provider_id,
     popular: !!row.is_popular,
-    badge: row.category || undefined,
+    category: row.category || row.canonical_category || null,
     badgeColor,
     provider: providerName,
     testPrice,
     routes: listing.routes,
-    priceNum: headline.amount ?? 0,
+    priceNum: headline.amount,
     price: `${headline.text} (${headline.shortLabel})`,
-    turnaround,
+    turnaround: row.turnaround_days_text || null,
     turnaroundDays,
-    biomarkerCount: displayBiomarkerCount({
-      biomarker_count: row.biomarker_count,
-      biomarkers_list: biomarkers,
-    }),
+    // The number the provider states. A card names its list beside it.
+    biomarkerCount: row.biomarker_count || null,
+    countLabel: row.count_label ?? null,
     title: row.test_name,
-    desc: row.description || `${row.test_name} from ${providerName}.`,
+    desc: row.description === undefined ? undefined : row.description || null,
     detailsDeferred:
       row.description === undefined && row.biomarkers_list === undefined,
     biomarkers,
-    tag: "All",
     collection,
     url: row.url || undefined,
     url_verified: row.url_verified ?? null,
     imageUrl: row.image_url || undefined,
     isAddon,
     purchaseNotes: row.purchase_notes ?? null,
+    homeKitAvailable: row.home_kit_available,
+    clinicVisitAvailable: row.clinic_visit_available,
+    inStock: row.in_stock ?? null,
   };
 }
 

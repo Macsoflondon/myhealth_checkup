@@ -36,7 +36,7 @@ describe("DbCategoryPage canonical addresses", () => {
       const pathname = new URL(canonical!).pathname;
 
       const routes = routeFiles.filter((route) =>
-        route.includes(`import("@/pages/${name}")`),
+        route.includes(`from "@/pages/${name}"`),
       );
       expect(routes.length, "route files rendering the page").toBeGreaterThan(
         0,

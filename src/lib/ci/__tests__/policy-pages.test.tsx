@@ -3,7 +3,7 @@
 // payments the site does not take, cookies it does not set and a cut-down
 // registered office.
 import { execFileSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { render } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -17,7 +17,8 @@ import FairTradingPolicy from "@/components/compliance/FairTradingPolicy";
 import PrivacyPolicy from "@/components/compliance/PrivacyPolicy";
 import { ReviewScoresPolicy } from "@/components/compliance/ReviewScoresPolicy";
 import { STORED_ITEMS, UNREACHABLE_KEYS } from "@/lib/legal/browser-storage";
-import { RETENTION } from "@/lib/legal/data-retention";
+import { RETENTION } from "../../../../supabase/functions/_shared/retention-periods";
+import { keysStoredBy } from "./helpers/stored-keys";
 import {
   nextReviewDue,
   POLICY_DATES,
@@ -83,13 +84,6 @@ const sources = files.map((file) => ({
   file,
   text: readFileSync(file, "utf8"),
 }));
-const migrations = readdirSync("supabase/migrations")
-  .filter((file) => file.endsWith(".sql"))
-  .sort()
-  .map((file) =>
-    readFileSync(`supabase/migrations/${file}`, "utf8").replace(/--.*$/gm, ""),
-  )
-  .join("\n");
 
 /** Each fault the review found, with the sentence that held it. */
 const FAULTS: readonly { rule: RegExp; removed: readonly string[] }[] = [
@@ -220,27 +214,17 @@ describe("the cookie policy", () => {
   );
 
   it("lists every key the code stores", () => {
-    const stored = code.flatMap(({ file, text }) => {
-      if (!/(?:local|session)Storage\b[^;]{0,40}\.?setItem\(/.test(text))
-        return [];
-      const names = new Map(
-        [...text.matchAll(/const (\w+)\s*=\s*\n?\s*"([^"]+)"/g)].map(
-          ([, name, value]) => [name, value] as const,
-        ),
-      );
-      return [...text.matchAll(/Storage\.setItem\(\s*("[^"]+"|\w+)/g)].map(
-        ([, key = ""]) => ({
-          file,
-          key: key.startsWith('"') ? key.slice(1, -1) : names.get(key),
-        }),
-      );
-    });
+    const stored = code.flatMap(({ file, text }) =>
+      keysStoredBy(file, text).map((key) => ({ file, key })),
+    );
     expect(stored.length).toBeGreaterThan(8);
     const missing = stored.filter(
-      ({ file, key }) =>
-        // Its keys are made per account: "myhealthcheckup-…".
-        file !== "src/services/UserPreferencesService.ts" &&
-        !(key && (listed.has(key) || UNREACHABLE_KEYS.includes(key))),
+      ({ key }) =>
+        !(
+          // Made per account: the list shows them as "myhealthcheckup-…".
+          listed.has(key.replace(/^(myhealthcheckup-).+$/, "$1…")) ||
+          UNREACHABLE_KEYS.includes(key)
+        ),
     );
     expect(missing).toEqual([]);
   });
@@ -272,34 +256,16 @@ describe("the cookie policy", () => {
 describe("the privacy policy", () => {
   const text = textOf(PrivacyPolicy);
 
-  it("gives the periods the clean-up jobs apply", () => {
-    const interval =
-      /affiliate_clicks where clicked_at < now\(\) - interval '24 months'/;
-    expect(migrations).toMatch(interval);
-    expect(migrations).toMatch(
-      /csp_reports\s+WHERE received_at < now\(\) - interval '+30 days/i,
-    );
-    expect(migrations).toMatch(
-      /edge_function_logs\s+WHERE created_at < now\(\) - interval '+30 days/i,
-    );
-    expect(migrations).toMatch(
-      /protected_call_log\s+WHERE created_at < now\(\) - INTERVAL '90 days'/i,
-    );
-    expect(migrations).toMatch(
-      /role_audit_log\s+WHERE created_at < now\(\) - INTERVAL '365 days'/i,
-    );
-    expect(migrations).toMatch(/'web_vitals'[^)]*\b90\b/);
-    expect(migrations).toMatch(/'audit_logs'[^)]*\b400\b/);
-    expect(RETENTION).toMatchObject({
-      bookingClicks: { months: 24 },
-      blockedScripts: { days: 30 },
-      functionCalls: { days: 30 },
-      protectedCalls: { days: 90 },
-      roleChanges: { days: 365 },
-      pageSpeed: { days: 90 },
-      auditRecords: { days: 400 },
-    });
-    expect(text).toContain("24 months.");
+  it("gives the periods the daily clean-up applies", () => {
+    // legal-pages.test.ts holds each period in retention-periods.ts equal to
+    // the rule the newest migration sets. Here: the page states every one.
+    for (const period of Object.values(RETENTION))
+      expect(text).toContain(period);
+    expect(text).toContain(`${RETENTION.bookingClicks}.`);
+    // One job a day applies the rules since the retention migration. Six
+    // weekly jobs did before it.
+    expect(text).toContain("Clean-up runs once a day");
+    expect(text).not.toContain("once a week");
   });
 
   it("gives one basis for each use, and every right the law adds", () => {

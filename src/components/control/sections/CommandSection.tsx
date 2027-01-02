@@ -22,16 +22,17 @@ import {
   StatusPill,
   type StatusTone,
 } from "@/components/os/ui";
+import { ReadState, type ReadQuery } from "../read-state";
 import { HealthLine } from "../health-line";
 import { BriefingPanel } from "./briefing-panel";
 import {
   useClicksSummary,
   useOsRange,
   useOsWindow,
+  usePluginLastRuns,
   usePluginSnapshots,
   usePluginStatus,
   useRevenueSummary,
-  useSyncLog,
   useWriteBriefing,
 } from "@/hooks/os/useOs";
 import {
@@ -46,10 +47,12 @@ import {
   buildFacts,
   buildInsights,
   latestSiteChecks,
+  siteChecksOld,
   toInsightInputs,
   type Insight,
   type InsightInput,
 } from "@/lib/os/insights";
+import { errorText } from "@/lib/admin/read-error";
 import { previousCovered } from "@/lib/os/range";
 import type {
   ClicksSummary,
@@ -101,7 +104,7 @@ const LINK_LABELS: Record<string, string> = {
 };
 
 const LIMITATIONS = [
-  "Insights come from fixed rules in src/lib/os/insights.ts. They flag problems and changes; they do not explain causes.",
+  "Insights come from fixed rules. They flag problems and changes. They do not explain causes.",
   "Provider clicks and commission are live and include today so far. Google Analytics and Search Console figures cover complete days up to their last hourly sync.",
   "Google Analytics 4 (GA4) user totals add up each day's users, so someone who visits on two days counts twice.",
   ...(getOsPlugin("ai_briefing")?.limitations ?? []),
@@ -121,7 +124,7 @@ export default function CommandSection() {
   const revenue = useRevenueSummary(range);
   const snapshots = usePluginSnapshots();
   const status = usePluginStatus();
-  const syncLog = useSyncLog();
+  const lastRuns = usePluginLastRuns();
 
   const rows = snapshots.data;
   const input = useMemo<InsightInput>(
@@ -142,11 +145,11 @@ export default function CommandSection() {
   const facts = useMemo(() => buildFacts(input), [input]);
   const insights = useMemo(() => buildInsights(input, facts), [input, facts]);
 
-  const settled =
-    !clicks.isLoading &&
-    !revenue.isLoading &&
-    !snapshots.isLoading &&
-    !status.isLoading;
+  // The stored briefing and the insights do not wait for the plugin status,
+  // which a function has to answer.
+  const figuresIn =
+    !clicks.isLoading && !revenue.isLoading && !snapshots.isLoading;
+  const settled = figuresIn && !status.isLoading;
   // The page only reads the stored briefing. A press on the button writes one.
   const storedBrief = snapshotPayload<OsStoredBrief>(
     rows,
@@ -154,13 +157,17 @@ export default function CommandSection() {
     osBriefDataset(range),
   );
   const writeBriefing = useWriteBriefing();
-  const attempt = writeBriefing.data?.brief;
+  // An answer belongs to the range it was asked for.
+  const answered =
+    writeBriefing.variables?.range === range ? writeBriefing.data : undefined;
+  const attempt = answered?.brief;
   const failedBrief = attempt && attempt.mode !== "ai" ? attempt : undefined;
-  const briefProblem = writeBriefing.error
-    ? errorSentence(writeBriefing.error)
-    : failedBrief
-      ? (failedBrief.reason ?? "No reason was given.")
-      : null;
+  const briefProblem =
+    writeBriefing.error && writeBriefing.variables?.range === range
+      ? errorSentence(writeBriefing.error)
+      : failedBrief
+        ? (failedBrief.reason ?? "No reason was given.")
+        : null;
 
   const clicksState: QueryState<ClicksSummary> = {
     data: clicks.data,
@@ -183,16 +190,13 @@ export default function CommandSection() {
     loading: status.isLoading,
   };
   const incomplete =
-    (!!clicks.error && !clicks.data) ||
-    (!!revenue.error && !revenue.data) ||
-    (!!snapshots.error && !rows) ||
-    (!!status.error && !status.data);
+    !!clicks.error || !!revenue.error || !!snapshots.error || !!status.error;
   const nowIso = now.toISOString();
 
   return (
     <div className="space-y-6">
       <BriefingPanel
-        loading={!settled}
+        loading={!figuresIn}
         status={status.data}
         statusError={
           status.error && !status.data ? errorSentence(status.error) : null
@@ -200,6 +204,7 @@ export default function CommandSection() {
         stored={storedBrief}
         writing={writeBriefing.isPending}
         problem={briefProblem}
+        repeatedFrom={answered?.repeated ? answered.brief.generated_at : null}
         onWrite={() =>
           writeBriefing.mutate({
             range,
@@ -239,8 +244,8 @@ export default function CommandSection() {
         )}
         {settled && incomplete && (
           <p className="mt-3 text-xs text-muted-foreground">
-            Some figures did not load, so this list may be incomplete. The
-            panels below show which.
+            Some figures did not load or are not current, so this list may be
+            incomplete. The panels below show which.
           </p>
         )}
       </Panel>
@@ -249,6 +254,15 @@ export default function CommandSection() {
         <h2 id="command-headlines" className="sr-only">
           Headline figures
         </h2>
+        {[
+          { query: clicks, what: "Provider clicks" },
+          { query: revenue, what: "Commission" },
+          { query: snapshots, what: "Google and site status figures" },
+          { query: status, what: "Plugin status" },
+          { query: lastRuns, what: "The sync log" },
+        ].map(({ query, what }) => (
+          <StaleNotice key={what} query={query} what={what} />
+        ))}
         <KpiGrid>
           {headlineTiles({
             facts,
@@ -279,7 +293,7 @@ export default function CommandSection() {
           revenue: revenueState,
           snapshots: rows,
           status: statusState,
-          syncLog: syncLog.data,
+          lastRuns: lastRuns.data,
           brief: failedBrief ?? storedBrief?.brief,
           now,
         })}
@@ -287,6 +301,29 @@ export default function CommandSection() {
       />
 
       <Limitations items={LIMITATIONS} />
+    </div>
+  );
+}
+
+/**
+ * A tile shows its own error when nothing was read. When an earlier read
+ * worked and the refresh failed, the tile keeps the old figure, so this line
+ * says which figures are old and from when.
+ */
+function StaleNotice({
+  query,
+  what,
+}: {
+  query: ReadQuery<unknown>;
+  what: string;
+}) {
+  if (query.data === undefined || !query.error) return null;
+  return (
+    <div>
+      <p className="text-xs font-medium">{what}</p>
+      <ReadState query={query} what={what}>
+        {() => null}
+      </ReadState>
     </div>
   );
 }
@@ -346,13 +383,7 @@ function sentence(text: string): string {
 }
 
 /** An error's message as one sentence. */
-function errorSentence(error: unknown): string {
-  return sentence(
-    error instanceof Error && error.message.trim() !== ""
-      ? error.message
-      : "Something went wrong",
-  );
-}
+const errorSentence = (error: unknown): string => sentence(errorText(error));
 
 // ---------------------------------------------------------------------------
 // Insight list
@@ -702,18 +733,28 @@ function headlineTiles({
       Date.parse(b.checked_at) > Date.parse(a.checked_at) ? b : a,
     );
     const checked = `checked ${formatAgo(newest.checked_at, now)}`;
+    const old = siteChecksOld(checks, now);
     siteTile = {
       key: "site",
       label: siteLabel,
       to: PLUGINS_HREF,
-      value:
-        failing === 0 ? "Up" : failing === checks.length ? "Down" : "Problem",
+      value: old ? (
+        <QuietValue>Not known</QuietValue>
+      ) : failing === 0 ? (
+        "Up"
+      ) : failing === checks.length ? (
+        "Down"
+      ) : (
+        "Problem"
+      ),
       hint: (
         <span className="inline-flex flex-wrap items-center gap-1.5">
-          <StatusPill tone={failing === 0 ? "ok" : "error"}>
-            {failing === 0
-              ? "Serving pages"
-              : `${formatInt(failing)} of ${formatInt(checks.length)} addresses failing`}
+          <StatusPill tone={failing > 0 ? "error" : old ? "warn" : "ok"}>
+            {old
+              ? "The checks have stopped"
+              : failing === 0
+                ? "Serving pages"
+                : `${formatInt(failing)} of ${formatInt(checks.length)} addresses failing`}
           </StatusPill>
           <span title={formatDateTime(newest.checked_at)}>{checked}</span>
         </span>
@@ -748,21 +789,6 @@ type SourceRow = {
   label: string;
   detail: string;
 };
-
-/** Newest cron or manual sync per plugin; connection tests do not count. */
-function latestSyncs(
-  log: readonly PluginSyncLogRow[] | undefined,
-): Map<string, PluginSyncLogRow> {
-  const out = new Map<string, PluginSyncLogRow>();
-  for (const row of log ?? []) {
-    if (row.trigger === "test") continue;
-    const seen = out.get(row.plugin_id);
-    if (!seen || Date.parse(row.started_at) > Date.parse(seen.started_at)) {
-      out.set(row.plugin_id, row);
-    }
-  }
-  return out;
-}
 
 function nativeRow<T>(
   plugin: OsPluginDefinition,
@@ -832,7 +858,7 @@ function sourceRows({
   revenue,
   snapshots,
   status,
-  syncLog,
+  lastRuns,
   brief,
   now,
 }: {
@@ -840,11 +866,10 @@ function sourceRows({
   revenue: QueryState<RevenueSummary>;
   snapshots: readonly PluginSnapshotRow[] | undefined;
   status: QueryState<OsStatusResponse>;
-  syncLog: readonly PluginSyncLogRow[] | undefined;
+  lastRuns: readonly PluginSyncLogRow[] | undefined;
   brief: OsBriefResponse | undefined;
   now: Date;
 }): SourceRow[] {
-  const syncs = latestSyncs(syncLog);
   return OS_PLUGINS.map((plugin): SourceRow => {
     if (plugin.id === "provider_clicks") {
       return nativeRow(plugin, clicks, (d) =>
@@ -911,7 +936,8 @@ function sourceRows({
       status.data?.plugins.find((p) => p.plugin_id === plugin.id),
       status,
       newestFetch(snapshots, plugin.id),
-      syncs.get(plugin.id),
+      // Connection tests do not count.
+      lastRuns?.find((r) => r.plugin_id === plugin.id && r.trigger !== "test"),
       now,
     );
   });
@@ -934,7 +960,7 @@ function DataSourcesPanel({
         </Button>
       }
       source={{
-        label: "Plugin status from the os-plugins function",
+        label: "Plugin status, read from the server",
         updatedAt: status.data?.checked_at,
       }}
     >

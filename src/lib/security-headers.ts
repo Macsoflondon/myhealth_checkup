@@ -1,16 +1,25 @@
 /**
  * HTTP security headers applied to every response the app server produces.
  *
- * Lovable hosting reads no static header file, so these are
+ * Lovable hosting reads no header file from this repository, so these are
  * set by request middleware in src/start.ts. The CSP lists only origins the
  * site actually loads: Supabase (REST, auth, realtime, storage), Cookiebot
  * consent, the image hosts in IMAGE_SOURCES and local video. Fonts are
  * self-hosted through @fontsource, so no font CDN is allowed.
  *
- * Admin surfaces (/admin, /control) get a stricter policy with no
- * third-party origin at all, so a compromised third-party script (the
- * November 2026 Optimizely "OPTIMJACK" attack class) cannot run where an
- * admin session lives.
+ * Admin and account surfaces get a stricter policy: no third-party origin
+ * for scripts, styles, frames or connections. Pictures still come from the
+ * provider hosts in IMAGE_SOURCES, which the admin screens show. So a
+ * compromised third-party script (the November 2026 Optimizely "OPTIMJACK"
+ * attack class) cannot run there.
+ *
+ * The policy alone does not protect the session: its tokens are in
+ * localStorage, which every page of the origin can read. So no page loads a
+ * third-party script while a session is stored (mayLoadThirdPartyScript in
+ * src/lib/consent.ts).
+ *
+ * The hosting platform adds its own same-origin script (/__l5e/events) to
+ * every page, these included. Nothing in this repository can leave it out.
  */
 
 /**
@@ -62,7 +71,8 @@ export const resolvePolicyHost = (
 
 const SUPABASE = "https://clvuioagsgfadynuvodj.supabase.co";
 const SUPABASE_WS = "wss://clvuioagsgfadynuvodj.supabase.co";
-const COOKIEBOT = [
+/** The consent tool: the one third party a public page loads code from. */
+export const COOKIEBOT = [
   "https://consent.cookiebot.com",
   "https://consentcdn.cookiebot.com",
 ];
@@ -98,9 +108,11 @@ export const isAdminSurfacePath = (pathname: string): boolean =>
  * Signed-in account surfaces that may show personal or health information.
  * Like admin surfaces they load no consent script, analytics or RUM, so
  * nothing about a member's account reaches a third party (DPIA-MHC-2026-STAGE2).
+ * The sign-in and new password pages are among them: a password and a
+ * two-step code are typed there, by admins too.
  */
 export const isAccountSurfacePath = (pathname: string): boolean =>
-  /^\/(account|portal|dashboard|health-dashboard|profile)(\/|$)/i.test(
+  /^\/(account|portal|dashboard|health-dashboard|profile|auth|reset-password|notification-history)(\/|$)/i.test(
     surfacePath(pathname),
   );
 

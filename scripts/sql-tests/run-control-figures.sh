@@ -45,11 +45,17 @@ insert into public.provider_test_history (provider_test_id, provider_id, test_na
 select '30000000-0000-0000-0000-000000000003', 'clinilabs', 'Changed on its first day', p, timestamptz '2026-09-21 09:00+00' + h * interval '1 hour'
 from (values (50, 0), (40, 3)) v(p, h);
 SQL
+# mcp_price_movements also reads the price log, which holds no row in production.
+PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "create table public.price_history (
+  test_id text, provider text, old_price numeric, new_price numeric, change_percentage numeric,
+  availability_changed boolean, changed_at timestamptz)"
 for pass in 1 2; do
   run supabase/migrations/20261229160000_biomarker_validation_lists_every_gap.sql
   run supabase/migrations/20261229160100_admin_operations_figures.sql
   run supabase/migrations/20261229160200_provider_price_changes.sql
   run supabase/migrations/20261229170000_platform_health_counts_links_in_use.sql
+  run "$(ls supabase/migrations/*_price_movements_read_recorded_changes.sql)"
+  run "$(ls supabase/migrations/*_live_metrics_counts_qualified_clicks.sql)"
 done
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/control-figures.test.sql" 2>&1 \

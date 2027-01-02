@@ -4,7 +4,10 @@ import { PROVIDER_NAMES, getSupportedProviderIds } from "@/constants/providers";
 import type { CatalogueComparisonPanel } from "@/design-system/live-catalogue-comparison";
 import { COMPARE_PANELS } from "@/lib/comparePanels";
 import { matchesComparisonName } from "@/lib/homepage-comparisons";
-import { describeBiomarkers } from "@/lib/resolve-test-fields";
+import {
+  describeBiomarkers,
+  displayTurnaround,
+} from "@/lib/resolve-test-fields";
 import {
   routeNote,
   routePriceText,
@@ -12,6 +15,7 @@ import {
   type RouteOffer,
 } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
+import { withoutSoldOut } from "./sold-out-tests";
 
 export interface HomepageComparisonRow {
   id: string | null;
@@ -63,7 +67,9 @@ export async function getHomepageComparisonPanels(): Promise<
         .or(HOMEPAGE_PANEL_NAME_FILTER)
         .returns<UnpricedRow[]>();
       if (error) throw error;
-      const panels = buildHomepageComparisonPanels(await priceRows(data ?? []));
+      // A sold-out test is never a provider's cheapest price.
+      const rows = await withoutSoldOut(await priceRows(data ?? []));
+      const panels = buildHomepageComparisonPanels(rows);
       const ids = [
         ...new Set(panels.flatMap((panel) => panel.rows.map((row) => row.id))),
       ];
@@ -74,8 +80,12 @@ export async function getHomepageComparisonPanels(): Promise<
         .select("id, biomarkers_list, biomarker_count")
         .in("id", ids);
       if (markerError) throw markerError;
+      const worded = new Map(rows.map((row) => [row.id, row.count_label]));
       const markers = new Map(
-        (markerRows ?? []).map((row) => [row.id, describeBiomarkers(row)]),
+        (markerRows ?? []).map((row) => [
+          row.id,
+          describeBiomarkers({ ...row, count_label: worded.get(row.id) }),
+        ]),
       );
       return panels.map((panel) => ({
         ...panel,
@@ -134,10 +144,7 @@ export function buildHomepageComparisonPanels(
           !row.test_name
         )
           return [];
-        const markers = describeBiomarkers({
-          ...row,
-          biomarker_count: row.biomarkers_listed ?? row.biomarker_count,
-        });
+        const markers = describeBiomarkers(row);
         return [
           {
             id: row.id,
@@ -147,7 +154,7 @@ export function buildHomepageComparisonPanels(
             priceText: routePriceText(offer),
             biomarkers: markers.count,
             biomarkerLabel: markers.label,
-            turnaround: row.turnaround_days_text,
+            turnaround: displayTurnaround(row.turnaround_days_text),
             priceCheckedAt: row.price_checked_at,
             feeLabel: routeNote(offer, row.price),
           },

@@ -6,7 +6,7 @@
 // Imports only the shared HTML text helper, so Deno tests can load it.
 import type { BiomarkerNames } from "./biomarker-names.ts";
 import { htmlToText } from "./html.ts";
-import type { PublishedMarkers } from "./review-items.ts";
+import type { CountQualifier, PublishedMarkers } from "./review-items.ts";
 
 export interface MarkerParse {
   /** Individual markers as the provider names them, or null when none can be shown. */
@@ -53,7 +53,14 @@ export function splitMarkerList(text: string): string[] {
       QUALIFIER.test(segments[index + 1] ?? "");
     items.push(...(last ? splitTopLevel(segment, /^\s+and\s+/) : [segment]));
   }
-  return items.map(tidyMarker).filter(Boolean);
+  return items
+    .map((item) =>
+      // "NAD+ (the oxidised form)" and "the NAD+ to NADH ratio".
+      tidyMarker(
+        item.replace(/^the\s+/i, "").replace(/\s*\(the\s[^()]*\)\s*$/i, ""),
+      ),
+    )
+    .filter(Boolean);
 }
 
 /** Capitalises a leading all-lower-case word; leaves eGFR, hCG, hs-CRP, p-Tau alone. */
@@ -196,7 +203,39 @@ export function parseGoodbodyMarkers(
 
 /** What a listing's list holds: the wording cards use beside the number. */
 export type MeasurementType =
-  "biomarkers" | "cancers" | "allergens" | "conditions";
+  | "biomarkers"
+  | "cancers"
+  | "allergens"
+  | "conditions"
+  | "foods"
+  | "foods_and_drinks";
+
+/**
+ * How the provider qualifies its number ("Up to 150 data points", "Over 45
+ * biomarkers"), or null when it states the number alone. `before` is the text
+ * that runs up to the number.
+ */
+export function countQualifier(before: string): CountQualifier | null {
+  const said = /\b(up to|over|more than|at least|a minimum of)\s*$/i
+    .exec(before)?.[1]
+    ?.toLowerCase();
+  if (!said) return null;
+  if (said === "up to") return "up to";
+  return said === "over" || said === "more than" ? "over" : "at least";
+}
+
+/** "200 foods and drinks" or "286 foods", the number and unit as stated. */
+export function foodsCounted(
+  text: string,
+): { count: number; measures: "foods" | "foods_and_drinks" } | null {
+  const match = /\b(\d{2,4})\s+foods(\s+and\s+drinks)?\b/i.exec(text);
+  return match
+    ? {
+        count: Number(match[1]),
+        measures: match[2] ? "foods_and_drinks" : "foods",
+      }
+    : null;
+}
 
 /**
  * Everything a Goodbody page says it measures. `storedCount` is the count we
@@ -208,7 +247,11 @@ export function goodbodyPublished(
   bodyHtml: string | null | undefined,
   storedCount: number | null,
   names: BiomarkerNames | null,
-): { markers: PublishedMarkers; measures: MeasurementType } {
+): {
+  markers: PublishedMarkers;
+  measures: MeasurementType;
+  foodCount?: number;
+} {
   const none = (reason: string, count: number | null = null) => ({
     list: null,
     count,
@@ -278,6 +321,14 @@ export function goodbodyPublished(
         Number(allergens),
       ),
       measures: "allergens",
+    };
+  // After the allergens: an allergy test says how many of them are foods.
+  const foods = foodsCounted(goodbodyFact(bodyHtml, /^tests$/i) ?? "");
+  if (foods)
+    return {
+      markers: none("the page counts foods, not biomarkers"),
+      measures: foods.measures,
+      foodCount: foods.count,
     };
   return {
     markers: none("the page has no Measures or Markers line"),

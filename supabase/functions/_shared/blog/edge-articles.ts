@@ -1,3 +1,4 @@
+import { JSON_LD_SCRIPT, scriptBodies } from "../scrape/html.ts";
 import { decodeEntities } from "./decode-entities.ts";
 
 const EDGE_ORIGIN = "https://www.sportsbloodtests.co.uk";
@@ -22,13 +23,11 @@ export function edgeArticleLinks(html: string): string[] {
   ];
 }
 
-export function edgeArticlePublicationDate(html: string): string | null {
-  for (const match of html.matchAll(
-    /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
-    if (!match[1]) continue;
+/** The publication date in an article's own structured data, or null. */
+export function articlePublicationDate(html: string): string | null {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     try {
-      const root: unknown = JSON.parse(match[1]);
+      const root: unknown = JSON.parse(script);
       if (!root || typeof root !== "object") continue;
       const graph: unknown = "@graph" in root ? root["@graph"] : [root];
       if (!Array.isArray(graph)) continue;

@@ -27,14 +27,44 @@ describe("jobStatus", () => {
   });
 
   it("does not call a job working when its result is unknown", () => {
-    expect(jobStatus(job, undefined)).toMatchObject({
+    // Not read yet is not the same as no check covering the job.
+    expect(jobStatus(job, undefined)).toEqual({
       tone: "idle",
       label: "Started",
+      detail: "Its result is not known until the health checks are read.",
     });
-    expect(jobStatus(job, [check()])).toMatchObject({
+    expect(jobStatus(job, []).detail).toMatch(/no health check covers it/);
+    const at = Date.parse("2026-12-29T12:59:00Z");
+    expect(jobStatus(job, [check()], at)).toMatchObject({
       tone: "ok",
       label: "Working",
     });
+  });
+
+  it("does not call a job working once the health checks have stopped", () => {
+    const later = Date.parse("2026-12-29T13:16:00Z");
+    expect(jobStatus(job, [check()], later)).toMatchObject({
+      tone: "idle",
+      label: "Not known",
+    });
+    // A failure found before they stopped still stands.
+    expect(
+      jobStatus(job, [check({ status: "down", detail: "HTTP 401" })], later),
+    ).toMatchObject({ tone: "error", label: "Failing" });
+    // A weekly job's own row is old while the checks run.
+    expect(
+      jobStatus(
+        job,
+        [
+          check({ last_checked_at: "2026-12-24T05:10:00Z" }),
+          check({
+            check_id: "cron:other",
+            last_checked_at: "2026-12-29T13:10:00Z",
+          }),
+        ],
+        later,
+      ),
+    ).toMatchObject({ tone: "ok", label: "Working" });
   });
 
   it("judges the health check job by how fresh its checks are", () => {
@@ -63,7 +93,11 @@ describe("jobStatus", () => {
         [check()],
         at,
       ),
-    ).toEqual({ tone: "error", label: "Did not start", detail: "timeout" });
+    ).toEqual({
+      tone: "error",
+      label: "Failed in the database",
+      detail: "timeout",
+    });
     // Without the checks its result stays unknown, and a pause stays a pause.
     expect(jobStatus(health, undefined, at).label).toBe("Started");
     expect(jobStatus({ ...health, active: false }, [check()], at).label).toBe(
@@ -71,7 +105,7 @@ describe("jobStatus", () => {
     );
   });
 
-  it("covers paused, never run, did not start and one miss", () => {
+  it("covers paused, never run, failed in the database and one miss", () => {
     expect(jobStatus({ ...job, active: false }, [check()]).label).toBe(
       "Paused",
     );
@@ -85,7 +119,7 @@ describe("jobStatus", () => {
       ),
     ).toEqual({
       tone: "error",
-      label: "Did not start",
+      label: "Failed in the database",
       detail: "relation missing",
     });
     expect(

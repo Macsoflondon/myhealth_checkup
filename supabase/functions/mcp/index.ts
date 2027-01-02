@@ -11,7 +11,7 @@ import { z } from "npm:zod@^4.6.6";
 
 // src/lib/mcp/shared.ts
 import { createClient } from "npm:@supabase/supabase-js@2.111.0";
-var PRICE_NOTE = "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
+var PRICE_NOTE = "Prices are the provider's own published prices on the date shown in updated_at and can change. When collection_fee_type is self_arranged or varies, total_expected_cost leaves out the blood draw: add collection_fee_amount, the provider's lowest fee for one, or say the fee is not stated when it is null. Confirm the final price on the provider's page. For comparison only; not medical advice.";
 function publishableKey() {
   const key = process.env.SUPABASE_PUBLISHABLE_KEY ?? process.env.SUPABASE_ANON_KEY;
   if (!key)
@@ -42,6 +42,18 @@ function fail(message) {
     content: [{ type: "text", text: `Error: ${message}` }],
     isError: true
   };
+}
+var READ_FAILED = "This could not be done just now. Please try again in a minute.";
+function faultDetail(error) {
+  const message = error !== null && typeof error === "object" && "message" in error ? error.message : error;
+  return truncate(
+    typeof message === "string" ? message : "unknown fault",
+    500
+  );
+}
+function failRead(tool, error) {
+  console.error(`[mcp] ${tool} failed: ${faultDetail(error)}`);
+  return fail(READ_FAILED);
 }
 function escapeLike(value) {
   return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
@@ -170,6 +182,7 @@ var LABELS = {
   multiple: "Multiple sample types",
   other: "Another type of sample"
 };
+var namesNoDevice = (text) => !/quick\s?draw/i.test(text) && text.trim().toLowerCase() !== "capillary";
 function describeSampleType(raw) {
   const text = (raw ?? "").trim();
   const token = tokenFor(text);
@@ -182,8 +195,16 @@ function describeSampleType(raw) {
     };
   }
   let label = LABELS[token];
+  if (token === "capillary" && namesNoDevice(text)) {
+    label = "Capillary blood sample";
+  }
   if (token === "multiple" && /blood/i.test(text) && /urine|swab/i.test(text)) {
-    label = "Blood and urine or swab";
+    const others = ["urine", "swab"].filter(
+      (word) => text.toLowerCase().includes(word)
+    );
+    label = `Blood and ${others.join(" or ")}`;
+  } else if (token === "multiple" && /finger/i.test(text)) {
+    label = "Finger-prick or venous";
   }
   return {
     token,
@@ -198,7 +219,7 @@ function sampleTypeLabel(raw) {
 }
 
 // src/lib/mcp/tools/search-tests.ts
-var LISTING_COLUMNS = "id, test_name, provider_id, provider_name, biomarker_count, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, url, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at";
+var LISTING_COLUMNS = "id, test_name, provider_id, provider_name, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at";
 var SORTS = {
   price_asc: { column: "total_expected_cost", ascending: true },
   price_desc: { column: "total_expected_cost", ascending: false },
@@ -208,7 +229,7 @@ var SORTS = {
 var search_tests_default = defineTool({
   name: "search_tests",
   title: "Search diagnostic tests",
-  description: "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
+  description: "Search the YourHealth Checkup catalogue of UK private diagnostic tests. The keyword matches the test name or the provider's description. Filter by category slug (see list_categories), provider, maximum total expected cost, minimum biomarker count and collection method. Sorted only by the sort you choose (default price_asc, by total expected cost). Returns every listing field: name, biomarker count, the word the provider puts before it (biomarker_count_qualifier, such as 'up to'), what it counts (measurement_type), the number of foods (food_count), the words to say in place of the count when the list names a panel (panel_label), price, collection and clinical review fees, total expected cost, turnaround, sample type, collection method, location options, home kit and clinic availability, provider URL, accreditation flags with accreditation_status and updated_at, plus total_matches.",
   inputSchema: {
     query: z.string().trim().max(100).optional().describe("Keyword matched against test name or description."),
     category: z.string().trim().optional().describe("Category slug, for example 'womens-health'."),
@@ -228,26 +249,31 @@ var search_tests_default = defineTool({
   },
   handler: async (args) => {
     const sort = SORTS[args.sort];
-    let q = anonClient().from("unified_provider_tests").select(LISTING_COLUMNS, { count: "exact" });
-    if (args.query) {
-      const operand = ilikeContains(args.query);
-      q = q.or(`test_name.ilike.${operand},description.ilike.${operand}`);
-    }
-    if (args.category) q = q.eq("category_primary", args.category);
-    if (args.provider) {
-      const operand = ilikeContains(args.provider);
-      q = q.or(`provider_id.ilike.${operand},provider_name.ilike.${operand}`);
-    }
-    if (args.max_price != null)
-      q = q.lte("total_expected_cost", args.max_price);
-    if (args.min_biomarkers != null)
-      q = q.gte("biomarker_count", args.min_biomarkers);
-    if (args.collection === "home_kit") q = q.eq("home_kit_available", true);
-    if (args.collection === "clinic_visit")
-      q = q.eq("clinic_visit_available", true);
-    if (!args.include_addons) q = q.eq("is_addon", false);
-    const { data, error, count } = await q.order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("id", { ascending: true }).range(args.offset, args.offset + args.limit - 1);
-    if (error) return fail(error.message);
+    const read = (columns, head = false) => {
+      let q = anonClient().from("unified_provider_tests").select(columns, { count: "exact", head });
+      if (args.query) {
+        const operand = ilikeContains(args.query);
+        q = q.or(`test_name.ilike.${operand},description.ilike.${operand}`);
+      }
+      if (args.category) q = q.eq("category_primary", args.category);
+      if (args.provider) {
+        const operand = ilikeContains(args.provider);
+        q = q.or(`provider_id.ilike.${operand},provider_name.ilike.${operand}`);
+      }
+      if (args.max_price != null)
+        q = q.lte("total_expected_cost", args.max_price);
+      if (args.min_biomarkers != null)
+        q = q.gte("biomarker_count", args.min_biomarkers);
+      if (args.collection === "home_kit") q = q.eq("home_kit_available", true);
+      if (args.collection === "clinic_visit")
+        q = q.eq("clinic_visit_available", true);
+      if (!args.include_addons) q = q.eq("is_addon", false);
+      return q;
+    };
+    const page = await read(LISTING_COLUMNS).order(sort.column, { ascending: sort.ascending, nullsFirst: false }).order("id", { ascending: true }).range(args.offset, args.offset + args.limit - 1);
+    const pastEnd = page.error?.code === "PGRST103";
+    const { data, error, count } = pastEnd ? await read("id", true) : page;
+    if (error) return failRead("search_tests", error);
     return ok({
       total_matches: count ?? 0,
       offset: args.offset,
@@ -266,7 +292,62 @@ var search_tests_default = defineTool({
 // src/lib/mcp/tools/get-test.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z2 } from "npm:zod@^4.6.6";
-var TEST_DETAIL_COLUMNS = "id, provider_id, provider_name, test_name, description, is_addon, category_primary, price, original_price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, biomarker_count, biomarkers_list, biomarkers_listed, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, url, url_verified, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, scraped_at, updated_at";
+
+// src/lib/count-label.ts
+var countLabel = (count, singular, plural2 = `${singular}s`) => `${count.toLocaleString("en-GB")} ${count === 1 ? singular : plural2}`;
+
+// src/lib/count-wording.ts
+function measurementNoun(measurementType) {
+  const type = (measurementType || "").toLowerCase();
+  if (type === "cancers")
+    return {
+      singular: "cancer type",
+      plural: "cancer types",
+      caption: "Screened for"
+    };
+  if (type === "conditions")
+    return {
+      singular: "condition",
+      plural: "conditions",
+      caption: "Screened for"
+    };
+  if (type === "allergens")
+    return { singular: "allergen", plural: "allergens", caption: "Allergens" };
+  if (type === "foods")
+    return { singular: "food", plural: "foods", caption: "Tested" };
+  if (type === "foods_and_drinks")
+    return {
+      singular: "food or drink",
+      plural: "foods and drinks",
+      caption: "Tested"
+    };
+  return { singular: "biomarker", plural: "biomarkers", caption: "Measured" };
+}
+var QUALIFIERS = {
+  "up to": "Up to",
+  over: "Over",
+  "at least": "At least"
+};
+function countWording(row) {
+  const type = typeof row.measurement_type === "string" ? row.measurement_type : null;
+  const foods = Number(row.food_count ?? 0);
+  if (foods > 0) {
+    const eaten = measurementNoun(
+      type === "foods_and_drinks" ? "foods_and_drinks" : "foods"
+    );
+    return countLabel(foods, eaten.singular, eaten.plural);
+  }
+  const count = Number(row.biomarker_count ?? 0);
+  if (!(count > 0)) return null;
+  const noun = measurementNoun(type?.startsWith("foods") ? null : type);
+  const words = countLabel(count, noun.singular, noun.plural);
+  const before = QUALIFIERS[String(row.biomarker_count_qualifier ?? "")];
+  if (before) return `${before} ${words}`;
+  return noun.plural === "biomarkers" ? null : words;
+}
+
+// src/lib/mcp/tools/get-test.ts
+var TEST_DETAIL_COLUMNS = "id, provider_id, provider_name, test_name, description, is_addon, category_primary, price, original_price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, biomarkers_list, biomarkers_listed, turnaround_days_text, sample_type, collection_method, location_options, home_kit_available, clinic_visit_available, in_stock, url, url_verified, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, scraped_at, updated_at";
 function testLimitations(t) {
   const out = [];
   const price = toNumber(t.price);
@@ -278,9 +359,21 @@ function testLimitations(t) {
   const count = toNumber(t.biomarker_count);
   const listed = toNumber(t.biomarkers_listed);
   if (!listed) out.push("The provider's biomarker list has not been captured.");
-  else if (count != null && listed < count)
+  else if (count != null && listed < count) {
+    const { singular, plural: plural2 } = measurementNoun(
+      typeof t.measurement_type === "string" ? t.measurement_type : null
+    );
+    const stated = countWording({ ...t, food_count: null })?.replace(
+      /^\w/,
+      (letter) => letter.toLowerCase()
+    ) ?? countLabel(count, singular, plural2);
     out.push(
-      `Only ${listed} of ${count} biomarkers are listed by name; the list is incomplete.`
+      `Only ${listed} of ${stated} are listed by name; the list is incomplete.`
+    );
+  }
+  if (typeof t.panel_label === "string" && t.panel_label)
+    out.push(
+      `The list names a panel that is not itemised, so biomarker_count is not a number of biomarkers. Say "${t.panel_label}".`
     );
   if (t.url_verified === null)
     out.push("The booking link has not been checked yet.");
@@ -294,7 +387,7 @@ function testLimitations(t) {
 var get_test_default = defineTool2({
   name: "get_test",
   title: "Get test details",
-  description: "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags with accreditation_status (confirmed, not_confirmed or failed), provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
+  description: "Fetch the full record for one test by id: provider description (verbatim), full biomarker list, biomarker count with the word the provider puts before it (biomarker_count_qualifier), what it counts (measurement_type) and the number of foods (food_count), the words to say in place of the count when the list names a panel (panel_label), price, collection and clinical review fees, total expected cost, turnaround, sample and collection method, location options, accreditation flags (true only when our record confirms that scheme) with accreditation_status, provider URL, scraped_at and updated_at, plus a limitations list stating any missing or unverified data.",
   inputSchema: {
     id: z2.string().uuid().describe("Test UUID returned by search_tests.")
   },
@@ -305,7 +398,7 @@ var get_test_default = defineTool2({
   },
   handler: async ({ id }) => {
     const { data, error } = await anonClient().from("unified_provider_tests").select(TEST_DETAIL_COLUMNS).eq("id", id).maybeSingle();
-    if (error) return fail(error.message);
+    if (error) return failRead("get_test", error);
     if (!data) return fail("Not found");
     const test = data;
     return ok({
@@ -324,7 +417,7 @@ import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.26.3";
 var list_providers_default = defineTool3({
   name: "list_providers",
   title: "List providers",
-  description: "List every private diagnostic test provider compared on YourHealth Checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189; null means not yet recorded) and an accreditation_status: confirmed (UKAS and CQC both true), not_confirmed (a flag is not recorded) or failed (a flag is recorded as false). Only treat a provider as accredited when the status is confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
+  description: "List every private diagnostic test provider compared on YourHealth Checkup. Each provider carries its accreditation flags (lab_ukas_accredited, lab_cqc_regulated, lab_iso15189). A flag is true only when our record confirms that scheme. null means we hold no confirmed entry, not that the provider has none, so only name a scheme whose flag is true. accreditation_status is confirmed when UKAS and CQC are both true, otherwise not_confirmed. Also returns the number of active tests (add-ons excluded, counted exactly) and the latest updated_at date.",
   inputSchema: {},
   annotations: {
     readOnlyHint: true,
@@ -333,7 +426,7 @@ var list_providers_default = defineTool3({
   },
   handler: async () => {
     const { data, error } = await anonClient().rpc("mcp_list_providers");
-    if (error) return fail(error.message);
+    if (error) return failRead("list_providers", error);
     const rows = data ?? [];
     const providers = rows.map(
       (row) => withAccreditation({
@@ -365,7 +458,7 @@ var list_categories_default = defineTool4({
   },
   handler: async () => {
     const { data, error } = await anonClient().rpc("mcp_list_categories");
-    if (error) return fail(error.message);
+    if (error) return failRead("list_categories", error);
     const categories = (data ?? []).map((c) => ({
       slug: c.slug,
       name: c.name,
@@ -382,7 +475,7 @@ import { z as z3 } from "npm:zod@^4.6.6";
 var get_provider_default = defineTool5({
   name: "get_provider",
   title: "Get provider",
-  description: "Profile for one provider: name, accreditation flags with accreditation_status (confirmed, not_confirmed or failed; only confirmed means UKAS and CQC are both recorded as true), number of active tests, home kit and clinic collection options, location options, typical (median) phlebotomy and GP review fees, and the latest updated_at date.",
+  description: "Profile for one provider: name, accreditation flags (true only when our record confirms that scheme, null when we hold no confirmed entry) with accreditation_status (confirmed when UKAS and CQC are both true, otherwise not_confirmed), number of active tests, home kit and clinic collection options, location options, typical (median) phlebotomy and GP review fees, and the latest updated_at date.",
   inputSchema: {
     provider_id: z3.string().trim().min(1).max(100).describe("Provider id from list_providers, for example 'randox'.")
   },
@@ -395,7 +488,7 @@ var get_provider_default = defineTool5({
     const { data, error } = await anonClient().rpc("mcp_get_provider", {
       p_provider_id: provider_id
     });
-    if (error) return fail(error.message);
+    if (error) return failRead("get_provider", error);
     if (!data) return fail("Provider not found.");
     const provider = data;
     return ok({ provider: withAccreditation(provider), note: PRICE_NOTE });
@@ -420,7 +513,7 @@ function biomarkerOverlap(tests) {
 var compare_tests_default = defineTool6({
   name: "compare_tests",
   title: "Compare tests side by side",
-  description: "Compare two to five tests by id side by side: price, collection fee, clinical review fee, total expected cost, turnaround, sample method, location options and biomarker counts, plus biomarkers shared by all tests and biomarkers unique to each. Tests are returned in the order given; nothing is ranked.",
+  description: "Compare two to five tests by id side by side: price, collection fee, clinical review fee, total expected cost, turnaround, sample method, location options and biomarker counts (biomarker_count_qualifier holds a word such as 'up to', and panel_label the words to say in place of the count when the list names a panel), plus biomarkers shared by all tests and biomarkers unique to each. Tests are returned in the order given; nothing is ranked.",
   inputSchema: {
     test_ids: z4.array(z4.string().uuid()).min(2).max(5)
   },
@@ -433,9 +526,9 @@ var compare_tests_default = defineTool6({
     const ids = [...new Set(test_ids)];
     if (ids.length < 2) return fail("Provide at least two different test ids.");
     const { data, error } = await anonClient().from("unified_provider_tests").select(
-      "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, biomarker_count, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at"
+      "id, test_name, provider_name, price, collection_fee_type, collection_fee_amount, clinical_review_type, clinical_review_fee, total_expected_cost, turnaround_days_text, sample_type, collection_method, location_options, in_stock, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label, biomarkers_list, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, updated_at"
     ).in("id", ids);
-    if (error) return fail(error.message);
+    if (error) return failRead("compare_tests", error);
     const byId = new Map((data ?? []).map((r) => [r.id, r]));
     const missing = ids.filter((id) => !byId.has(id));
     if (missing.length > 0)
@@ -469,7 +562,7 @@ import { z as z5 } from "npm:zod@^4.6.6";
 var find_tests_by_biomarker_default = defineTool7({
   name: "find_tests_by_biomarker",
   title: "Find tests by biomarker",
-  description: "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. Add-on tests are excluded.",
+  description: "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. panel_label holds the words to say in place of the count when the list names a panel. collection_fee_type and collection_fee_amount say whether the total holds the blood draw. Add-on tests are excluded.",
   inputSchema: {
     biomarker: z5.string().trim().min(2).max(100).describe("Biomarker name, for example 'ferritin' or 'HbA1c'."),
     max_price: z5.number().positive().optional().describe("Maximum total expected cost in GBP."),
@@ -489,7 +582,7 @@ var find_tests_by_biomarker_default = defineTool7({
         p_limit: limit
       }
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("find_tests_by_biomarker", error);
     const result = data ?? { total_matches: 0, tests: [] };
     const tests = result.tests ?? [];
     const providerIds = [
@@ -500,7 +593,7 @@ var find_tests_by_biomarker_default = defineTool7({
     const flagsByProvider = /* @__PURE__ */ new Map();
     if (providerIds.length > 0) {
       const { data: provs, error: pErr } = await anonClient().rpc("mcp_list_providers");
-      if (pErr) return fail(pErr.message);
+      if (pErr) return failRead("find_tests_by_biomarker", pErr);
       for (const p of provs ?? [])
         flagsByProvider.set(p.provider_id, p);
     }
@@ -540,13 +633,15 @@ var list_my_favourites_default = defineTool8({
     if (!ctx.isAuthenticated()) return fail("Not authenticated");
     const client = userClient(ctx);
     const { data, error } = await client.from("favorites").select("id, test_id, name, provider, category, price, created_at").order("created_at", { ascending: false }).limit(limit);
-    if (error) return fail(error.message);
+    if (error) return failRead("list_my_favourites", error);
     const favourites = data ?? [];
     const ids = favourites.map((f) => f.test_id).filter((id) => UUID_RE.test(id));
     const current = /* @__PURE__ */ new Map();
     if (ids.length > 0) {
-      const { data: rows, error: catError } = await client.from("unified_provider_tests").select("id, price, total_expected_cost, updated_at").in("id", ids);
-      if (catError) return fail(catError.message);
+      const { data: rows, error: catError } = await client.from("unified_provider_tests").select(
+        "id, price, total_expected_cost, collection_fee_type, collection_fee_amount, updated_at"
+      ).in("id", ids);
+      if (catError) return failRead("list_my_favourites", catError);
       for (const r of rows ?? []) current.set(r.id, r);
     }
     const result = favourites.map((f) => {
@@ -558,6 +653,8 @@ var list_my_favourites_default = defineTool8({
         saved_price: saved,
         current_price: now,
         current_total_expected_cost: live ? toNumber(live.total_expected_cost) : null,
+        collection_fee_type: live?.collection_fee_type ?? null,
+        collection_fee_amount: live ? toNumber(live.collection_fee_amount) : null,
         updated_at: live?.updated_at ?? null,
         in_catalogue: Boolean(live),
         price_changed: saved != null && now != null && saved !== now
@@ -588,7 +685,7 @@ var save_favourite_default = defineTool9({
     if (!ctx.isAuthenticated() || !userId) return fail("Not authenticated");
     const client = userClient(ctx);
     const { data: test, error: lookupError } = await client.from("unified_provider_tests").select("id, test_name, provider_name, category_primary, price").eq("id", test_id).maybeSingle();
-    if (lookupError) return fail(lookupError.message);
+    if (lookupError) return failRead("save_favourite", lookupError);
     if (!test) return fail("Test not found in the catalogue.");
     const row = test;
     const { error } = await client.from("favorites").upsert(
@@ -602,9 +699,9 @@ var save_favourite_default = defineTool9({
       },
       { onConflict: "user_id,test_id", ignoreDuplicates: true }
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("save_favourite", error);
     const { data: saved, error: readError } = await client.from("favorites").select("id, test_id, name, provider, category, price, created_at").eq("user_id", userId).eq("test_id", test_id).maybeSingle();
-    if (readError) return fail(readError.message);
+    if (readError) return failRead("save_favourite", readError);
     return {
       ...ok({ favourite: saved }),
       content: [
@@ -634,7 +731,7 @@ var remove_favourite_default = defineTool10({
     const userId = ctx.getUserId();
     if (!ctx.isAuthenticated() || !userId) return fail("Not authenticated");
     const { data, error } = await userClient(ctx).from("favorites").delete().eq("user_id", userId).eq("test_id", test_id).select("id");
-    if (error) return fail(error.message);
+    if (error) return failRead("remove_favourite", error);
     const removed = (data ?? []).length;
     return ok({ removed, test_id });
   }
@@ -734,6 +831,210 @@ function providerName(id) {
   return id.split(/[-_]/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
 }
 
+// supabase/functions/_shared/os/catalog.ts
+var SITE_HOST = "myhealthcheckup.co.uk";
+function siteAddressProblem(address) {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    return `"${address}" is not a full web address. Use the form https://${SITE_HOST}/.`;
+  }
+  const host = url.hostname.replace(/\.$/, "");
+  const ours = host === SITE_HOST || host.endsWith(`.${SITE_HOST}`);
+  if (url.protocol !== "https:" || !ours || url.port !== "" || url.username !== "" || url.password !== "")
+    return `"${address}" cannot be checked. Use an https address on ${SITE_HOST}.`;
+  return null;
+}
+var GOOGLE_SERVICE_ACCOUNT = {
+  key: "GOOGLE_SERVICE_ACCOUNT_JSON",
+  label: "Google service account key (JSON)",
+  help: "Create a service account in Google Cloud, download its JSON key and paste the whole file. Grant the account read access in GA4 (Property access management, Viewer) and in Search Console (Users and permissions, Restricted).",
+  multiline: true,
+  scope: "google"
+};
+var OS_PLUGINS = [
+  {
+    id: "provider_clicks",
+    name: "Provider clicks",
+    category: "clicks",
+    kind: "native",
+    summary: "Every click from a YourHealth Checkup page to a provider's site, logged by /api/public/affiliate-click.",
+    secretGroups: [],
+    config: [],
+    defaultConfig: {},
+    datasets: [],
+    docsUrl: null,
+    limitations: [
+      "Clicks from automation browsers, crawlers, other websites, one address clicking fast and page sweeps are counted but kept out of qualified clicks.",
+      "A click shows intent to visit a provider. It does not confirm a booking."
+    ],
+    privacy: "Stores the provider, test, page path, placement and time, and a label on automated clicks. No IP address, user agent or account id. To limit abuse, a keyed hash of the address is counted apart from the click and deleted once it is an hour old."
+  },
+  {
+    id: "conversion_import",
+    name: "Conversion import",
+    category: "revenue",
+    kind: "native",
+    summary: "Affiliate conversions uploaded as CSV in Affiliate imports.",
+    secretGroups: [],
+    config: [],
+    defaultConfig: {},
+    datasets: [],
+    docsUrl: "/control/affiliate",
+    limitations: [
+      "Revenue appears only after someone imports the network's report."
+    ],
+    privacy: "Stores network references and amounts. No customer details."
+  },
+  {
+    id: "site_status",
+    name: "Site status",
+    category: "platform",
+    kind: "sync",
+    summary: "Checks each hour that the public site answers, and how fast.",
+    secretGroups: [],
+    config: [
+      {
+        key: "urls",
+        label: "Addresses to check",
+        help: "Comma-separated full URLs on myhealthcheckup.co.uk, each starting with https://.",
+        type: "list",
+        required: true,
+        placeholder: "https://www.myhealthcheckup.co.uk/",
+        checkItem: siteAddressProblem
+      }
+    ],
+    defaultConfig: {
+      urls: [
+        "https://www.myhealthcheckup.co.uk/",
+        "https://myhealthcheckup.co.uk/"
+      ]
+    },
+    datasets: ["checks"],
+    docsUrl: null,
+    limitations: [
+      "Checks run from Supabase's network, so they confirm the site is reachable from the internet, not from every region."
+    ],
+    privacy: "Sends one anonymous request per address."
+  },
+  {
+    id: "ga4",
+    name: "Google Analytics 4",
+    category: "traffic",
+    kind: "sync",
+    summary: "Sessions, users, key events, top pages, channels and outbound link clicks from the GA4 Data API.",
+    secretGroups: [
+      { label: "Google service account", secrets: [GOOGLE_SERVICE_ACCOUNT] }
+    ],
+    config: [
+      {
+        key: "property_id",
+        label: "GA4 property ID",
+        help: "Numbers only. GA4 Admin, Property settings.",
+        type: "text",
+        required: true,
+        placeholder: "123456789"
+      }
+    ],
+    defaultConfig: {},
+    datasets: ["daily", "top_pages", "channels", "outbound_clicks"],
+    docsUrl: "https://developers.google.com/analytics/devguides/reporting/data/v1",
+    limitations: [
+      "The site does not load a GA4 tag. Until one is added, GA4 has no visits to show.",
+      "GA4 only records visitors who accept analytics cookies, so it undercounts compared with first-party clicks.",
+      "The sync reads complete days up to yesterday. Today's figures appear tomorrow.",
+      "Outbound clicks need GA4 enhanced measurement turned on."
+    ],
+    privacy: "Reads aggregated reports only. No visitor-level data leaves Google."
+  },
+  {
+    id: "search_console",
+    name: "Google Search Console",
+    category: "traffic",
+    kind: "sync",
+    summary: "Search clicks, impressions, click-through rate and position, with top queries and pages.",
+    secretGroups: [
+      {
+        label: "Lovable connector (the sitemap resubmission job already uses it)",
+        secrets: [
+          {
+            key: "LOVABLE_API_KEY",
+            label: "Lovable API key",
+            help: "Set by Lovable for edge functions. Paste it here only if the sync reports it missing."
+          },
+          {
+            key: "GOOGLE_SEARCH_CONSOLE_API_KEY",
+            label: "Search Console connection key",
+            help: "The connection key of the Google Search Console connector in Lovable."
+          }
+        ]
+      },
+      { label: "Google service account", secrets: [GOOGLE_SERVICE_ACCOUNT] }
+    ],
+    config: [
+      {
+        key: "site_url",
+        label: "Search Console property",
+        help: "Exactly as Search Console lists it, e.g. https://myhealthcheckup.co.uk/ or sc-domain:myhealthcheckup.co.uk.",
+        type: "text",
+        required: true,
+        placeholder: "https://myhealthcheckup.co.uk/"
+      }
+    ],
+    // The site redirects www to the apex, and the connected Google account
+    // has access to the apex URL-prefix property (checked 9 Oct 2026).
+    defaultConfig: { site_url: "https://myhealthcheckup.co.uk/" },
+    datasets: ["daily", "top_queries", "top_pages"],
+    docsUrl: "https://developers.google.com/webmaster-tools/v1/searchanalytics/query",
+    limitations: [
+      "Google publishes Search Console data two to three days late.",
+      "Google withholds rare queries for privacy, so query totals sum to less than the daily totals."
+    ],
+    privacy: "Reads aggregated search data only."
+  },
+  {
+    id: "ai_briefing",
+    name: "AI briefing (Claude)",
+    category: "platform",
+    kind: "service",
+    summary: "Writes a short summary of the dashboard's figures when you ask for one. Every number it states must match a figure on the dashboard, or the dashboard drops that line.",
+    secretGroups: [
+      {
+        label: "Lovable AI",
+        secrets: [
+          {
+            key: "LOVABLE_API_KEY",
+            label: "Lovable API key",
+            help: "Lovable sets this for the project, so there is nothing to add. Briefings use the workspace's AI credits."
+          }
+        ]
+      },
+      {
+        label: "Your own Anthropic account",
+        secrets: [
+          {
+            key: "ANTHROPIC_API_KEY",
+            label: "Anthropic API key",
+            help: "Optional. console.anthropic.com, API keys. When it is set, briefings are billed to that account in place of Lovable."
+          }
+        ]
+      }
+    ],
+    config: [],
+    defaultConfig: {},
+    datasets: [],
+    docsUrl: "https://docs.claude.com/en/api/overview",
+    limitations: [
+      "A briefing is written only when you ask for one, and is shown for 6 hours. Without one the Command centre shows rule-based insights."
+    ],
+    privacy: "Sends aggregated dashboard figures only. No visitor or customer data."
+  }
+];
+function getOsPlugin(id) {
+  return OS_PLUGINS.find((p) => p.id === id);
+}
+
 // src/lib/admin/platform-health.ts
 var COST = {
   site: { each: 50, most: 50, to: "/control/seo-status" },
@@ -742,6 +1043,20 @@ var COST = {
   job: { each: 8, most: 40, to: "/control/automations" },
   ai: { each: 10, most: 20, to: "/control/clinical-safety" },
   other: { each: 8, most: 24, to: "/control/plugins" }
+};
+var PAGE = {
+  accreditation_flags: "/control/accreditation-record",
+  alert_delivery: "/control/alert-routing",
+  alert_routing: "/control/alert-routing",
+  catalogue_copy: "/control/automations",
+  catalogue_totals: "/control/test-dashboard",
+  complaints_unnotified: "/control/complaints",
+  email_sender: "/control/alert-routing",
+  price_sync_freeze: "/control/clinical-safety",
+  provider_blogs: "/control/automations",
+  result_times: "/control/scrapers",
+  sitemap: "/control/seo-status",
+  yearly_partitions: "/control/automations"
 };
 var INCIDENT_COST = {
   critical: { each: 40, most: 60 },
@@ -761,15 +1076,31 @@ var SILENT_CHECKS_COST = 30;
 function groupOf(checkId) {
   if (checkId.startsWith("site:")) return "site";
   if (checkId.startsWith("page:")) return "page";
-  if (checkId.startsWith("price_sync:")) return "provider";
+  if (/^(price_sync|listing_age):/.test(checkId)) return "provider";
   if (checkId.startsWith("cron:")) return "job";
   if (checkId.startsWith("ai")) return "ai";
   return "other";
 }
 function pageFor(checkId, group) {
-  if (checkId.startsWith("alert_")) return "/control/alert-routing";
-  if (checkId === "catalogue_copy") return "/control/automations";
-  return COST[group].to;
+  return PAGE[checkId.split(":")[0]] ?? COST[group].to;
+}
+function inWords(check) {
+  const [kind, id] = check.check_id.split(/:(.*)/s);
+  if (kind === "provider_blogs")
+    return {
+      ...check,
+      detail: check.detail?.replace(
+        /(?<![A-Za-z])[a-z][a-z-]*(?= \((?:last|never) read)/g,
+        providerName
+      ) ?? null
+    };
+  if (!id) return check;
+  const name = /^(price_sync|listing_age|result_times)$/.test(kind) ? providerName(id) : kind === "plugin" ? getOsPlugin(id)?.name ?? id : id;
+  return {
+    ...check,
+    label: check.label.replaceAll(id, name),
+    detail: check.detail?.replaceAll(id, name) ?? null
+  };
 }
 function staleSyncReason(row, now) {
   if (row.active_tests === 0) return null;
@@ -803,7 +1134,7 @@ function platformHealth(figures, syncs, now = Date.now()) {
         to: "/control/soc-watch?tab=incidents"
       });
   }
-  const problems = figures.checks.filter((check) => check.status !== "ok");
+  const problems = figures.checks.filter((check) => check.status !== "ok").map(inWords);
   for (const check of problems) {
     const group = groupOf(check.check_id);
     reasons.push({
@@ -834,7 +1165,8 @@ function platformHealth(figures, syncs, now = Date.now()) {
     (latest, check) => !latest || check.last_checked_at > latest ? check.last_checked_at : latest,
     null
   );
-  if (lastCheckedAt && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS)
+  const silent = lastCheckedAt !== null && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS;
+  if (silent)
     reasons.push({
       id: "checks-silent",
       label: "The health checks have stopped",
@@ -849,9 +1181,10 @@ function platformHealth(figures, syncs, now = Date.now()) {
     reasons: reasons.sort((a, b) => b.points - a.points),
     watching: figures.checks.filter(
       (check) => check.status === "ok" && check.consecutive_failures > 0
-    ),
+    ).map(inWords),
     checksRun: figures.checks.length,
-    lastCheckedAt
+    lastCheckedAt,
+    silent
   };
 }
 
@@ -881,7 +1214,7 @@ async function logDeniedToolCall(ctx, toolName) {
   } catch {
   }
 }
-async function logAdminToolCall(session, toolName, args) {
+async function logAdminToolCall(session, toolName, args, failure = null) {
   try {
     const { error } = await session.client.from("admin_activity_log").insert({
       admin_user_id: session.userId,
@@ -889,7 +1222,8 @@ async function logAdminToolCall(session, toolName, args) {
       resource_type: "mcp_tool",
       resource_name: toolName,
       new_value: { arguments: args ?? {}, via: "mcp" },
-      success: true
+      success: failure === null,
+      ...failure === null ? {} : { error_message: failure }
     });
     return error ? error.message : null;
   } catch (e) {
@@ -902,13 +1236,17 @@ async function runAdminTool(ctx, toolName, args, run) {
     await logDeniedToolCall(ctx, toolName);
     return DENIED;
   }
-  const result = await run(session);
-  if ("error" in result) return fail(result.error);
-  const logError = await logAdminToolCall(session, toolName, args);
-  if (logError)
-    return fail(
-      `Audit log write failed, so no data was returned (${logError}).`
-    );
+  const result = await run(session).catch((error) => ({
+    error: faultDetail(error)
+  }));
+  const failure = "error" in result ? result.error : null;
+  const logError = await logAdminToolCall(session, toolName, args, failure);
+  if ("error" in result)
+    return /two-step sign-in/i.test(result.error) ? fail("Two-step sign-in required.") : failRead(toolName, result.error);
+  if (logError) {
+    console.error(`[mcp] ${toolName} audit write failed: ${logError}`);
+    return fail("The audit log could not be written, so no data was returned.");
+  }
   return ok(result.payload);
 }
 
@@ -1034,6 +1372,23 @@ var list_scraper_alerts_default = defineTool12({
 // src/lib/mcp/tools/get-catalogue-coverage.ts
 import { defineTool as defineTool13 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z11 } from "npm:zod@^4.6.6";
+
+// supabase/functions/_shared/all-rows.ts
+var PAGE_ROWS = 1e3;
+var MAX_PAGES = 50;
+async function allRows(page) {
+  const rows = [];
+  for (let n = 0; n < MAX_PAGES; n++) {
+    const { data, error } = await page(n * PAGE_ROWS, (n + 1) * PAGE_ROWS - 1);
+    if (error) throw error;
+    const batch = Array.isArray(data) ? data : [];
+    rows.push(...batch);
+    if (batch.length < PAGE_ROWS) return rows;
+  }
+  throw new Error("The read did not end: too many rows.");
+}
+
+// src/lib/mcp/tools/get-catalogue-coverage.ts
 var get_catalogue_coverage_default = defineTool13({
   name: "get_catalogue_coverage",
   title: "Get catalogue coverage",
@@ -1054,18 +1409,20 @@ var get_catalogue_coverage_default = defineTool13({
       "get_catalogue_coverage",
       args,
       async ({ client }) => {
-        const [tests, categories, mappings] = await Promise.all([
-          client.from("provider_tests").select(
-            "id, provider_id, canonical_category, is_active, last_validated_at"
-          ).eq("is_active", true).limit(2e4),
-          client.from("categories").select("id, slug, name, is_active").eq("is_active", true),
-          client.from("category_test_mapping").select("provider_test_id, category_id").limit(1e4)
+        const [rows, categories, mappings] = await Promise.all([
+          allRows(
+            (from, to) => client.from("provider_tests").select(
+              "id, provider_id, canonical_category, is_active, last_validated_at"
+            ).eq("is_active", true).order("id").range(from, to)
+          ),
+          client.from("categories").select("id", { count: "exact", head: true }).eq("is_active", true),
+          allRows(
+            (from, to) => client.from("category_test_mapping").select("provider_test_id, category_id").order("provider_test_id").order("category_id").range(from, to)
+          )
         ]);
-        const firstError = tests.error ?? categories.error ?? mappings.error;
-        if (firstError) return { error: firstError.message };
-        const rows = tests.data ?? [];
+        if (categories.error) return { error: categories.error.message };
         const activeIds = new Set(rows.map((r) => r.id));
-        const activeMappings = (mappings.data ?? []).filter(
+        const activeMappings = mappings.filter(
           (m) => m.provider_test_id ? activeIds.has(m.provider_test_id) : false
         );
         const cutoff = Date.now() - args.stale_after_days * 864e5;
@@ -1104,7 +1461,7 @@ var get_catalogue_coverage_default = defineTool13({
             total_active_tests: rows.length,
             stale_tests: stale,
             never_validated_tests: neverValidated,
-            active_categories: categories.data?.length ?? 0,
+            active_categories: categories.count ?? 0,
             category_test_mappings: activeMappings.length,
             by_provider: [...byProvider.values()].sort(
               (a, b) => b.active_tests - a.active_tests
@@ -1208,7 +1565,7 @@ import { z as z14 } from "npm:zod@^4.6.6";
 var get_price_movements_default = defineTool16({
   name: "get_price_movements",
   title: "Get price movements",
-  description: "Catalogue price changes in a window, aggregated in the database so nothing is truncated. Compares the published price at the first and last snapshot in the window (never mixed with total expected cost), and lists price log entries with test names. Filter by provider (applied to both sources), direction and minimum percentage change. Commercial data only; no patient data.",
+  description: "Catalogue price changes in a window, aggregated in the database so nothing is truncated. Compares the published price before the first change in the window with the price after the last (never mixed with total expected cost), and lists price log entries with test names. Filter by provider (applied to both sources), direction and minimum percentage change. Commercial data only; no patient data.",
   inputSchema: {
     days: z14.number().int().min(1).max(365).default(30),
     provider: z14.string().trim().max(100).optional().describe("Provider id."),
@@ -1243,10 +1600,11 @@ var get_price_movements_default = defineTool16({
 // src/lib/mcp/tools/get-security-posture.ts
 import { defineTool as defineTool17 } from "npm:@lovable.dev/mcp-js@0.26.3";
 import { z as z15 } from "npm:zod@^4.6.6";
+var LISTED = 100;
 var get_security_posture_default = defineTool17({
   name: "get_security_posture",
   title: "Get security posture",
-  description: "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
+  description: "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Totals count every row; the 100 most recent open incidents are listed. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
   inputSchema: {
     days: z15.number().int().min(1).max(90).default(7).describe("Lookback window in days for CSP reports.")
   },
@@ -1268,20 +1626,23 @@ var get_security_posture_default = defineTool17({
           client.from("security_scan_snapshots").select(
             "id, scanned_at, total_findings, error_count, warn_count, has_diff, added_findings, removed_findings, modified_findings, acknowledged_at"
           ).order("scanned_at", { ascending: false }).limit(1).maybeSingle(),
-          client.from("soc_incidents").select(
-            "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at"
-          ).neq("status", "resolved").order("last_seen_at", { ascending: false }).limit(100),
-          client.from("csp_reports").select("violated_directive, blocked_uri, received_at").gte("received_at", since).limit(2e3)
+          allRows(
+            (from, to) => client.from("soc_incidents").select(
+              "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at"
+            ).not("status", "in", "(resolved,suppressed)").order("last_seen_at", { ascending: false }).order("id").range(from, to)
+          ),
+          allRows(
+            (from, to) => client.from("csp_reports").select("id, violated_directive").gte("received_at", since).order("id").range(from, to)
+          )
         ]);
-        const firstError = snapshot.error ?? incidents.error ?? csp.error;
-        if (firstError) return { error: firstError.message };
+        if (snapshot.error) return { error: snapshot.error.message };
         const bySeverity = /* @__PURE__ */ new Map();
-        for (const i of incidents.data ?? []) {
+        for (const i of incidents) {
           const key = i.severity ?? "unknown";
           bySeverity.set(key, (bySeverity.get(key) ?? 0) + 1);
         }
         const cspByDirective = /* @__PURE__ */ new Map();
-        for (const r of csp.data ?? []) {
+        for (const r of csp) {
           const key = r.violated_directive ?? "unknown";
           cspByDirective.set(key, (cspByDirective.get(key) ?? 0) + 1);
         }
@@ -1300,14 +1661,14 @@ var get_security_posture_default = defineTool17({
               removed_findings: Array.isArray(snap.removed_findings) ? snap.removed_findings.length : 0,
               modified_findings: Array.isArray(snap.modified_findings) ? snap.modified_findings.length : 0
             } : null,
-            open_incidents_total: incidents.data?.length ?? 0,
+            open_incidents_total: incidents.length,
             open_incidents_by_severity: Object.fromEntries(bySeverity),
-            open_incidents: (incidents.data ?? []).map((i) => ({
+            open_incidents: incidents.slice(0, LISTED).map((i) => ({
               ...i,
               entity: maskPii(i.entity),
               title: maskPii(i.title)
             })),
-            csp_reports_total: csp.data?.length ?? 0,
+            csp_reports_total: csp.length,
             csp_reports_by_directive: Object.fromEntries(
               [...cspByDirective.entries()].sort((a, b) => b[1] - a[1])
             )
@@ -1355,7 +1716,7 @@ import { z as z17 } from "npm:zod@^4.6.6";
 var get_business_summary_default = defineTool19({
   name: "get_business_summary",
   title: "Get business summary",
-  description: "Aggregate commercial totals computed in the database: order count and value for the window, by status and by month, exact newsletter subscriber counts and total registered users as a bare number. Aggregates only; never individual records, names or email addresses.",
+  description: "Aggregate commercial totals computed in the database: order count and value for the window, by status and by month, the exact number of newsletter subscribers who confirmed and have not left, and total registered users as a bare number. Aggregates only; never individual records, names or email addresses.",
   inputSchema: {
     days: z17.number().int().min(1).max(3650).default(365)
   },
@@ -1365,22 +1726,18 @@ var get_business_summary_default = defineTool19({
     openWorldHint: false
   },
   handler: async (args, ctx) => runAdminTool(ctx, "get_business_summary", args, async ({ client }) => {
-    const [orders, subscribers, activeSubscribers, users] = await Promise.all(
-      [
-        client.rpc("mcp_business_summary", { p_days: args.days }),
-        client.from("newsletter_subscribers").select("id", { count: "exact", head: true }),
-        client.from("newsletter_subscribers").select("id", { count: "exact", head: true }).eq("status", "active"),
-        client.rpc("get_registered_user_count")
-      ]
-    );
-    const firstError = orders.error ?? subscribers.error ?? activeSubscribers.error ?? users.error;
+    const [orders, subscribers, users] = await Promise.all([
+      client.rpc("mcp_business_summary", { p_days: args.days }),
+      client.from("newsletter_subscribers").select("id", { count: "exact", head: true }).eq("status", "active"),
+      client.rpc("get_registered_user_count")
+    ]);
+    const firstError = orders.error ?? subscribers.error ?? users.error;
     if (firstError) return { error: firstError.message };
     return {
       payload: {
         window_days: args.days,
         ...orders.data ?? {},
         newsletter_subscribers_total: subscribers.count ?? 0,
-        newsletter_subscribers_active: activeSubscribers.count ?? 0,
         registered_users_total: Number(users.data ?? 0)
       }
     };
@@ -1461,13 +1818,84 @@ var get_affiliate_performance_default = defineTool21({
   })
 });
 
+// src/lib/mcp/user-limit.ts
+import { createClient as createClient2 } from "npm:@supabase/supabase-js@2.111.0";
+
+// supabase/functions/_shared/rate-limit.ts
+async function hmacHex(secret, value) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
+  return Array.from(
+    new Uint8Array(mac),
+    (b) => b.toString(16).padStart(2, "0")
+  ).join("");
+}
+async function rateLimitHit(client, endpoint, clientKey, limit, windowSeconds = 60) {
+  const { data, error } = await client.rpc("rate_limit_hit", {
+    p_endpoint: endpoint,
+    p_client_key: clientKey,
+    p_limit: limit,
+    p_window_seconds: windowSeconds
+  });
+  if (error) throw new Error("rate limit call failed");
+  return data !== false;
+}
+
+// src/lib/mcp/user-limit.ts
+var USER_CALLS_PER_MINUTE = 60;
+var ENDPOINT = "mcp-user";
+var countInDatabase = async (userId) => {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) throw new Error("the rate limit is not configured");
+  const client = createClient2(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false }
+  });
+  return rateLimitHit(
+    client,
+    ENDPOINT,
+    await hmacHex(key, userId),
+    USER_CALLS_PER_MINUTE
+  );
+};
+function limitPerUser(tool, check = countInDatabase) {
+  return {
+    ...tool,
+    handler: async (args, ctx) => {
+      const userId = ctx.getUserId();
+      if (userId) {
+        let within = true;
+        try {
+          within = await check(userId);
+        } catch {
+          console.warn("[mcp] the limit could not be counted, call allowed");
+        }
+        if (!within)
+          return fail(
+            `Too many calls. The limit is ${USER_CALLS_PER_MINUTE} a minute for one account.`
+          );
+      }
+      return tool.handler(args, ctx);
+    }
+  };
+}
+
 // src/lib/mcp/index.ts
 var projectRef = "clvuioagsgfadynuvodj";
+if (!projectRef)
+  throw new Error("VITE_SUPABASE_PROJECT_ID was not set when this was built.");
 var mcp_default = defineMcp({
   name: "myhealth-checkup-mcp",
   title: "YourHealth Checkup",
   version: "0.3.0",
-  instructions: "Tools for YourHealth Checkup, the UK private diagnostics comparison platform. Use search_tests, get_test, compare_tests, find_tests_by_biomarker, list_categories, list_providers and get_provider to compare private blood tests and cancer screening across every listed provider. Each provider and test carries its accreditation flags and an accreditation_status (confirmed, not_confirmed or failed); only describe a provider as accredited when the status is confirmed (prices in GBP, turnaround in days). list_my_favourites, save_favourite and remove_favourite act on the signed-in user's saved tests. The admin tools (get_platform_health, list_scraper_alerts, get_catalogue_coverage, list_stale_tests, get_data_quality, get_price_movements, get_security_posture, get_performance_summary, get_business_summary, get_admin_audit_trail, get_affiliate_performance) are strictly read-only: scraper and job health, catalogue freshness and quality, pricing movements, security posture metadata, anonymous performance aggregates and aggregate business totals. They require the admin role and every call, including denied attempts, is audit-logged. They return no patient data; some include pseudonymous user IDs, and free-text fields are truncated. Rules: prices are provider-published and can change, so always show the updated_at date alongside any price. Never rank or recommend a provider on commercial grounds; order only by the criteria the user asks for. Disclose affiliate relationships where present. Do not imply any NHS integration. State that results are for comparison only and are not medical advice. This platform is decision infrastructure only; never present results as medical advice or diagnosis.",
+  instructions: "Tools for YourHealth Checkup, the UK private diagnostics comparison platform. Use search_tests, get_test, compare_tests, find_tests_by_biomarker, list_categories, list_providers and get_provider to compare private blood tests and cancer screening across every listed provider. Each provider and test carries three accreditation flags. A flag is true only when our record confirms that scheme, and null means we hold no confirmed entry, so only name a scheme whose flag is true (prices in GBP, turnaround in days). list_my_favourites, save_favourite and remove_favourite act on the signed-in user's saved tests. The admin tools (get_platform_health, list_scraper_alerts, get_catalogue_coverage, list_stale_tests, get_data_quality, get_price_movements, get_security_posture, get_performance_summary, get_business_summary, get_admin_audit_trail, get_affiliate_performance) are strictly read-only: scraper and job health, catalogue freshness and quality, pricing movements, security posture metadata, anonymous performance aggregates and aggregate business totals. They require the admin role and every call, including failed and denied ones, is audit-logged. They return no patient data; some include pseudonymous user IDs, and free-text fields are truncated. Rules: prices are provider-published and can change, so always show the updated_at date alongside any price. Never rank or recommend a provider on commercial grounds; order only by the criteria the user asks for. Disclose affiliate relationships where present. Do not imply any NHS integration. State that results are for comparison only and are not medical advice. Calls are limited to 60 a minute for one account. This platform is decision infrastructure only; never present results as medical advice or diagnosis.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
@@ -1494,7 +1922,7 @@ var mcp_default = defineMcp({
     get_business_summary_default,
     get_admin_audit_trail_default,
     get_affiliate_performance_default
-  ]
+  ].map((tool) => limitPerUser(tool))
 });
 
 // lovable-mcp-supabase-entry.ts

@@ -83,6 +83,30 @@ describe("Platform health tab", () => {
     expect(screen.queryByText("739")).toBeNull();
   });
 
+  it("does not show a green Pass now when the checks have stopped", async () => {
+    const health = figures(0);
+    const old = new Date(Date.now() - 3 * 3_600_000).toISOString();
+    answers(
+      ok({
+        ...health,
+        checks: [{ ...health.checks[0], last_checked_at: old }],
+      }),
+      ok([]),
+    );
+    renderControl(<OverviewSection />);
+    const value = await screen.findByText("1 of 1");
+    expect(value.className).not.toMatch(/emerald/);
+    expect(screen.queryByText("Pass now")).toBeNull();
+    expect(screen.getByText(/^Passed as of /)).toBeInTheDocument();
+  });
+
+  it("shows Pass now in green while they run", async () => {
+    answers(ok(figures(0)), ok([]));
+    renderControl(<OverviewSection />);
+    expect((await screen.findByText("1 of 1")).className).toMatch(/emerald/);
+    expect(screen.getByText("Pass now")).toBeInTheDocument();
+  });
+
   it("says how many master tests have a listed test", async () => {
     const health = figures(0);
     answers(

@@ -109,16 +109,15 @@ const BiomarkerGuidePage = () => {
                 Compare {guide.keyword} prices in the UK
               </h2>
               <p className="text-slate-600">
-                Side-by-side comparison of CQC-regulated providers and
-                UKAS-accredited laboratories. Transparent pricing, typical
-                turnaround times and sample methods.
+                Side-by-side comparison of UK providers. Transparent pricing,
+                typical turnaround times and sample methods.
               </p>
             </div>
           </div>
           <Button
             asChild
             size="lg"
-            className="bg-gradient-to-r from-[#22c0d4] to-[#e70d69] text-white hover:opacity-90"
+            className="bg-brand-pink text-white hover:opacity-90"
           >
             <Link to={guide.compareHref}>
               Compare providers <ArrowRight className="h-4 w-4 ml-2" />

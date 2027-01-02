@@ -1,7 +1,9 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
 import {
   BiomarkerComparison,
+  type ComparedTest,
   MAX_REVIEW_ITEMS,
+  type PublishedMarkers,
   ReviewItems,
 } from "./review-items.ts";
 import { reconcileBiomarkerCount } from "./biomarkerParsers.ts";
@@ -54,18 +56,29 @@ Deno.test(
         test("same", ["Testosterone"]),
         listed("Total testosterone"),
       ),
-      { outcome: "match" },
+      { outcome: "match", columns: { biomarker_count: 1 } },
     );
     assertEquals(
       check.compare(
         test("psa", ["Total PSA", "Free PSA", "Ratio of free to total PSA"]),
         listed("Prostate-specific antigen (PSA)"),
       ),
-      { outcome: "differ" },
+      {
+        outcome: "replace",
+        columns: {
+          biomarkers_list: ["Prostate-specific antigen (PSA)"],
+          biomarkers_not_stated: false,
+          biomarker_count: 1,
+        },
+      },
     );
     assertEquals(check.compare(test("empty", []), listed("HDL")), {
       outcome: "fill",
-      list: ["HDL"],
+      columns: {
+        biomarkers_list: ["HDL"],
+        biomarkers_not_stated: false,
+        biomarker_count: 1,
+      },
     });
     assertEquals(
       check.compare(test("silent", ["HDL"]), {
@@ -73,7 +86,7 @@ Deno.test(
         count: null,
         reason: "the page does not itemise what is measured",
       }),
-      { outcome: "unreadable" },
+      { outcome: "unreadable", columns: { biomarker_count: 1 } },
     );
     check.notCompared(
       { id: "gone", test_name: "Gone", url: null },
@@ -88,10 +101,11 @@ Deno.test(
       {
         part: 2,
         compared: 2,
-        match: 1,
-        differ: 1,
+        match: 2,
+        differ: 0,
         unreadable: 2,
         filled: 1,
+        replaced: 1,
         unreadable_tests: 2,
       },
     );
@@ -100,19 +114,15 @@ Deno.test(
       { ...item, message: "" },
       {
         message: "",
-        kind: "biomarkers",
+        kind: "listing",
         url: "https://p.test/psa",
         test_id: "psa",
         test_name: "Test psa",
-        stored: ["Total PSA", "Free PSA", "Ratio of free to total PSA"],
-        provider: ["Prostate-specific antigen (PSA)"],
-        stored_count: 3,
-        provider_count: 1,
       },
     );
     assertStringIncludes(
       item?.message ?? "",
-      "Our list has 3 biomarkers, the provider lists 1.",
+      "Our list had 3 biomarkers and the provider's page lists 1. We now show the provider's list.",
     );
     assertStringIncludes(
       item?.message ?? "",
@@ -175,7 +185,10 @@ Deno.test(
     const review = new ReviewItems();
     const check = new BiomarkerComparison(review, names);
     const long = Array.from({ length: 300 }, (_, i) => `Allergen ${i}`);
-    check.compare(test("long", long), listed("HDL"));
+    check.compare(test("long", long), {
+      ...listed("HDL"),
+      fromTitle: true,
+    });
     const [item] = review.metadata().review_items;
     assertEquals([item?.stored?.length, item?.stored_count], [200, 300]);
     assertStringIncludes(item?.message ?? "", "and 294 more");
@@ -216,7 +229,7 @@ Deno.test(
     // A known name of theirs that we lack is a difference, whatever else.
     assertEquals(
       outcome(["Iron", "Ferritin"], ["Platelets"], null)[0],
-      "differ",
+      "replace",
     );
     // "Iron, ferritin and the 2 related indices": the other two go unnamed.
     assertEquals(
@@ -230,8 +243,8 @@ Deno.test(
     assertEquals(
       outcome(["Iron", "Haemoglobin", "Platelets"], ["Iron", "Ferritin"], 4),
       [
-        "differ",
-        "Our list has 3 biomarkers, the provider states 4 and names 2. Only ours: Haemoglobin, Platelets. Only theirs: Ferritin.",
+        "replace",
+        "Our list had 3 biomarkers and the provider's page lists 2. We now show the provider's list. Only ours: Haemoglobin, Platelets. Only theirs: Ferritin.",
       ],
     );
     // The provider writes iron twice, so nothing of ours is wrong.
@@ -243,6 +256,192 @@ Deno.test(
     assertEquals(
       outcome(["Iron"], ["The iron in a venous sample"], null)[0],
       "unreadable",
+    );
+  },
+);
+
+/** What one comparison writes over a stored list and count. */
+const columnsAfter = (
+  list: unknown,
+  count: number | null,
+  published: Partial<PublishedMarkers>,
+) => {
+  const review = new ReviewItems();
+  const result = new BiomarkerComparison(review, names).compare(
+    { ...test("t", list), biomarker_count: count },
+    { list: null, count: null, reason: "none named", ...published },
+  );
+  return [result.outcome, result.columns, review.count];
+};
+
+Deno.test(
+  "a stored list loses the entries that are not biomarkers, whatever the page says",
+  () => {
+    // Clinilabs Menopause Profile: the badge was stored as the list.
+    assertEquals(columnsAfter(["1 Biomarker"], 1, {}), [
+      "unreadable",
+      { biomarkers_list: null, biomarkers_not_stated: true },
+      0,
+    ]);
+    // Medical Diagnosis Prostate Profile. The page's list matches the rest.
+    assertEquals(
+      columnsAfter(["HDL", "TSH", "Premium Report"], 3, {
+        list: ["HDL", "TSH", "Premium Report"],
+      }),
+      [
+        "match",
+        {
+          biomarkers_list: ["HDL", "TSH"],
+          biomarkers_not_stated: false,
+          biomarker_count: 2,
+        },
+        0,
+      ],
+    );
+    // An allergy profile: the number in the list is what the provider states.
+    assertEquals(
+      columnsAfter(["HDL", "40 Individual Allergens"], 2, {
+        list: ["HDL", "40 Individual Allergens"],
+      }),
+      [
+        "match",
+        {
+          biomarkers_list: ["HDL"],
+          biomarkers_not_stated: false,
+          biomarker_count: 40,
+        },
+        0,
+      ],
+    );
+    // A clean list that matches is left exactly as it is.
+    assertEquals(columnsAfter(["HDL", "TSH"], 2, { list: ["TSH", "HDL"] }), [
+      "match",
+      {},
+      0,
+    ]);
+  },
+);
+
+Deno.test(
+  "a page that names panels only removes our list and keeps its number",
+  () => {
+    const panels = { count: 150, namesNone: true };
+    // Randox Everywoman Complete: "Iron" is the panel Iron Status.
+    assertEquals(columnsAfter(["Iron"], 1, panels), [
+      "clear",
+      {
+        biomarkers_list: null,
+        biomarkers_not_stated: true,
+        biomarker_count: 150,
+      },
+      1,
+    ]);
+    // Read again, there is nothing to do.
+    assertEquals(columnsAfter(null, 150, panels), ["unreadable", {}, 0]);
+    // No number either: the test then holds none.
+    assertEquals(columnsAfter(["Iron"], 1, { namesNone: true })[1], {
+      biomarkers_list: null,
+      biomarkers_not_stated: true,
+      biomarker_count: null,
+    });
+    // A list of exactly the stated length came from somewhere better.
+    assertEquals(
+      columnsAfter(["HDL", "TSH"], 2, { count: 2, namesNone: true }),
+      ["match", {}, 0],
+    );
+    // A page we could not read says nothing about the list.
+    assertEquals(columnsAfter(["Iron"], 1, {}), ["unreadable", {}, 0]);
+  },
+);
+
+Deno.test(
+  "the count is the number the provider states, never below the names shown",
+  () => {
+    const count = (
+      list: string[] | null,
+      stored: number | null,
+      published: Partial<PublishedMarkers>,
+    ) =>
+      (
+        columnsAfter(list, stored, published)[1] as {
+          biomarker_count?: number | null;
+        }
+      ).biomarker_count;
+    // Goodbody Complete Allergy: 300 stored, 295 on the page, none named.
+    assertEquals(count(null, 300, { count: 295 }), 295);
+    // Medichecks Advanced Vitamins states one more than it names.
+    assertEquals(count(["HDL", "TSH"], 2, { count: 3 }), 3);
+    // Its tag for the Driver's Lifestyle test says 1 beside 40 markers.
+    assertEquals(count(["HDL", "TSH"], 2, { count: 1 }), undefined);
+    // A page that names fewer than it counts keeps both.
+    assertEquals(
+      columnsAfter(["HDL", "Testosterone"], 2, {
+        list: ["HDL", "TSH", "Zinc"],
+        count: 12,
+      }),
+      [
+        "replace",
+        {
+          biomarkers_list: ["HDL", "TSH", "Zinc"],
+          biomarkers_not_stated: false,
+          biomarker_count: 12,
+        },
+        1,
+      ],
+    );
+    // No provider states 0, and a missing count is not 0.
+    assertEquals(count([], 0, {}), null);
+    assertEquals(count(null, null, {}), undefined);
+    assertEquals(count(null, 24, {}), undefined);
+  },
+);
+
+Deno.test(
+  "a name read from a product's title never takes the place of our list",
+  () => {
+    const single = { list: ["HDL"], count: 1, fromTitle: true };
+    assertEquals(columnsAfter(["HDL", "TSH"], 2, single), ["differ", {}, 1]);
+    assertEquals(columnsAfter(null, null, single)[0], "fill");
+  },
+);
+
+Deno.test(
+  "the word beside a number is stored with it, and goes with it",
+  () => {
+    const compare = (
+      stored: Partial<ComparedTest>,
+      published: Partial<PublishedMarkers>,
+    ) =>
+      new BiomarkerComparison(new ReviewItems(), null).compare(
+        {
+          id: "t",
+          test_name: "T",
+          url: null,
+          biomarkers_list: null,
+          ...stored,
+        },
+        { list: null, count: null, reason: "x", ...published },
+      ).columns;
+    assertEquals(compare({}, { count: 150, qualifier: "up to" }), {
+      biomarker_count: 150,
+      biomarker_count_qualifier: "up to",
+    });
+    const held = { biomarker_count: 150, biomarker_count_qualifier: "up to" };
+    // The same page again changes nothing, and an unread number leaves both.
+    assertEquals(compare(held, { count: 150, qualifier: "up to" }), {});
+    assertEquals(compare(held, {}), {});
+    // The provider now states the number alone.
+    assertEquals(compare(held, { count: 150 }), {
+      biomarker_count_qualifier: null,
+    });
+    // More names than the number: the count is ours, so it has no word.
+    assertEquals(
+      compare({}, { list: ["A", "B", "C"], count: 2, qualifier: "up to" }),
+      {
+        biomarkers_list: ["A", "B", "C"],
+        biomarkers_not_stated: false,
+        biomarker_count: 3,
+      },
     );
   },
 );

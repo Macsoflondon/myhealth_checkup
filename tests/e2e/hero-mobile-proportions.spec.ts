@@ -1,4 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { cutOff } from "./helpers/cut-off";
+import { test, expect } from "./helpers/test";
+import { fakeVideo } from "./helpers/fake-video";
 
 /**
  * Hero proportion regression for mobile breakpoints.
@@ -28,8 +30,12 @@ for (const bp of BREAKPOINTS) {
     test.use({ viewport: { width: bp.width, height: bp.height } });
 
     test.beforeEach(async ({ page }) => {
+      // The first scene holds, so the headline cannot rotate away mid-test.
+      await fakeVideo(page, { advance: false });
       await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.waitForLoadState("networkidle").catch(() => {});
+      await page
+        .waitForLoadState("networkidle", { timeout: 8_000 })
+        .catch(() => {});
     });
 
     test("slide 1 H1 scales within its mobile clamp and fits viewport", async ({
@@ -121,13 +127,30 @@ for (const bp of BREAKPOINTS) {
       expect(box.width).toBeGreaterThanOrEqual(bp.width * 0.85);
     });
 
-    test("Hero has no horizontal overflow", async ({ page }) => {
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth,
+    test("the headline sits on two lines", async ({ page }) => {
+      const headline = page.getByTestId("hero-slide-1").locator("h1");
+      await expect(headline).toHaveCount(1);
+      const lines = await headline.evaluate((h) =>
+        Math.round(
+          h.getBoundingClientRect().height /
+            parseFloat(getComputedStyle(h).lineHeight),
+        ),
       );
-      expect(overflow).toBeLessThanOrEqual(1);
+      expect(lines).toBe(2);
+    });
+
+    test("no line of the hero's copy is cut off at the side", async ({
+      page,
+    }) => {
+      const copy = '[data-testid="hero-copy-main"]';
+      await expect(page.locator(`${copy} h1`)).toBeVisible();
+      const { seen, cut } = await cutOff(
+        page,
+        `${copy} p, ${copy} h1 span`,
+        /\S/,
+      );
+      expect(seen).toBeGreaterThanOrEqual(3);
+      expect(cut).toEqual([]);
     });
   });
 }

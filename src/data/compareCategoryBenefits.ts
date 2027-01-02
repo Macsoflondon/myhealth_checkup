@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import {
   Heart,
   Baby,
@@ -44,7 +45,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Heart,
         title: "Hormone Balance",
-        description: "Early detection of women's health conditions",
+        description: "Oestradiol, progesterone, FSH and LH, by test",
       },
       {
         icon: Baby,
@@ -54,7 +55,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Users,
         title: "Lifelong wellness",
-        description: "Monitor and optimise health through every life stage",
+        description: "Panels for periods, fertility and menopause",
       },
     ],
   },
@@ -69,7 +70,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Shield,
         title: "Prostate & risk",
-        description: "PSA and key screening for early detection",
+        description: "PSA and related prostate markers",
       },
       {
         icon: Heart,
@@ -84,7 +85,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Scale,
         title: "Understand your balance",
-        description: "Identify hormonal imbalances affecting mood and energy",
+        description: "The level of each hormone the test measures",
       },
       {
         icon: TrendingUp,
@@ -93,8 +94,8 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Sparkles,
-        title: "Personalised insights",
-        description: "Actionable recommendations from your hormone profile",
+        title: "What a result means",
+        description: "A result outside the range is a reason to see your GP",
       },
     ],
   },
@@ -109,7 +110,8 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Zap,
         title: "Energy & metabolism",
-        description: "Explain fatigue, weight or temperature changes",
+        description:
+          "Markers doctors check for fatigue, weight or temperature changes",
       },
       {
         icon: TrendingUp,
@@ -124,17 +126,17 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Stethoscope,
         title: "Whole-body overview",
-        description: "Liver, kidney, blood and metabolic markers in one test",
+        description: "Compare how many biomarkers each panel measures",
       },
       {
         icon: Shield,
-        title: "Early detection",
-        description: "Spot issues before symptoms develop",
+        title: "Several systems",
+        description: "One panel can cover liver, kidney and blood sugar",
       },
       {
         icon: TrendingUp,
-        title: "Yearly baseline",
-        description: "Build a year-on-year picture of your health",
+        title: "Track over time",
+        description: "Compare one result with the next",
       },
     ],
   },
@@ -168,13 +170,13 @@ const MAP: Record<string, CompareHeader> = {
       },
       {
         icon: Activity,
-        title: "Early warning",
-        description: "Detect issues before symptoms appear",
+        title: "Beyond cholesterol",
+        description: "Some tests add ApoB, lipoprotein(a) or hs-CRP",
       },
       {
         icon: TrendingUp,
         title: "Track improvements",
-        description: "Measure lifestyle and treatment impact",
+        description: "Compare one result with the next",
       },
     ],
   },
@@ -184,12 +186,12 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Droplet,
         title: "Blood sugar control",
-        description: "HbA1c and glucose for diabetes screening",
+        description: "HbA1c and glucose, by test",
       },
       {
         icon: Shield,
-        title: "Prevention focus",
-        description: "Catch prediabetes early",
+        title: "Insulin resistance",
+        description: "Some tests add fasting insulin or HOMA-IR",
       },
       {
         icon: TrendingUp,
@@ -209,12 +211,12 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Apple,
         title: "Optimise nutrition",
-        description: "Tailor diet and supplements to your levels",
+        description: "Ask your GP or a pharmacist before you take a supplement",
       },
       {
         icon: Zap,
-        title: "Restore energy",
-        description: "Address fatigue and immunity gaps",
+        title: "Low levels",
+        description: "Your GP can say what a low result means for you",
       },
     ],
   },
@@ -223,13 +225,14 @@ const MAP: Record<string, CompareHeader> = {
     benefits: [
       {
         icon: Microscope,
-        title: "Early detection",
-        description: "Biomarker screening for common cancers",
+        title: "Tumour markers",
+        description: "A raised marker needs more tests. It is not a diagnosis",
       },
       {
         icon: Shield,
-        title: "Peace of mind",
-        description: "Proactive checks alongside NHS screening",
+        title: "Beside NHS screening",
+        description:
+          "A private test does not replace an NHS screening invitation",
       },
       {
         icon: Target,
@@ -244,17 +247,17 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Sparkles,
         title: "Hormone clarity",
-        description: "FSH, LH and oestrogen for menopausal status",
+        description: "FSH, LH and oestradiol, by test",
       },
       {
         icon: Flame,
         title: "Symptom insight",
-        description: "Understand hot flushes, sleep and mood changes",
+        description: "See your GP about hot flushes, sleep or mood changes",
       },
       {
         icon: Target,
         title: "Confident decisions",
-        description: "Inform HRT and lifestyle choices with data",
+        description: "Talk to your GP about your options, such as HRT",
       },
     ],
   },
@@ -289,7 +292,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Heart,
         title: "Mood & energy",
-        description: "Link symptoms back to hormonal patterns",
+        description: "Your GP can say what a result means for your symptoms",
       },
       {
         icon: TrendingUp,
@@ -314,7 +317,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Target,
         title: "Manage symptoms",
-        description: "Inform treatment and lifestyle changes",
+        description: "Your GP can explain a result and your options",
       },
     ],
   },
@@ -329,7 +332,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Zap,
         title: "Energy & drive",
-        description: "Link mood, libido and performance to hormones",
+        description: "Your GP can say what a result means for your symptoms",
       },
       {
         icon: TrendingUp,
@@ -349,7 +352,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Microscope,
         title: "Sperm health context",
-        description: "Markers that influence sperm quality",
+        description: "Hormone levels, or a sperm sample, by test",
       },
       {
         icon: Target,
@@ -374,7 +377,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: TrendingUp,
         title: "TRT monitoring",
-        description: "Track therapy safely over time",
+        description: "Compare levels over time with your clinician",
       },
     ],
   },
@@ -383,18 +386,18 @@ const MAP: Record<string, CompareHeader> = {
     benefits: [
       {
         icon: Shield,
-        title: "PSA screening",
-        description: "Early detection marker for prostate health",
+        title: "PSA tests",
+        description: "PSA can rise with cancer and with other conditions",
       },
       {
         icon: Microscope,
-        title: "Risk insight",
-        description: "Context for family history and age",
+        title: "Your own risk",
+        description: "Age, family history and ethnicity affect your risk",
       },
       {
         icon: Target,
-        title: "Specialist referral",
-        description: "Inform conversations with your GP",
+        title: "See your GP first",
+        description: "Your GP explains the benefits and risks of a PSA test",
       },
     ],
   },
@@ -409,7 +412,7 @@ const MAP: Record<string, CompareHeader> = {
       {
         icon: Baby,
         title: "Fertility planning",
-        description: "Inform conception and IVF timing",
+        description: "Clinics use AMH to plan fertility treatment",
       },
       {
         icon: Target,
@@ -423,8 +426,9 @@ const MAP: Record<string, CompareHeader> = {
 const FALLBACK_BENEFITS: [CompareBenefit, CompareBenefit, CompareBenefit] = [
   {
     icon: Shield,
-    title: "Trusted providers",
-    description: "UKAS-accredited labs and CQC-regulated clinics",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: FlaskConical,
@@ -433,8 +437,8 @@ const FALLBACK_BENEFITS: [CompareBenefit, CompareBenefit, CompareBenefit] = [
   },
   {
     icon: Zap,
-    title: "Typical fast results",
-    description: "Most results returned in a few working days",
+    title: "Result times",
+    description: "Each test shows the time its provider states",
   },
 ];
 
@@ -445,7 +449,7 @@ export function getCompareHeader(slug?: string | null): CompareHeader {
       benefits: FALLBACK_BENEFITS,
     };
   }
-  const hit = MAP[slug];
+  const hit = ownEntry(MAP, slug);
   if (hit) return hit;
   const display = getCategoryDisplayName(slug);
   return {

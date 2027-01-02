@@ -1,5 +1,9 @@
+import {
+  ShowMoreTests,
+  useShownTests,
+} from "@/components/common/ShowMoreTests";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -8,13 +12,18 @@ import { CategoryFilters } from "./CategoryFilters";
 import CategoryPageBottom from "@/components/sections/CategoryPageBottom";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { LucideIcon } from "lucide-react";
-import { Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Link } from "@/lib/router-compat";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
 import { DEFAULT_CATEGORY_SORT } from "@/lib/listing-order";
 import type { RouteOffer } from "@/lib/collection-routes";
+import { categoryLabel } from "@/lib/category-label";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
+import { TestLinksWithoutScript } from "@/components/common/TestLinksWithoutScript";
 import { baseTestId } from "@/lib/collectionVariants";
+import { offerAvailability, soldOutLast } from "@/lib/stock";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { useTestDetailsByIds } from "@/hooks/queries/useTestDetailsByIds";
 import { firstScreenDetailIds } from "@/lib/first-screen-details";
 import { useHydrated } from "@tanstack/react-router";
@@ -25,7 +34,6 @@ export interface CategoryTestItem {
   id: string | number;
   providerId?: string;
   popular?: boolean;
-  badge?: string;
   badgeColor: string;
   provider: string;
   /** The provider's price for the test alone. */
@@ -36,18 +44,23 @@ export interface CategoryTestItem {
    */
   routes: readonly RouteOffer[] | null;
   /** The headline price: the cheapest route on this card. Used to sort. */
-  priceNum: number;
+  priceNum: number | null;
   /** The headline price and its route in words. */
   price: string;
-  turnaround: string;
+  turnaround: string | null;
   turnaroundDays: number;
-  biomarkerCount: number;
+  /** The number the provider states, null when it states none. */
+  biomarkerCount: number | null;
+  /** The provider's own words for it, when a bare number would misstate it. */
+  countLabel?: string | null;
   title: string;
-  desc: string;
+  /** The provider's own words: undefined until they are read, null when none. */
+  desc: string | null | undefined;
   detailsDeferred?: boolean;
   biomarkers: string[];
-  tag: string;
-  collection?: string;
+  /** The database's label (or slug) for the test. Null when it has none. */
+  category: string | null;
+  collection?: string | null;
   url?: string;
   /** provider_tests.url_verified: null = never checked, true = passed, false = last check failed. */
   url_verified?: boolean | null;
@@ -60,6 +73,8 @@ export interface CategoryTestItem {
   /** Real provider flags; text heuristics are only used when these are absent. */
   homeKitAvailable?: boolean | null;
   clinicVisitAvailable?: boolean | null;
+  /** provider_tests.in_stock. Null or absent when the provider states neither. */
+  inStock?: boolean | null;
 }
 
 export interface BenefitItem {
@@ -84,7 +99,12 @@ export interface CategoryPageLayoutProps {
   subtitle: string;
   /* Test data */
   tests: CategoryTestItem[];
-  /** Parent navigation category used by card accent pills on category-specific routes. */
+  /**
+   * How the read behind `tests` stands, for a page that does not show its own
+   * loading and error screens. An empty list alone reads as "no tests".
+   */
+  read?: { loading: boolean; failed: boolean; retry: () => void };
+  /** Menu entry whose colour the cards of this page take. It names nothing. */
   categoryAccent?: string;
   /* Bottom section */
   benefitsTitle: string;
@@ -96,6 +116,17 @@ export interface CategoryPageLayoutProps {
   subsectionNav?: React.ReactNode;
 }
 
+/** Orders by price, with a test that has none after every one that does. */
+const unpricedLast = (
+  a: CategoryTestItem,
+  b: CategoryTestItem,
+  compare: (x: number, y: number) => number,
+): number => {
+  if (a.priceNum == null || b.priceNum == null)
+    return Number(a.priceNum == null) - Number(b.priceNum == null);
+  return compare(a.priceNum, b.priceNum);
+};
+
 export function CategoryPageLayout({
   seoTitle,
   seoDescription,
@@ -104,13 +135,17 @@ export function CategoryPageLayout({
   headline,
   subtitle,
   tests,
+  read,
   categoryAccent,
   benefitsTitle,
   benefits,
   breadcrumbs,
   subsectionNav,
 }: CategoryPageLayoutProps) {
+  const { isSoldOut } = useSoldOutTests();
   const [sort, setSort] = useState<string>(DEFAULT_CATEGORY_SORT);
+  const gridId = useId();
+  const { shown, showMore } = useShownTests(`${canonicalUrl} ${headline}`);
   // First-screen details arrive with the page (same key as the route's
   // prefetch); the remaining cards fetch theirs once the page is interactive.
   const hydrated = useHydrated();
@@ -135,7 +170,7 @@ export function CategoryPageLayout({
         return detail
           ? {
               ...test,
-              desc: detail.description || test.desc,
+              desc: detail.description,
               biomarkers: normalizeBiomarkers(detail.biomarkersList),
             }
           : test;
@@ -147,13 +182,15 @@ export function CategoryPageLayout({
     const sorted = [...hydratedTests];
     switch (sort) {
       case "price-asc":
-        sorted.sort((a, b) => a.priceNum - b.priceNum);
+        sorted.sort((a, b) => unpricedLast(a, b, (x, y) => x - y));
         break;
       case "price-desc":
-        sorted.sort((a, b) => b.priceNum - a.priceNum);
+        sorted.sort((a, b) => unpricedLast(a, b, (x, y) => y - x));
         break;
       case "biomarkers":
-        sorted.sort((a, b) => b.biomarkerCount - a.biomarkerCount);
+        sorted.sort(
+          (a, b) => (b.biomarkerCount ?? 0) - (a.biomarkerCount ?? 0),
+        );
         break;
       case "turnaround":
         sorted.sort((a, b) => a.turnaroundDays - b.turnaroundDays);
@@ -163,8 +200,11 @@ export function CategoryPageLayout({
         sorted.sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0));
         break;
     }
-    return sorted;
-  }, [hydratedTests, sort]);
+    return soldOutLast(sorted, (test) => isSoldOut(String(test.id)));
+  }, [hydratedTests, sort, isSoldOut]);
+
+  // What a visitor can buy alone: an add-on is no product with an offer.
+  const priced = filtered.filter((t) => (t.priceNum ?? 0) > 0 && !t.isAddon);
 
   return (
     <>
@@ -194,29 +234,31 @@ export function CategoryPageLayout({
             mainEntity: {
               "@type": "ItemList",
               numberOfItems: filtered.length,
-              itemListElement: filtered.slice(0, 50).map((t, i) => ({
+              // Google refuses a product with no offer, so an unpriced test
+              // or an add-on is counted but not described here.
+              itemListElement: priced.slice(0, 50).map((t, i) => ({
                 "@type": "ListItem",
                 position: i + 1,
                 item: {
                   "@type": "Product",
                   name: t.title,
-                  description: t.desc,
-                  category: t.tag,
-                  brand: { "@type": "Brand", name: t.provider },
-                  ...(t.priceNum > 0
-                    ? {
-                        offers: {
-                          "@type": "Offer",
-                          price: t.priceNum,
-                          priceCurrency: "GBP",
-                          // The collection route this price buys.
-                          description: t.price,
-                          availability: "https://schema.org/InStock",
-                          seller: { "@type": "Organization", name: t.provider },
-                          ...(t.url ? { url: t.url } : {}),
-                        },
-                      }
+                  ...(t.desc ? { description: t.desc } : {}),
+                  ...(categoryLabel(t.category)
+                    ? { category: categoryLabel(t.category) }
                     : {}),
+                  brand: { "@type": "Brand", name: t.provider },
+                  offers: {
+                    "@type": "Offer",
+                    price: t.priceNum,
+                    priceCurrency: "GBP",
+                    // The collection route this price buys.
+                    description: t.price,
+                    ...offerAvailability(
+                      isSoldOut(String(t.id)) ? false : t.inStock,
+                    ),
+                    seller: { "@type": "Organization", name: t.provider },
+                    ...(t.url ? { url: t.url } : {}),
+                  },
                 },
               })),
             },
@@ -244,8 +286,11 @@ export function CategoryPageLayout({
               <AffiliateCommissionNote className="mb-4" />
 
               {/* Cards grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch">
-                {filtered.map((test, index) => (
+              <div
+                id={gridId}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 items-stretch"
+              >
+                {filtered.slice(0, shown).map((test, index) => (
                   <UniversalTestCard
                     key={test.id}
                     // The largest first-screen picture is one of the first
@@ -256,7 +301,6 @@ export function CategoryPageLayout({
                     className="w-full h-full"
                     test={{
                       ...fromCategoryTestItem(test),
-                      category: categoryAccent ?? test.tag,
                       category_color: categoryAccent
                         ? categoryMenuIconFor(categoryAccent).color
                         : test.badgeColor,
@@ -265,15 +309,51 @@ export function CategoryPageLayout({
                 ))}
               </div>
 
+              <ShowMoreTests
+                shown={shown}
+                total={filtered.length}
+                controls={gridId}
+                onMore={showMore}
+              />
+              <TestLinksWithoutScript
+                tests={filtered.slice(shown).map((test) => ({
+                  id: test.id,
+                  providerId: test.providerId ?? test.provider,
+                  name: test.title,
+                }))}
+              />
+
               {filtered.length === 0 && (
-                <div className="text-center py-16 text-muted-foreground">
-                  <Search className="h-8 w-8 mx-auto mb-3 opacity-40" />
-                  <div className="text-base font-semibold text-foreground mb-1">
-                    No tests found
-                  </div>
-                  <div className="text-sm">
-                    Try a different search term or filter
-                  </div>
+                <div className="text-center py-16 text-slate-700">
+                  {read?.failed ? (
+                    <>
+                      <p role="alert" className="text-base font-semibold">
+                        We could not load these tests.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="mt-4"
+                        disabled={read.loading}
+                        onClick={read.retry}
+                      >
+                        Try again
+                      </Button>
+                    </>
+                  ) : read?.loading ? (
+                    <p role="status" className="text-base font-semibold">
+                      Loading tests
+                    </p>
+                  ) : (
+                    <>
+                      <p className="text-base font-semibold">
+                        We list no tests here at the moment.
+                      </p>
+                      <Button asChild variant="outline" className="mt-4">
+                        <Link to="/compare">Browse all tests</Link>
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
             </div>

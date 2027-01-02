@@ -6,6 +6,7 @@
 // Nothing is guessed. What a page does not state stays null, and the listing
 // then says so.
 import type { BiomarkerNames } from "./biomarker-names.ts";
+import { clinicianReview } from "./clinician-review.ts";
 import {
   bloodSampleType,
   type CollectionRoutes,
@@ -13,23 +14,34 @@ import {
   ownDrawFee,
   round2,
 } from "./collection-routes.ts";
+import { descriptionFromHtml } from "./description.ts";
 import { htmlToText } from "./html.ts";
 import { notATestTitle, sectionKey } from "./listing-rules.ts";
 import type { ShopSection } from "./listing-row.ts";
+import { medichecksPageReview } from "./medichecks-page.ts";
+import { clinilabsPageTime, londonHealthPageTime } from "./page-result-time.ts";
 import { parseLondonHealthMarkers } from "./london-health-markers.ts";
 import {
   clinilabsSingleMarker,
+  foodsCounted,
   goodbodyFact,
   goodbodyPublished,
   type MeasurementType,
 } from "./provider-markers.ts";
-import { resultTimeFromFact, resultTimeFromPage } from "./result-time.ts";
+import {
+  resultTimeFromFact,
+  resultTimeFromPage,
+  statedTime,
+  timeWords,
+} from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
 export interface StoreVariant {
   title?: string | null;
   option1?: string | null;
   price: string;
+  /** Shopify's "was" price for this option, when the shop sets one. */
+  compare_at_price?: string | number | null;
   available?: boolean;
 }
 
@@ -50,35 +62,57 @@ export interface StoreTest {
   url: string;
   /** The lowest price of its options, or null when none is priced. */
   price: number | null;
+  /**
+   * The compare-at price of the cheapest option, when the feed holds one
+   * above its price. Null when it holds none.
+   */
+  wasPrice: number | null;
   /** True when any option can be bought, null when the feed does not say. */
   inStock: boolean | null;
   routes: CollectionRoutes;
   /** Null when the provider's fee rules say it all. */
   fee: FeeColumns | null;
   sample: string | null;
-  turnaround: string | null;
+  /** Null when the source states none, absent when it does not hold it. */
+  turnaround?: string | null;
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
-  /** True when the page says a clinician reviews the results. */
-  reviewed: boolean;
+  /** The number of foods it states, which is no number of biomarkers. */
+  foodCount?: number | null;
+  /** What the source says about a clinician reviewing the results. */
+  reviewed: boolean | null;
   /** The shop sections the provider files the test under. */
   sections: ShopSection[];
   imageUrl: string | null;
-  /** Columns only this store writes, given how many markers our list holds. */
-  extra?: (listed: number) => Record<string, unknown>;
+  /** Columns only this store writes. */
+  extra?: () => Record<string, unknown>;
 }
 
 export interface StoreRules {
   domain: string;
   /** The feed carries the whole page, so a list it lacks is not published. */
   pageInFeed: boolean;
-  /** Keep a price history row for every run, not only when a price moves. */
-  snapshots: boolean;
   /** What holds for every test this provider sells, for a new listing. */
   newListingDefaults?: Record<string, unknown>;
   /** True when a test lacks what the feed normally states about each one. */
   lacksDetails?(product: StoreProduct): boolean;
+  /**
+   * The result time a product's own page states, for a shop whose feed leaves
+   * it out. The sync then reads each page at most once a day.
+   */
+  pageResultTime?(html: string): string | null;
+  /**
+   * The page is read only for a product whose feed text states no time. Without
+   * this it is read for every product, and its time beats the feed's.
+   */
+  pageOnlyWhenFeedSilent?: true;
+  /**
+   * What a product's own page says about a doctor reviewing the results, for a
+   * shop whose feed leaves it out: undefined when the page is not in a shape we
+   * know. The page's answer beats the feed's, and stays until it is read again.
+   */
+  pageReview?(html: string): boolean | null | undefined;
   /** What the product is when it is not a test we list, or null. */
   notATest(product: StoreProduct): string | null;
   /** `storedCount` is the biomarker count we hold, when we hold one. */
@@ -89,10 +123,6 @@ export interface StoreRules {
   ): StoreTest;
 }
 
-const DESCRIPTION_LENGTH = 4000;
-const REVIEWED =
-  /\breviewed by (?:a|our) (?:doctor|GP|clinician)\b|\bGP report\b|\bdoctor['’]s report\b|\bclinician consultation, results review\b|\bexplained by a (?:Goodbody )?clinician\b/i;
-
 const plain = (html: string | null | undefined): string =>
   html ? htmlToText(html) : "";
 const optionName = (variant: StoreVariant): string =>
@@ -101,6 +131,25 @@ const priceOf = (variant: StoreVariant): number => Number(variant.price);
 const isPriced = (variant: StoreVariant): boolean =>
   Number.isFinite(priceOf(variant)) && priceOf(variant) > 0;
 
+/**
+ * The was price beside the price we show: the compare-at price of the
+ * cheapest option. Where several options share that price, the lowest
+ * compare-at above it, so the saving shown is never the larger one.
+ */
+function comparePrice(
+  variants: readonly StoreVariant[],
+  price: number | null,
+): number | null {
+  if (price === null) return null;
+  const stated = variants
+    .filter((variant) => isPriced(variant) && priceOf(variant) - price < 0.005)
+    .map((variant) => variant.compare_at_price)
+    .filter((value) => value !== null && value !== undefined && value !== "")
+    .map(Number)
+    .filter((value) => Number.isFinite(value) && value - price >= 0.005);
+  return stated.length > 0 ? Math.min(...stated) : null;
+}
+
 function common(product: StoreProduct, domain: string) {
   const variants = product.variants ?? [];
   const prices = variants.filter(isPriced).map(priceOf);
@@ -108,18 +157,20 @@ function common(product: StoreProduct, domain: string) {
     (variant) => typeof variant.available === "boolean",
   );
   const text = plain(product.body_html);
+  const price = prices.length > 0 ? Math.min(...prices) : null;
   return {
     text,
     title: product.title.replace(/\s+/g, " ").trim(),
     handle: product.handle,
     url: `${domain}/products/${product.handle}`,
-    price: prices.length > 0 ? Math.min(...prices) : null,
+    price,
+    wasPrice: comparePrice(variants, price),
     inStock:
       stated.length > 0
         ? stated.some((variant) => variant.available === true)
         : null,
-    description: text ? text.slice(0, DESCRIPTION_LENGTH) : null,
-    reviewed: REVIEWED.test(text),
+    description: descriptionFromHtml(product.body_html),
+    reviewed: clinicianReview(text),
     imageUrl: (product.images ?? [])[0]?.src ?? null,
   };
 }
@@ -170,7 +221,6 @@ function goodbodyKitSample(text: string): string | null {
 const goodbody: StoreRules = {
   domain: GOODBODY,
   pageInFeed: true,
-  snapshots: false,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -193,11 +243,27 @@ const goodbody: StoreRules = {
       if (route === "kit" && /finger-?prick/i.test(optionName(variant)))
         fingerPrick = true;
     }
-    const { markers, measures } = goodbodyPublished(body, storedCount, names);
+    // One option we do not know (Goodbody renamed it) leaves the picture
+    // incomplete: the others alone would say that route is no longer sold.
+    // Nothing is stated then, so the stored columns stay, and notATest() has
+    // the run ask a person to look.
+    const unknown = (product.variants ?? []).some(
+      (variant) => isPriced(variant) && !goodbodyRoute(variant),
+    );
+    if (unknown) {
+      for (const route of Object.keys(routes) as Array<keyof CollectionRoutes>)
+        delete routes[route];
+      fingerPrick = false;
+    }
+    const { markers, measures, foodCount } = goodbodyPublished(
+      body,
+      storedCount,
+      names,
+    );
     return {
       ...shared,
       routes,
-      fee: ownDrawFee(routes),
+      fee: unknown ? null : ownDrawFee(routes),
       sample:
         routes.kit === undefined || fingerPrick
           ? bloodSampleType(routes)
@@ -207,6 +273,7 @@ const goodbody: StoreRules = {
         resultTimeFromPage(text),
       markers,
       measures,
+      foodCount: foodCount ?? null,
       sections: sectionsNamed(
         tagList(product.tags).filter(
           (tag) => /\btests$/i.test(tag) && !GOODBODY_SERVICE_TAGS.test(tag),
@@ -226,7 +293,7 @@ const LONDON_HEALTH_TEST_TYPE = "blood testing kit";
 const londonHealth: StoreRules = {
   domain: LONDON_HEALTH,
   pageInFeed: true,
-  snapshots: false,
+  pageResultTime: londonHealthPageTime,
   notATest(product) {
     const named = notATestTitle(product.title);
     if (named) return named;
@@ -239,6 +306,8 @@ const londonHealth: StoreRules = {
   },
   read(product, names) {
     const { text, ...shared } = common(product, LONDON_HEALTH);
+    // Only its food test counts foods.
+    const foods = /\bfood\b/i.test(shared.title) ? foodsCounted(text) : null;
     return {
       ...shared,
       routes: { kit: 0 },
@@ -249,7 +318,8 @@ const londonHealth: StoreRules = {
         : null,
       turnaround: resultTimeFromPage(text),
       markers: parseLondonHealthMarkers(product, names),
-      measures: "biomarkers",
+      measures: foods?.measures ?? "biomarkers",
+      foodCount: foods?.count ?? null,
       sections: sectionsNamed([(product.product_type ?? "").trim()]),
     };
   },
@@ -271,6 +341,25 @@ const MEDICHECKS_SAMPLES: ReadonlyArray<[string, string]> = [
   ["info_sample_saliva", "Saliva"],
   ["info_sample_swab", "Swab"],
 ];
+
+/**
+ * How the sample is given, from the product's own tags: the sample tag names
+ * anything but blood, and for blood the collection methods say whether it is a
+ * finger-prick kit ("blood_delivery"), a draw, or either. "Blood" alone is
+ * kept only when no method is tagged.
+ */
+function medichecksSample(
+  tags: readonly string[],
+  routes: CollectionRoutes,
+): string | null {
+  const tagged =
+    MEDICHECKS_SAMPLES.find(([tag]) =>
+      tags.some((candidate) => candidate.includes(tag)),
+    )?.[1] ?? null;
+  if (tagged && tagged !== "Blood") return tagged;
+  const blood = tags.some((tag) => tag.startsWith("collection_method_blood_"));
+  return (blood ? bloodSampleType(routes) : null) ?? tagged;
+}
 
 const loweredTags = (product: StoreProduct): string[] =>
   tagList(product.tags).map((tag) => tag.toLowerCase());
@@ -294,7 +383,7 @@ function medichecksRoutes(tags: readonly string[]): CollectionRoutes {
 const medichecks: StoreRules = {
   domain: MEDICHECKS,
   pageInFeed: false,
-  snapshots: true,
+  pageReview: medichecksPageReview,
   notATest(product) {
     const type = (product.product_type ?? "").trim();
     return type.toLowerCase() === "tests"
@@ -324,10 +413,7 @@ const medichecks: StoreRules = {
       routes,
       // Its rules say an own draw is free wherever a nurse visit is sold.
       fee: null,
-      sample:
-        MEDICHECKS_SAMPLES.find(([tag]) =>
-          tags.some((candidate) => candidate.includes(tag)),
-        )?.[1] ?? null,
+      sample: medichecksSample(tags, routes),
       turnaround:
         days === null ? null : `Results in ${days} working days (estimated)`,
       markers: {
@@ -339,26 +425,11 @@ const medichecks: StoreRules = {
             : "the feed states a number only",
       },
       measures: "biomarkers",
-      reviewed: true,
       sections: sectionsNamed([(product.product_type ?? "").trim()]),
-      extra: (listed) => ({
-        gp_review_included: true,
-        // The stored count follows our list. The feed's number is used only
-        // while we hold no list.
-        ...(listed > 0
-          ? { biomarker_count: listed }
-          : count === null
-            ? {}
-            : { biomarker_count: count }),
+      extra: () => ({
         // Tags that name no route prove nothing, so nothing is written.
         ...(Number.isFinite(charge)
-          ? {
-              phlebotomy_included: free,
-              collection_fee: charge,
-              ...(shared.price === null
-                ? {}
-                : { total_expected_cost: round2(shared.price + charge) }),
-            }
+          ? { phlebotomy_included: free, collection_fee: charge }
           : {}),
       }),
     };
@@ -389,10 +460,40 @@ function clinilabsSample(title: string): string | null {
   return named.length === 1 ? (named[0]?.[1] ?? null) : null;
 }
 
+/**
+ * The result time the product's text states, in the words of the shop's own
+ * badge ("Same Day", "5 Days"), or undefined: the badge itself is on the page
+ * only, and clinilabsPageTime reads it there. "Book a same-day slot" is an appointment and says nothing of results.
+ */
+function clinilabsResultTime(text: string): string | undefined {
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    if (
+      /\bsame[- ]day results?\b|\breport(?:ed)? the same day\b|\bresults? (?:the )?same day\b/i.test(
+        sentence,
+      )
+    )
+      return "Same Day";
+    const said =
+      /\bresults? (?:are )?(?:usually |typically )?(?:ready |available )?(?:in|within) (?:about )?(\d[^.,;]*)/i.exec(
+        sentence,
+      )?.[1];
+    // The time has to follow at once: "results in 3 panels within 2 days" is not it.
+    const time = /^\d+\s*(?:(?:to|[-\u2013])\s*\d+\s*)?[a-z]/i.test(said ?? "")
+      ? statedTime(said)
+      : null;
+    if (time && said?.startsWith(String(time.low)))
+      return timeWords(time).replace(/\b[a-z]/g, (letter) =>
+        letter.toUpperCase(),
+      );
+  }
+  return undefined;
+}
+
 const clinilabs: StoreRules = {
   domain: CLINILABS,
   pageInFeed: false,
-  snapshots: true,
+  pageResultTime: clinilabsPageTime,
+  pageOnlyWhenFeedSilent: true,
   newListingDefaults: {
     home_kit_available: false,
     clinic_visit_available: true,
@@ -411,7 +512,8 @@ const clinilabs: StoreRules = {
     return null;
   },
   read(product, names, storedCount = null) {
-    const { text: _text, ...shared } = common(product, CLINILABS);
+    const { text, ...shared } = common(product, CLINILABS);
+    const turnaround = clinilabsResultTime(text);
     // Clinilabs also calls a few panels "Single Marker". Where we hold more
     // than one marker, its title counts as the marker only when it names one.
     const title = clinilabsSingleMarker(product);
@@ -424,9 +526,9 @@ const clinilabs: StoreRules = {
       routes: {},
       fee: null,
       sample: clinilabsSample(shared.title),
-      turnaround: null,
+      ...(turnaround ? { turnaround } : {}),
       markers: single
-        ? { list: [single], count: 1, reason: "" }
+        ? { list: [single], count: 1, reason: "", fromTitle: true }
         : {
             list: null,
             count: null,

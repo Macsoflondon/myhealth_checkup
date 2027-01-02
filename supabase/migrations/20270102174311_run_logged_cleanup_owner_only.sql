@@ -1,0 +1,23 @@
+-- run_logged_cleanup() can only be called by the database owner.
+-- (Platform audit of 30/12/2026: DB-4.)
+--
+-- Why: run_logged_cleanup(_job_name, _sql) is SECURITY DEFINER, owned by
+-- postgres, and runs the SQL text it is given ("execute _sql"). On 30/12/2026
+-- its ACL was {postgres=X/postgres,service_role=X/postgres}, so a call to
+-- /rest/v1/rpc/run_logged_cleanup with the service key ran any statement as
+-- the owner: DDL, pg_cron and Vault included, which the service key alone
+-- does not reach. A leaked service key gave the whole database, not only its rows.
+--
+-- Who calls it: six scheduled jobs, all as postgres, the owner
+-- (apply-audit-retention-weekly, cleanup-cron-run-details-weekly,
+-- cleanup-csp-reports-weekly, cleanup-edge-function-logs-weekly,
+-- cleanup-rate-limits-hourly, refresh-provider-test-biomarkers-6h). Nothing in
+-- src/ or supabase/functions/ calls it. The owner needs no grant, so the jobs
+-- are not affected.
+--
+-- Live data: none changed.
+--
+-- Undo:
+--   grant execute on function public.run_logged_cleanup(text, text) to service_role;
+
+revoke execute on function public.run_logged_cleanup(text, text) from public, anon, authenticated, service_role;

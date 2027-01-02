@@ -25,8 +25,9 @@ const BENEFITS = [
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every listed provider uses UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
@@ -80,7 +81,7 @@ const GoalDetailPage = () => {
             </div>
             <div className="min-w-0">
               <h2 className="text-xl sm:text-2xl font-heading font-bold text-[#081129] mb-3">
-                Why test for {goal.name.toLowerCase()}?
+                About {goal.name.toLowerCase()} tests
               </h2>
               <p className="text-[#081129]/80 leading-relaxed">
                 {goal.explanation}
@@ -90,7 +91,7 @@ const GoalDetailPage = () => {
 
           {/* Recommended tests */}
           <h2 className="text-xl sm:text-2xl font-heading font-bold text-[#081129] mb-5">
-            Recommended test panels
+            Test panels to compare
           </h2>
           <div className="space-y-4 mb-10">
             {goal.recommendedTests.map((test, i) => (
@@ -169,7 +170,7 @@ const GoalDetailPage = () => {
       </section>
 
       <CategoryPageBottom
-        benefitsTitle={`Why test for ${goal.name.toLowerCase()}?`}
+        benefitsTitle={`Comparing tests for ${goal.name.toLowerCase()}`}
         benefits={[BENEFITS[0], BENEFITS[1], BENEFITS[2]]}
       />
     </MainLayout>

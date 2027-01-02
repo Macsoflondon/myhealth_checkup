@@ -1,10 +1,10 @@
-import { withBrand } from "@/lib/seo/route-head";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import React, { useMemo } from "react";
 import { labelMidSentence, withoutTestsSuffix } from "@/lib/display-label";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useParams, Link, useNavigate } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import MainLayout from "@/layouts/MainLayout";
 
 import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
@@ -82,8 +82,13 @@ const CategoryLandingPage: React.FC = () => {
   );
 
   // Fetch tests for this category
-  const { data: providerTests = [], isLoading: isLoadingTests } =
-    useProvidersByCategory(content?.slug ?? "", !!content);
+  const {
+    data: providerTests = [],
+    isLoading: isLoadingTests,
+    isError: testsFailed,
+    isFetching: isFetchingTests,
+    refetch: refetchTests,
+  } = useProvidersByCategory(content?.slug ?? "", !!content);
 
   // Fetch recommended tests
   const { data: recommendedTests = [], isLoading: isLoadingRecommended } =
@@ -121,33 +126,9 @@ const CategoryLandingPage: React.FC = () => {
     <ErrorBoundary>
       <div className="min-h-screen flex flex-col bg-background">
         <Helmet>
-          <title>{withBrand(content.title)}</title>
-          <meta name="description" content={content.metaDescription} />
+          {/* The route's head() owns the title, description, canonical address
+            and share tags, so the server's HTML carries them once. */}
           <meta name="keywords" content={content.keywords.join(", ")} />
-          <link rel="canonical" href={canonicalUrl} />
-          <meta name="robots" content="index, follow" />
-
-          {/* Open Graph */}
-          <meta property="og:type" content="website" />
-          <meta property="og:site_name" content="YourHealth Checkup" />
-          <meta property="og:title" content={content.title} />
-          <meta property="og:description" content={content.metaDescription} />
-          <meta property="og:url" content={canonicalUrl} />
-          <meta
-            property="og:image"
-            content="https://myhealthcheckup.co.uk/og-image.png"
-          />
-          <meta property="og:locale" content="en_GB" />
-
-          {/* Twitter Card */}
-          <meta name="twitter:card" content="summary_large_image" />
-          <meta name="twitter:site" content="@myhealthcheckup" />
-          <meta name="twitter:title" content={content.title} />
-          <meta name="twitter:description" content={content.metaDescription} />
-          <meta
-            name="twitter:image"
-            content="https://myhealthcheckup.co.uk/og-image.png"
-          />
 
           {/* JSON-LD Structured Data */}
           <script type="application/ld+json">
@@ -292,8 +273,8 @@ const CategoryLandingPage: React.FC = () => {
                 Common health concerns
               </h2>
               <p className="text-muted-foreground mb-6">
-                Consider testing if you're experiencing any of these symptoms or
-                concerns:
+                People compare these tests for reasons like these. If you have a
+                symptom, see your GP first.
               </p>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {content.healthConcerns.map((concern, idx) => (
@@ -320,16 +301,32 @@ const CategoryLandingPage: React.FC = () => {
                   title={`Compare ${labelMidSentence(content.name)} from UK providers`}
                 />
               </section>
-            ) : null}
+            ) : testsFailed ? (
+              <ReadFailed
+                message="We could not load the tests just now."
+                busy={isFetchingTests}
+                onRetry={() => void refetchTests()}
+              />
+            ) : (
+              <p className="mb-12 text-center text-muted-foreground">
+                We list no test in this category today.{" "}
+                <Link
+                  to="/compare"
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  Browse all tests
+                </Link>
+              </p>
+            )}
 
-            {/* Who Should Test Section */}
+            {/* Who the tests are for */}
             <section className="mb-12">
               <h2 className="text-2xl font-bold text-foreground mb-6">
-                Who should consider{" "}
-                {labelMidSentence(withoutTestsSuffix(content.name))} tests?
+                Who {labelMidSentence(withoutTestsSuffix(content.name))} tests
+                are for
               </h2>
               <div className="grid sm:grid-cols-2 gap-4">
-                {content.whoShouldTest.map((who, idx) => (
+                {content.whoItIsFor.map((who, idx) => (
                   <div
                     key={idx}
                     className="flex items-center gap-3 p-4 rounded-lg border border-border bg-card"
@@ -363,14 +360,13 @@ const CategoryLandingPage: React.FC = () => {
             </section>
 
             {/* CTA Section */}
-            <section className="bg-gradient-to-r from-primary to-primary/80 rounded-2xl p-8 text-center text-white">
+            <section className="bg-gradient-to-r from-primary to-primary/80 rounded-2xl p-8 text-center text-brand-navy">
               <h2 className="text-2xl font-bold mb-4">
-                Ready to take control of your health?
+                Compare {content.name.toLowerCase()}
               </h2>
-              <p className="text-white/90 mb-6 max-w-2xl mx-auto">
-                Compare {content.name.toLowerCase()} from trusted UK providers.
-                All laboratories are UKAS accredited with results reviewed by
-                qualified professionals.
+              <p className="mb-6 max-w-2xl mx-auto">
+                Each test shows its price with collection fees, its sample
+                options and its result time.
               </p>
               <div className="flex flex-col sm:flex-row flex-wrap gap-4 justify-center">
                 <Button
@@ -389,7 +385,7 @@ const CategoryLandingPage: React.FC = () => {
                 <Button
                   size="lg"
                   variant="outline"
-                  className="w-full sm:w-auto bg-white/10 border-white/30 text-white hover:bg-white/20 whitespace-nowrap"
+                  className="w-full sm:w-auto border-brand-navy bg-white text-brand-navy hover:bg-white/90 whitespace-nowrap"
                   asChild
                 >
                   <Link to="/how-it-works">How it works</Link>

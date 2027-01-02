@@ -18,6 +18,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { errorText } from "@/lib/admin/read-error";
 import { useToast } from "@/hooks/use-toast";
 import { formatDateTimeYear } from "@/lib/os/format";
 
@@ -52,7 +53,7 @@ export const LeakedPasswordProtectionStatus = () => {
         variant: data.status === "enabled" ? "default" : "destructive",
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = errorText(err);
       toast({
         title: "Check failed",
         description: message,

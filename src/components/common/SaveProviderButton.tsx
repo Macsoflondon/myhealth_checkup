@@ -34,8 +34,12 @@ export function SaveProviderButton({
         className,
       )}
       title={isSaved ? "Remove from saved providers" : "Save provider"}
+      aria-pressed={isSaved}
     >
-      <Heart className={cn("h-4 w-4", isSaved && "fill-current")} />
+      <Heart
+        aria-hidden="true"
+        className={cn("h-4 w-4", isSaved && "fill-current")}
+      />
       {showLabel && (
         <span className="ml-1.5">{isSaved ? "Saved" : "Save"}</span>
       )}

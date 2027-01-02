@@ -8,6 +8,7 @@ import {
   startLinkCheck,
   type RunLogTrigger,
 } from "@/api/supabase/runLog.api";
+import { isWorking } from "@/lib/admin/link-check";
 import { runPromotion } from "@/lib/admin/promotion.functions";
 import { controlKeys } from "./use-control-figures";
 
@@ -34,14 +35,16 @@ export const usePageReads = () =>
     ...every(5 * MINUTE),
   });
 
-/** The newest runs. Looks every five seconds while one is running. */
+/** The newest runs. Looks every five seconds while one can still finish. */
 export const useRunLog = (trigger: RunLogTrigger) =>
   useQuery({
     queryKey: runLogKey(trigger),
     queryFn: () => fetchRunLog(trigger),
     ...every(MINUTE),
-    refetchInterval: (query) =>
-      query.state.data?.[0]?.status === "running" ? 5_000 : MINUTE,
+    refetchInterval: (query) => {
+      const newest = query.state.data?.[0];
+      return newest && isWorking(newest) ? 5_000 : MINUTE;
+    },
   });
 
 export function useStartLinkCheck() {

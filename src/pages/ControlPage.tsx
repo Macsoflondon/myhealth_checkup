@@ -4,12 +4,13 @@ import { NavLink, Navigate, useNavigate, useParams } from "@/lib/router-compat";
 import {
   CONTROL_SECTIONS,
   DEFAULT_SECTION,
-  SECTION_ALIASES,
+  sectionAlias,
   SECTION_GROUPS,
   getSection,
   type ControlSection,
 } from "@/components/control/sectionRegistry";
 import { StatusBadge } from "@/components/control/SectionShell";
+import { useFocusRescue } from "@/components/control/use-focus-rescue";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,6 +56,7 @@ export default function ControlPage() {
   const [navOpen, setNavOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const navigate = useNavigate();
+  useFocusRescue();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -67,7 +69,7 @@ export default function ControlPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const alias = SECTION_ALIASES[slug];
+  const alias = sectionAlias(slug);
   if (alias) return <Navigate to={`/control/${alias}`} replace />;
   if (!current) return <Navigate to={`/control/${DEFAULT_SECTION}`} replace />;
 
@@ -159,8 +161,12 @@ export default function ControlPage() {
             <ErrorBoundary key={slug} fallback={<SectionCrashed />}>
               <Suspense
                 fallback={
-                  <div className="flex items-center gap-2 py-12 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Loading section
+                  <div
+                    role="status"
+                    className="flex items-center gap-2 py-12 text-sm text-muted-foreground"
+                  >
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    Loading section
                   </div>
                 }
               >

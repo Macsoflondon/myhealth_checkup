@@ -19,13 +19,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
       - name: Secret pattern scan
-        run: bash scripts/check-secrets.sh
+        run: bash scripts/checks.sh secrets
       - name: RLS / GRANTS lint
-        run: node scripts/check-rls-grants.mjs
+        run: bash scripts/checks.sh grants
 
   supabase-advisor:
     name: Supabase advisor snapshot (regression gate)
@@ -63,20 +63,36 @@ jobs:
             -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
             -H "Content-Type: application/json" \
             -d '{}' \
-            -o scan.json || { cat scan.json 2>/dev/null; echo "::error::security-scan-snapshot call failed."; exit 1; }
+            -o "$RUNNER_TEMP/answer.json" || {
+              echo "::error::security-scan-snapshot call failed."
+              jq -r '"The function said: \(.error // "nothing")"' "$RUNNER_TEMP/answer.json"
+              exit 1
+            }
+          # Only these five figures leave the job, whatever the function answers.
+          jq '{snapshot_id, scanned_at, total_findings, error_count, warn_count}' \
+            "$RUNNER_TEMP/answer.json" > scan.json
           cat scan.json
       - name: Enforce regression gate
+        env:
+          SUPABASE_URL: https://clvuioagsgfadynuvodj.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
           if grep -q '"skipped":true' scan.json; then exit 0; fi
-          node -e '
-            const r = JSON.parse(require("fs").readFileSync("scan.json","utf8"));
-            if (typeof r.error_count !== "number") { console.error("FAIL: unexpected scan response (no error_count)"); process.exit(1); }
-            const errs = r.error_count;
-            const added = r.diff?.added_count ?? 0;
-            console.log("errors:", errs, "added:", added, "warnings:", r.warn_count);
-            if (errs > 0) { console.error("FAIL: error-level findings present"); process.exit(1); }
-            if (added > 0) { console.error("FAIL: new findings vs previous snapshot"); process.exit(1); }
-          '
+          # The scan job stores a scan every 15 minutes, so "added since the
+          # last scan" misses anything older. Every finding is compared with
+          # the accepted ones in scripts/security-scan-baseline.json.
+          id=$(jq -r '.snapshot_id // empty' scan.json)
+          if ! [[ "$id" =~ ^[0-9a-f-]{36}$ ]]; then echo "::error::The scan answered without its id."; exit 1; fi
+          # This repository is public, so its logs and artifacts are too. The
+          # stored scan names every weakness that is open now: it is read into
+          # a file outside the workspace, never printed and never uploaded.
+          # Only the answer's status reaches the log.
+          status=$(curl -sS -o "$RUNNER_TEMP/stored-scan.json" -w '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/security_scan_snapshots?id=eq.$id&select=id,findings" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY") || status="no answer"
+          if [ "$status" != "200" ]; then echo "::error::The stored scan could not be read (answer: $status)."; exit 1; fi
+          node scripts/check-security-scan.mjs scan.json "$RUNNER_TEMP/stored-scan.json"
+      # scan.json holds the scan's id, its time and three counts.
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -1,4 +1,6 @@
 import { countLabel } from "@/lib/count-label";
+import { inSentence, namesHeading } from "@/lib/measured-label";
+import { panelText } from "@/lib/resolve-test-fields";
 import { useId, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,8 @@ interface BiomarkerChipListProps {
   publishedCount?: number | null;
   /** Plural noun for what is measured, e.g. "biomarkers". */
   noun?: string;
+  /** The provider's own words for that count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   /** Visual treatment: navy chips (modal) or muted cards (detail page). */
   variant?: "chips" | "cards";
   className?: string;
@@ -29,6 +33,7 @@ export function BiomarkerChipList({
   biomarkers,
   publishedCount,
   noun = "biomarkers",
+  countLabel: words,
   variant = "chips",
   className,
 }: BiomarkerChipListProps) {
@@ -36,6 +41,20 @@ export function BiomarkerChipList({
   const listId = useId();
 
   const title = `${noun.charAt(0).toUpperCase()}${noun.slice(1)} tested`;
+  // A list that names a panel is worded as the card words it, never counted.
+  const panel = panelText({
+    count_label: words,
+    biomarker_count: publishedCount,
+    biomarkers_list: biomarkers,
+  });
+
+  if (biomarkers.length === 0 && panel)
+    return (
+      <div className={className}>
+        <Heading>{title}</Heading>
+        <p className="text-sm leading-relaxed text-[#081129]/80">{panel}</p>
+      </div>
+    );
 
   if (biomarkers.length === 0) {
     // A published count with no stored names is our capture gap, not a gap in
@@ -43,21 +62,26 @@ export function BiomarkerChipList({
     const countOnly = typeof publishedCount === "number" && publishedCount > 0;
     return (
       <div className={className}>
-        <Heading>{countOnly ? `${title} (${publishedCount})` : title}</Heading>
+        <Heading>
+          {countOnly && !words ? `${title} (${publishedCount})` : title}
+        </Heading>
         <p className="text-sm italic text-[#081129]/50 leading-relaxed">
           {countOnly
-            ? `The provider lists ${countLabel(publishedCount, noun.replace(/s$/, ""), noun)} for this test. We are still collecting ${publishedCount === 1 ? "its name" : "the individual names"}.`
-            : `${title} not published by this provider.`}
+            ? `The provider lists ${words ? inSentence(words) : countLabel(publishedCount, noun.replace(/s$/, ""), noun)} for this test. We are still collecting ${publishedCount === 1 ? "its name" : "the individual names"}.`
+            : `We have no list of ${noun} recorded for this test.`}
         </p>
       </div>
     );
   }
 
-  const incomplete =
-    typeof publishedCount === "number" && publishedCount > biomarkers.length;
-  const headingLabel = incomplete
-    ? `${title} — showing ${biomarkers.length} of ${publishedCount} published by the provider`
-    : `${title} (${biomarkers.length})`;
+  const headingLabel = panel
+    ? `${title}: ${panel}`
+    : namesHeading({
+        noun,
+        named: biomarkers.length,
+        stated: publishedCount,
+        countLabel: words,
+      });
 
   const visible = expanded ? biomarkers : biomarkers.slice(0, DEFAULT_VISIBLE);
   const hiddenCount = biomarkers.length - DEFAULT_VISIBLE;

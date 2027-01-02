@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import type {
-  SocIncident,
+  SocIncidentCount,
   SocIncidentSeverity,
 } from "@/api/supabase/socIncidents.api";
 
@@ -21,30 +21,28 @@ const SEVERITY_TONE: Record<SocIncidentSeverity, string> = {
 };
 
 interface Props {
-  incidents: SocIncident[];
+  /** Active incidents, counted in the database. */
+  counts: readonly SocIncidentCount[];
 }
 
-export function SocIncidentHeatmap({ incidents }: Props) {
+export function SocIncidentHeatmap({ counts }: Props) {
   const { grid, sources, maxCount } = useMemo(() => {
     const map = new Map<string, Map<SocIncidentSeverity, number>>();
     let max = 0;
-    for (const inc of incidents) {
-      if (inc.status !== "open" && inc.status !== "acknowledged") continue;
-      const row = map.get(inc.source) ?? new Map<SocIncidentSeverity, number>();
-      const sev = inc.severity as SocIncidentSeverity;
-      const next = (row.get(sev) ?? 0) + 1;
-      row.set(sev, next);
-      if (next > max) max = next;
-      map.set(inc.source, row);
+    for (const { source, severity, incidents } of counts) {
+      const row = map.get(source) ?? new Map<SocIncidentSeverity, number>();
+      row.set(severity as SocIncidentSeverity, incidents);
+      if (incidents > max) max = incidents;
+      map.set(source, row);
     }
     const sortedSources = Array.from(map.keys()).sort();
     return { grid: map, sources: sortedSources, maxCount: max };
-  }, [incidents]);
+  }, [counts]);
 
   if (sources.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border/60 p-6 text-center text-sm text-muted-foreground">
-        No active incidents to visualise.
+        No incident is active.
       </div>
     );
   }

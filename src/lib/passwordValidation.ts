@@ -4,15 +4,18 @@ export interface PasswordStrength {
   isValid: boolean;
 }
 
+/** The rule and every label that states it read this one number. */
+export const MIN_PASSWORD_LENGTH = 12;
+
 export const validatePassword = (password: string): PasswordStrength => {
   const feedback: string[] = [];
   let score = 0;
 
-  if (password.length >= 12) {
+  if (password.length >= MIN_PASSWORD_LENGTH) {
     score += 1;
   } else {
     feedback.push(
-      "Use at least 12 characters (NCSC / Cyber Essentials guidance)",
+      `Use at least ${MIN_PASSWORD_LENGTH} characters (NCSC / Cyber Essentials guidance)`,
     );
   }
 
@@ -43,7 +46,7 @@ export const validatePassword = (password: string): PasswordStrength => {
   return {
     score: Math.min(score, 4),
     feedback,
-    isValid: score >= 4 && password.length >= 12,
+    isValid: score >= 4 && password.length >= MIN_PASSWORD_LENGTH,
   };
 };
 

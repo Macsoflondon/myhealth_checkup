@@ -1,25 +1,58 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { acknowledgeAlert, fetchAlerts } from "@/api/supabase/alerts.api";
+import {
+  fetchAlertPage,
+  fetchAlertTotals,
+  setAlertAcknowledged,
+} from "@/api/supabase/alerts.api";
+import { usePagedRead } from "./use-paged-read";
 import { errorText } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 
 const ALERTS_KEY = ["control", "alerts"] as const;
 
-export const useAlerts = () =>
+export const useAlertTotals = () =>
   useQuery({
-    queryKey: ALERTS_KEY,
-    queryFn: fetchAlerts,
+    queryKey: [...ALERTS_KEY, "totals"],
+    queryFn: fetchAlertTotals,
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
 
-/** Each settles by reading every Crux Control figure again: alerts feed several. */
-export function useAcknowledgeAlert() {
+const ALERTS_A_PAGE = 50;
+
+export const useAlertList = (acknowledged: boolean) =>
+  usePagedRead([...ALERTS_KEY, "list", acknowledged], (before) =>
+    fetchAlertPage(acknowledged, before, ALERTS_A_PAGE),
+  );
+
+/** Puts an acknowledged alert back on the open list. */
+export function useReopenAlert() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: acknowledgeAlert,
-    onSuccess: () => toast.success("Alert acknowledged"),
+    mutationFn: (id: string) => setAlertAcknowledged(id, false),
+    onSuccess: () => toast.success("Alert reopened"),
+    onError: (error) =>
+      toast.error("The alert was not reopened", {
+        description: errorText(error),
+      }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["control"] }),
+  });
+}
+
+/**
+ * Each settles by reading every Crux Control figure again: alerts feed several.
+ * The message that confirms it carries Undo, which reopens that one alert.
+ */
+export function useAcknowledgeAlert() {
+  const queryClient = useQueryClient();
+  const reopen = useReopenAlert();
+  return useMutation({
+    mutationFn: (id: string) => setAlertAcknowledged(id, true),
+    onSuccess: (_, id) =>
+      toast.success("Alert acknowledged", {
+        action: { label: "Undo", onClick: () => reopen.mutate(id) },
+      }),
     onError: (error) =>
       toast.error("The alert was not acknowledged", {
         description: errorText(error),

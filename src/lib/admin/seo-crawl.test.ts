@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { crawlPaths, type PageAnswer, type RouteCheck } from "./seo-crawl";
+import { readFileSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  askPage,
+  crawlPaths,
+  parseRobots,
+  type PageAnswer,
+  type RouteCheck,
+} from "./seo-crawl";
 
 /** A fetch whose answers the test releases by hand, in any order. */
 function manualFetch() {
@@ -109,5 +116,102 @@ describe("crawlPaths", () => {
       ),
     ).toEqual([]);
     expect(seen).toEqual([[]]);
+  });
+});
+
+describe("askPage", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const never = new AbortController().signal;
+
+  it("reads the answer and leaves the body alone", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream({ cancel });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(body)),
+    );
+    expect(await askPage("/a", never)).toMatchObject({ ok: true, status: 200 });
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not call a page without its data fine", async () => {
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response("x", { headers: { "x-mhc-degraded": "1" } }),
+    );
+    const [check] = await crawlPaths(
+      ["/tests/thyroid"],
+      (path) => askPage(path, never),
+      () => {},
+    );
+    expect(check).toMatchObject({
+      status: "warn",
+      httpStatus: 200,
+      note: "The page opened, but its data did not load.",
+    });
+  });
+
+  it("does not call an address that moved fine", async () => {
+    vi.stubGlobal("fetch", async () =>
+      Object.defineProperties(new Response("x"), {
+        redirected: { value: true },
+        url: { value: "https://myhealthcheckup.co.uk/tests/thyroid?x=1" },
+      }),
+    );
+    const [check] = await crawlPaths(
+      ["/thyroid"],
+      (path) => askPage(path, never),
+      () => {},
+    );
+    expect(check).toMatchObject({
+      status: "warn",
+      moved: true,
+      note: "It sends the reader to /tests/thyroid. The sitemap should list that address.",
+    });
+  });
+
+  it("says no answer came in our words, not the browser's", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    expect((await askPage("/a", never)).text).toBe("No answer came.");
+  });
+
+  it("opens no address on another site, and names a missing page", async () => {
+    const fetchMock = vi.fn(async () => new Response("no", { status: 404 }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await askPage("https://other.example/", never)).status).toBe(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await askPage("/gone", never)).toMatchObject({
+      ok: false,
+      status: 404,
+      text: "The page answered 404.",
+    });
+  });
+});
+
+describe("parseRobots", () => {
+  it("gives agents named together the rules they share", () => {
+    expect(
+      parseRobots(
+        "User-agent: A\n# note\nSitemap: https://x/s.xml\nUser-agent: B # both\nDisallow: /admin\nAllow: /\nUser-agent: C\nDisallow:\n",
+      ),
+    ).toEqual({
+      groups: [
+        { agents: ["A", "B"], disallow: ["/admin"], allow: ["/"] },
+        { agents: ["C"], disallow: [""], allow: [] },
+      ],
+      sitemap: "https://x/s.xml",
+    });
+  });
+
+  it("leaves no agent of our own robots.txt without rules", () => {
+    const { groups, sitemap } = parseRobots(
+      readFileSync("public/robots.txt", "utf8"),
+    );
+    expect(groups.length).toBeGreaterThan(2);
+    for (const group of groups)
+      expect(group.disallow, group.agents.join()).toContain("/control");
+    expect(sitemap).toMatch(/sitemap\.xml$/);
   });
 });

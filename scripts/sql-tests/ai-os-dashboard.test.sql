@@ -107,6 +107,51 @@ select pg_temp.eq('placement shares sum', (select sum((p->>'clicks')::int) from 
 select pg_temp.expect_error('range reversed', $q$select public.os_clicks_summary('2026-10-08Z', '2026-10-01Z')$q$, '22023');
 select pg_temp.expect_error('range too long', $q$select public.os_clicks_summary('2024-01-01Z', '2026-10-01Z')$q$, '22023');
 
+-- Live metrics counts provider clicks with private.qualified_click_count()
+-- (20270102174401). It must give the number the summary calls qualified for
+-- any span: a whole window, the one before, and spans that end or start
+-- inside the sweep, whose clicks before or after the span decide the answer.
+reset role;
+insert into public.affiliate_clicks (click_id, clicked_at, provider_id, source_page, placement, destination_host)
+-- Six clicks on each of two pages at once: no page has ten.
+select gen_random_uuid(), '2026-08-02 09:00Z'::timestamptz + n * interval '2 seconds', 'medichecks', page, 'card', 'medichecks.com'
+from generate_series(0, 5) n, unnest(array['/one', '/two']) page
+union all
+-- Ten clicks over exactly 120 seconds: the smallest and slowest sweep.
+select gen_random_uuid(), '2026-08-03 09:00Z'::timestamptz + n * (interval '120 seconds' / 9), 'medichecks', '/ten', 'card', 'medichecks.com'
+from generate_series(0, 9) n
+union all
+-- Ten over 121 seconds: too slow for one.
+select gen_random_uuid(), '2026-08-04 09:00Z'::timestamptz + n * (interval '121 seconds' / 9), 'medichecks', '/slow', 'card', 'medichecks.com'
+from generate_series(0, 9) n
+union all
+-- One click on another page in the middle of it.
+select gen_random_uuid(), '2026-08-03 09:01Z', 'medichecks', '/aside', 'card', 'medichecks.com';
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+create temp table spans (label text, f timestamptz, t timestamptz, want bigint, summary bigint);
+insert into spans (label, f, t, want) values
+  ('the window', '2026-09-30 23:00Z', '2026-10-08 23:00Z', 14),
+  ('the window before', '2026-09-22 23:00Z', '2026-09-30 23:00Z', 2),
+  ('a span that ends inside the sweep', '2026-10-04 00:00Z', '2026-10-04 02:03:30Z', 0),
+  ('a span that starts inside the sweep', '2026-10-04 02:04:00Z', '2026-10-05 10:15Z', 1),
+  ('a span that holds the first four clicks of the sweep', '2026-10-04 00:00Z', '2026-10-04 02:02:48Z', 0),
+  ('a span that holds the last three clicks of the sweep', '2026-10-04 02:04:57Z', '2026-10-04 03:00Z', 0),
+  ('two pages at once', '2026-08-02 08:00Z', '2026-08-02 10:00Z', 12),
+  ('ten clicks in 120 seconds, and one elsewhere', '2026-08-03 08:00Z', '2026-08-03 10:00Z', 1),
+  ('ten clicks in 121 seconds', '2026-08-04 08:00Z', '2026-08-04 10:00Z', 10),
+  ('nine quick clicks, under the threshold', '2026-10-07 08:59Z', '2026-10-07 09:02Z', 9),
+  ('an hour with a click marked on arrival', '2026-10-06 11:30Z', '2026-10-06 12:30Z', 0),
+  ('an hour with no click', '2026-10-03 00:00Z', '2026-10-03 01:00Z', 0);
+update spans set summary = (public.os_clicks_summary(f, t)->'totals'->>'qualified')::bigint;
+select pg_temp.eq('summary, ' || label, summary, want) from spans;
+reset role;
+select pg_temp.eq('Live metrics counts the same, ' || label, private.qualified_click_count(f, t), summary) from spans;
+select pg_temp.eq('a signed-in account cannot call the count itself',
+  has_function_privilege('authenticated', 'private.qualified_click_count(timestamptz, timestamptz)', 'EXECUTE'), false);
+set role authenticated;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
+
 -- Sweep rule edges, ingest bursts, and the previous window across the
 -- 29 March 2026 clock change. Dates sit well clear of the October data.
 reset role;
@@ -156,7 +201,7 @@ select pg_temp.expect_error('non-admin denied clicks', $q$select public.os_click
 select pg_temp.expect_error('non-admin denied revenue', $q$select public.os_revenue_summary('2026-10-01Z', '2026-10-08Z')$q$, '42501');
 select pg_temp.eq('non-admin sees no snapshots', (select count(*) from public.os_plugin_snapshots), 0::bigint);
 select pg_temp.expect_error('authenticated cannot read secrets', $q$select public.os_get_plugin_secrets('ga4')$q$, '42501');
-select pg_temp.expect_error('authenticated cannot upsert conversions', $q$select public.os_upsert_network_conversions('awin', '[]')$q$, '42501');
+select pg_temp.expect_error('authenticated cannot upsert conversions', $q$select public.os_upsert_network_conversions('acme', '[]')$q$, '42501');
 reset role;
 set role anon;
 select pg_temp.expect_error('anon cannot write settings', $q$insert into public.os_plugin_settings (plugin_id) values ('ga4')$q$, '42501');
@@ -171,31 +216,31 @@ insert into public.os_plugin_settings (plugin_id, config) values ('ga4', '{"prop
 select pg_temp.eq('settings stamped', (select updated_by from public.os_plugin_settings where plugin_id = 'ga4'), '00000000-0000-0000-0000-00000000000a'::uuid);
 update public.os_plugin_settings set enabled = false where plugin_id = 'ga4';
 select pg_temp.eq('settings updated', (select enabled from public.os_plugin_settings where plugin_id = 'ga4'), false);
-select pg_temp.expect_error('config must be an object', $q$insert into public.os_plugin_settings (plugin_id, config) values ('stripe', '[]')$q$, '23514');
+select pg_temp.expect_error('config must be an object', $q$insert into public.os_plugin_settings (plugin_id, config) values ('example_tool', '[]')$q$, '23514');
 
 -- ---------- secrets ----------
-select public.os_set_plugin_secret('metricool', 'METRICOOL_USER_TOKEN', '  tok123  ');
-select public.os_set_plugin_secret('metricool', 'METRICOOL_USER_TOKEN', 'tok456');
-select pg_temp.eq('status lists secret', (select count(*) from public.os_plugin_secret_status() where plugin_id = 'metricool' and secret_key = 'METRICOOL_USER_TOKEN'), 1::bigint);
-select pg_temp.expect_error('bad key name', $q$select public.os_set_plugin_secret('metricool', 'lower_case', 'x')$q$, '22023');
-select pg_temp.expect_error('bad plugin name', $q$select public.os_set_plugin_secret('Metri cool', 'KEY', 'x')$q$, '22023');
+select public.os_set_plugin_secret('example_tool', 'EXAMPLE_TOKEN', '  tok123  ');
+select public.os_set_plugin_secret('example_tool', 'EXAMPLE_TOKEN', 'tok456');
+select pg_temp.eq('status lists secret', (select count(*) from public.os_plugin_secret_status() where plugin_id = 'example_tool' and secret_key = 'EXAMPLE_TOKEN'), 1::bigint);
+select pg_temp.expect_error('bad key name', $q$select public.os_set_plugin_secret('example_tool', 'lower_case', 'x')$q$, '22023');
+select pg_temp.expect_error('bad plugin name', $q$select public.os_set_plugin_secret('Example tool', 'KEY', 'x')$q$, '22023');
 reset role;
 set role service_role;
-select pg_temp.eq('service role reads secret', public.os_get_plugin_secrets('metricool')->>'METRICOOL_USER_TOKEN', 'tok456');
-select pg_temp.eq('other plugin isolated', public.os_get_plugin_secrets('metricoo'), '{}'::jsonb);
+select pg_temp.eq('service role reads secret', public.os_get_plugin_secrets('example_tool')->>'EXAMPLE_TOKEN', 'tok456');
+select pg_temp.eq('other plugin isolated', public.os_get_plugin_secrets('example_too'), '{}'::jsonb);
 reset role;
-select pg_temp.eq('value stored trimmed then replaced', (select count(*) from vault.secrets where name = 'os_plugin:metricool:METRICOOL_USER_TOKEN' and secret = 'tok456'), 1::bigint);
+select pg_temp.eq('value stored trimmed then replaced', (select count(*) from vault.secrets where name = 'os_plugin:example_tool:EXAMPLE_TOKEN' and secret = 'tok456'), 1::bigint);
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
-select public.os_set_plugin_secret('metricool', 'METRICOOL_USER_TOKEN', '   ');
+select public.os_set_plugin_secret('example_tool', 'EXAMPLE_TOKEN', '   ');
 select pg_temp.eq('empty value removes', (select count(*) from public.os_plugin_secret_status()), 0::bigint);
-select public.os_set_plugin_secret('metricool', 'METRICOOL_USER_TOKEN', '');
+select public.os_set_plugin_secret('example_tool', 'EXAMPLE_TOKEN', '');
 reset role;
 select pg_temp.eq('audit rows without values', (select count(*) from public.audit_logs where table_name = 'vault.secrets' and not (new_data::text like '%tok%')), 3::bigint);
 
 -- ---------- network conversions ----------
 set role service_role;
-select pg_temp.eq('upsert summary', public.os_upsert_network_conversions('awin', $j$[
+select pg_temp.eq('upsert summary', public.os_upsert_network_conversions('acme', $j$[
   {"provider_id":"medichecks","network_reference":"AW1","status":"confirmed","order_value_gbp":"100","commission_gbp":"8.50","converted_at":"2026-10-05T12:00:00Z","click_ref":"11111111-1111-1111-1111-111111111111"},
   {"provider_id":"medichecks","network_reference":"AW1","status":"pending","order_value_gbp":"100","commission_gbp":"8.50","converted_at":"2026-10-05T11:00:00Z","click_ref":null},
   {"provider_id":"medichecks","network_reference":"AW2","status":"pending","order_value_gbp":"50","commission_gbp":"4","converted_at":"2026-10-06T12:00:00Z","click_ref":"not-a-uuid"},
@@ -204,7 +249,7 @@ select pg_temp.eq('upsert summary', public.os_upsert_network_conversions('awin',
 ]$j$), '{"received": 5, "upserted": 3, "matched": 1, "rejected": 2}'::jsonb);
 reset role;
 select pg_temp.eq('no duplicate AW1', (select count(*) from public.affiliate_conversions where network_reference = 'AW1'), 1::bigint);
-select pg_temp.eq('AW1 now from awin', (select source || '/' || status from public.affiliate_conversions where network_reference = 'AW1'), 'awin/confirmed');
+select pg_temp.eq('AW1 now from acme', (select source || '/' || status from public.affiliate_conversions where network_reference = 'AW1'), 'acme/confirmed');
 
 set role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a', 'aal2');
@@ -220,7 +265,7 @@ select pg_temp.eq('attributed', (j->'totals'->>'attributed')::int, 1) from r;
 select pg_temp.eq('unattributed', (j->'totals'->>'unattributed')::int, 1) from r;
 select pg_temp.eq('revenue daily length', jsonb_array_length(j->'daily'), 8) from r;
 select pg_temp.eq('5 Oct commission', (j->'daily'->4->>'commission_gbp')::numeric, 8.50) from r;
-select pg_temp.eq('by source', j->'by_source'->0->>'source', 'awin') from r;
+select pg_temp.eq('by source', j->'by_source'->0->>'source', 'acme') from r;
 select pg_temp.eq('top revenue provider', j->'by_provider'->0->>'provider_id', 'medichecks') from r;
 reset role;
 
@@ -232,16 +277,16 @@ insert into public.affiliate_conversions (provider_id, network_reference, status
 values ('lola-health', 'AW9', 'pending', 3, '2026-10-06T10:00:00Z', 'csv'),
        ('randox', 'AW9', 'confirmed', 5, '2026-06-01T10:00:00Z', 'csv');
 set role service_role;
-select public.os_upsert_network_conversions('awin', $j$[
-  {"provider_id":"awin-999","network_reference":"AW9","status":"pending","commission_gbp":"3","converted_at":"2026-10-06T09:00:00Z"}
+select public.os_upsert_network_conversions('acme', $j$[
+  {"provider_id":"acme-999","network_reference":"AW9","status":"pending","commission_gbp":"3","converted_at":"2026-10-06T09:00:00Z"}
 ]$j$);
-select pg_temp.eq('remap summary', public.os_upsert_network_conversions('awin', $j$[
+select pg_temp.eq('remap summary', public.os_upsert_network_conversions('acme', $j$[
   {"provider_id":"goodbody-clinic","network_reference":"AW9","status":"confirmed","commission_gbp":"3","converted_at":"2026-10-06T09:00:00Z"},
-  {"provider_id":"awin-999","network_reference":"AW9","status":"pending","commission_gbp":"3","converted_at":"2026-10-06T08:00:00Z"}
+  {"provider_id":"acme-999","network_reference":"AW9","status":"pending","commission_gbp":"3","converted_at":"2026-10-06T08:00:00Z"}
 ]$j$), '{"received": 2, "upserted": 1, "matched": 0, "rejected": 1}'::jsonb);
 reset role;
-select pg_temp.eq('placeholder row removed', (select count(*) from public.affiliate_conversions where provider_id = 'awin-999'), 0::bigint);
-select pg_temp.eq('remapped row kept once', (select string_agg(provider_id || '/' || source || '/' || status, ',' order by source) from public.affiliate_conversions where network_reference = 'AW9'), 'goodbody-clinic/awin/confirmed,randox/csv/confirmed');
+select pg_temp.eq('placeholder row removed', (select count(*) from public.affiliate_conversions where provider_id = 'acme-999'), 0::bigint);
+select pg_temp.eq('remapped row kept once', (select string_agg(provider_id || '/' || source || '/' || status, ',' order by source) from public.affiliate_conversions where network_reference = 'AW9'), 'goodbody-clinic/acme/confirmed,randox/csv/confirmed');
 
 -- ---------- click carried from a moved copy (20261011150000) ----------
 -- A stale copy removed by the upsert hands its click to the replacement row
@@ -284,7 +329,7 @@ insert into public.affiliate_conversions (provider_id, network_reference, status
   ('lola-health', 'CARRY-E2', 'pending', '2026-10-04 12:00:00Z', 'csv', '0e000000-0000-4000-8000-000000000002'),
   -- (f) F1: an unmapped-advertiser copy three hours early holding the lower
   -- click id, and a CSV copy one hour late; the closer copy wins.
-  ('awin-555', 'CARRY-F1', 'pending', '2026-10-06 09:00Z', 'awin', '0f000000-0000-4000-8000-000000000001'),
+  ('acme-555', 'CARRY-F1', 'pending', '2026-10-06 09:00Z', 'acme', '0f000000-0000-4000-8000-000000000001'),
   ('lola-health', 'CARRY-F1', 'pending', '2026-10-06 13:00Z', 'csv', '0f000000-0000-4000-8000-000000000002'),
   -- F2: two copies an hour either side; the tie goes to the lower click id,
   -- which is inserted second so physical order cannot decide it.
@@ -335,16 +380,16 @@ $$;
 set role service_role;
 -- (c) setup: the first sync files the sale under the unmapped advertiser with
 -- its click; the advertiser is then mapped to randox (batch c).
-select pg_temp.eq('carry: unmapped advertiser stored with its click', public.os_upsert_network_conversions('awin', $j$[
-  {"provider_id":"awin-12345","network_reference":"CARRY-C","status":"pending","converted_at":"2026-10-07T09:00:00Z","click_ref":"0c000000-0000-4000-8000-000000000001"}
+select pg_temp.eq('carry: unmapped advertiser stored with its click', public.os_upsert_network_conversions('acme', $j$[
+  {"provider_id":"acme-12345","network_reference":"CARRY-C","status":"pending","converted_at":"2026-10-07T09:00:00Z","click_ref":"0c000000-0000-4000-8000-000000000001"}
 ]$j$), '{"received": 1, "upserted": 1, "matched": 1, "rejected": 0}'::jsonb);
 -- (h) setup: H1 is already synced with its own click, H2 without one.
-select pg_temp.eq('carry: rows to update stored', public.os_upsert_network_conversions('awin', $j$[
+select pg_temp.eq('carry: rows to update stored', public.os_upsert_network_conversions('acme', $j$[
   {"provider_id":"goodbody-clinic","network_reference":"CARRY-H1","status":"pending","converted_at":"2026-10-06T12:00:00Z","click_ref":"1a000000-0000-4000-8000-000000000001"},
   {"provider_id":"goodbody-clinic","network_reference":"CARRY-H2","status":"pending","converted_at":"2026-10-06T12:00:00Z"}
 ]$j$), '{"received": 2, "upserted": 2, "matched": 1, "rejected": 0}'::jsonb);
 -- (i) setup: already synced with one of our clicks; the next sync reports another.
-select pg_temp.eq('carry: (i) row stored with a click', public.os_upsert_network_conversions('awin', $j$[
+select pg_temp.eq('carry: (i) row stored with a click', public.os_upsert_network_conversions('acme', $j$[
   {"provider_id":"goodbody-clinic","network_reference":"CARRY-I","status":"pending","converted_at":"2026-10-06T12:00:00Z","click_ref":"1b000000-0000-4000-8000-000000000001"}
 ]$j$), '{"received": 1, "upserted": 1, "matched": 1, "rejected": 0}'::jsonb);
 reset role;
@@ -355,55 +400,55 @@ insert into public.affiliate_conversions (provider_id, network_reference, status
   ('lola-health', 'CARRY-H2', 'pending', '2026-10-06 10:00Z', 'csv', '1a000000-0000-4000-8000-000000000003');
 
 set role service_role;
-select pg_temp.eq('carry: first run summary ' || name, public.os_upsert_network_conversions('awin', rows), want)
+select pg_temp.eq('carry: first run summary ' || name, public.os_upsert_network_conversions('acme', rows), want)
 from carry_batch order by name;
 reset role;
 
--- (a) the CSV copy's click moves onto the Awin row and counts as matched
+-- (a) the CSV copy's click moves onto the network row and counts as matched
 select pg_temp.eq('carry: (a) CSV click carried, CSV copy removed', pg_temp.carry_rows('CARRY-A'),
-  'goodbody-clinic/awin/0a000000-0000-4000-8000-000000000001');
+  'goodbody-clinic/acme/0a000000-0000-4000-8000-000000000001');
 -- (b) the incoming row's own click wins; a click_ref that is not one of our
 -- clicks is no click at all, so the copy's click is carried
 select pg_temp.eq('carry: (b) own click_ref beats the carried click', pg_temp.carry_rows('CARRY-B1'),
-  'goodbody-clinic/awin/0b000000-0000-4000-8000-000000000001');
+  'goodbody-clinic/acme/0b000000-0000-4000-8000-000000000001');
 select pg_temp.eq('carry: (b) unknown click_ref falls back to the carried click', pg_temp.carry_rows('CARRY-B2'),
-  'goodbody-clinic/awin/0b000000-0000-4000-8000-000000000002');
+  'goodbody-clinic/acme/0b000000-0000-4000-8000-000000000002');
 -- (c) remapped advertiser keeps its click under the mapped provider
 select pg_temp.eq('carry: (c) remap keeps the click', pg_temp.carry_rows('CARRY-C'),
-  'randox/awin/0c000000-0000-4000-8000-000000000001');
+  'randox/acme/0c000000-0000-4000-8000-000000000001');
 -- (d) nothing to carry
 select pg_temp.eq('carry: (d) copy without a click leaves none', pg_temp.carry_rows('CARRY-D'),
-  'goodbody-clinic/awin/-');
+  'goodbody-clinic/acme/-');
 -- (e) one second outside the window: not moved, keeps its own click, gives
 -- none away; exactly on the boundary: moved, click carried
 select pg_temp.eq('carry: (e) copy outside two days stays with its click', pg_temp.carry_rows('CARRY-E1'),
-  'goodbody-clinic/awin/-,lola-health/csv/0e000000-0000-4000-8000-000000000001');
+  'goodbody-clinic/acme/-,lola-health/csv/0e000000-0000-4000-8000-000000000001');
 select pg_temp.eq('carry: (e) copy at exactly two days moves its click', pg_temp.carry_rows('CARRY-E2'),
-  'goodbody-clinic/awin/0e000000-0000-4000-8000-000000000002');
+  'goodbody-clinic/acme/0e000000-0000-4000-8000-000000000002');
 -- (f) closest copy in time wins; on a tie, the lower click id
 select pg_temp.eq('carry: (f) closest copy wins', pg_temp.carry_rows('CARRY-F1'),
-  'goodbody-clinic/awin/0f000000-0000-4000-8000-000000000002');
+  'goodbody-clinic/acme/0f000000-0000-4000-8000-000000000002');
 select pg_temp.eq('carry: (f) tie goes to the lower click id', pg_temp.carry_rows('CARRY-F2'),
-  'goodbody-clinic/awin/0f000000-0000-4000-8000-000000000003');
+  'goodbody-clinic/acme/0f000000-0000-4000-8000-000000000003');
 -- (h) a click already stored on the row is never replaced by a carried one;
 -- an empty one is filled
 select pg_temp.eq('carry: (h) stored click beats the carried click', pg_temp.carry_rows('CARRY-H1'),
-  'goodbody-clinic/awin/1a000000-0000-4000-8000-000000000001');
+  'goodbody-clinic/acme/1a000000-0000-4000-8000-000000000001');
 select pg_temp.eq('carry: (h) empty stored click is filled', pg_temp.carry_rows('CARRY-H2'),
-  'goodbody-clinic/awin/1a000000-0000-4000-8000-000000000003');
+  'goodbody-clinic/acme/1a000000-0000-4000-8000-000000000003');
 -- (i) the incoming row's own click replaces a click already stored on the row
 select pg_temp.eq('carry: (i) own click_ref beats a stored click', pg_temp.carry_rows('CARRY-I'),
-  'goodbody-clinic/awin/1b000000-0000-4000-8000-000000000002');
+  'goodbody-clinic/acme/1b000000-0000-4000-8000-000000000002');
 -- (j) copies without a click are skipped when choosing the closest copy
 select pg_temp.eq('carry: (j) closest copy with a click wins', pg_temp.carry_rows('CARRY-J'),
-  'goodbody-clinic/awin/1c000000-0000-4000-8000-000000000001');
+  'goodbody-clinic/acme/1c000000-0000-4000-8000-000000000001');
 
 -- (g) rerunning every batch returns the same summary and changes no row
 create temp table carry_before as
   select network_reference, provider_id, source, status, click_id, converted_at
   from public.affiliate_conversions where network_reference like 'CARRY-%';
 set role service_role;
-select pg_temp.eq('carry: (g) rerun summary ' || name, public.os_upsert_network_conversions('awin', rows), want)
+select pg_temp.eq('carry: (g) rerun summary ' || name, public.os_upsert_network_conversions('acme', rows), want)
 from carry_batch order by name;
 reset role;
 select pg_temp.eq('carry: (g) rerun changes no row', (

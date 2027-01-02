@@ -83,7 +83,7 @@ describe("claims about consumer and advertising law", () => {
   });
 
   it("give the shared words in llms.txt and to the assistant", () => {
-    const llms = readFileSync("public/llms.txt", "utf8");
+    const llms = readFileSync("src/discovery/llms.txt", "utf8");
     expect(llms).toContain(CONSUMER_GUIDANCE_AIM);
     expect(llms).toContain(ADVERTISING_AIM);
     expect(ASSISTANT_INSTRUCTIONS).toContain(CONSUMER_GUIDANCE_AIM);

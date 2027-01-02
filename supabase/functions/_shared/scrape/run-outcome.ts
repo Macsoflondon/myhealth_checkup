@@ -7,10 +7,14 @@
 //    tests, not failures, and the run is still a "success";
 //  - when more than three pages, and more than a quarter, are gone the provider
 //    has probably changed its addresses: the run is "partial";
+//  - a product page that states no price has answered too: the provider is not
+//    selling that test now. The same limit holds: when many pages lose their
+//    price at once, our reading is in doubt and the run is "partial";
 //  - any other page that gave nothing makes the run "partial" and is named;
 //  - a run that could not read its source, or read no page, is an "error".
 //
-// Imports nothing, so Deno and Vitest both load it.
+// Imports nothing from Deno, npm or esm.sh, so Vitest can load it too.
+import { PRICES_HELD } from "./listing-rules.ts";
 
 export type RunStatus = "success" | "partial" | "error";
 
@@ -19,6 +23,9 @@ export interface RunProblem {
   url?: string;
   test?: string;
 }
+
+/** Stands where an HTTP status would: robots.txt closes this address to us. */
+export const ROBOTS_REFUSED = -1;
 
 const MAX_PROBLEMS = 50;
 const MESSAGE_LENGTH = 300;
@@ -29,13 +36,18 @@ const GONE_LIMIT = 0.25;
 
 /** What happens to a listed test whose page is gone, for the review items. */
 export const HIDDEN_LATER =
-  "The listing is hidden after 72 hours, as long as most of the provider's pages still answer.";
+  "The listing is hidden after 72 hours, once a full round of syncs has read the provider's pages.";
+/** The same for a test the provider shows without a price. */
+export const NO_PRICE = `The provider shows this test without a price. ${HIDDEN_LATER}`;
 
 export class RunOutcome {
   private readonly problems: RunProblem[] = [];
+  /** Why the run held its prices back, when it did. */
+  private held: RunProblem[] = [];
   private problemCount = 0;
   private readCount = 0;
   private goneCount = 0;
+  private unpricedCount = 0;
   private unreadCount = 0;
   private sourceFailed = false;
 
@@ -49,6 +61,11 @@ export class RunOutcome {
     this.goneCount++;
   }
 
+  /** The provider shows the test and states no price for it. */
+  unpriced(): void {
+    this.unpricedCount++;
+  }
+
   /** A page or product that should have been read was not. */
   unread(problem: RunProblem): void {
     this.unreadCount++;
@@ -58,11 +75,14 @@ export class RunOutcome {
   /** Something else went wrong, such as a refused write. */
   problem(problem: RunProblem): void {
     this.problemCount++;
-    if (this.problems.length < MAX_PROBLEMS)
-      this.problems.push({
-        ...problem,
-        message: problem.message.slice(0, MESSAGE_LENGTH),
-      });
+    const kept = {
+      ...problem,
+      message: problem.message.slice(0, MESSAGE_LENGTH),
+    };
+    // Why no price was written comes first, however many pages failed before
+    // it: past the limit it would be dropped, and the run would look ordinary.
+    if (kept.message.includes(PRICES_HELD)) this.held = [kept];
+    else if (this.problems.length < MAX_PROBLEMS) this.problems.push(kept);
   }
 
   /** The feed, sitemap or stored catalogue could not be read at all. */
@@ -71,29 +91,49 @@ export class RunOutcome {
     this.problem({ message });
   }
 
-  /** Said once, when too many pages are gone to believe each was removed. */
-  private get goneProblem(): RunProblem | null {
-    const asked = this.readCount + this.goneCount + this.unreadCount;
-    return this.goneCount > Math.max(FEW_GONE, asked * GONE_LIMIT)
-      ? {
-          message: `${this.goneCount} of ${asked} pages no longer exist, so the provider may have changed its addresses`,
-        }
-      : null;
+  private get asked(): number {
+    return (
+      this.readCount + this.goneCount + this.unpricedCount + this.unreadCount
+    );
+  }
+
+  /** Said once each, when there are too many to believe every one. */
+  private get doubts(): RunProblem[] {
+    const { asked } = this;
+    const many = (count: number) =>
+      count > Math.max(FEW_GONE, asked * GONE_LIMIT);
+    return [
+      ...(many(this.goneCount)
+        ? [
+            {
+              message: `${this.goneCount} of ${asked} pages no longer exist, so the provider may have changed its addresses`,
+            },
+          ]
+        : []),
+      ...(many(this.unpricedCount)
+        ? [
+            {
+              message: `${this.unpricedCount} of ${asked} tests show no price, so the provider may have changed its pages`,
+            },
+          ]
+        : []),
+    ];
   }
 
   get status(): RunStatus {
     if (this.sourceFailed) return "error";
-    if (this.readCount === 0 && this.goneCount + this.unreadCount > 0)
-      return "error";
-    return this.problemCount > 0 || this.goneProblem ? "partial" : "success";
+    if (this.readCount === 0 && this.asked > 0) return "error";
+    return this.problemCount > 0 || this.doubts.length > 0
+      ? "partial"
+      : "success";
   }
 
   /** For scrape_runs.errors: at most 50, the count is in the metadata. */
   get errors(): RunProblem[] {
-    const { goneProblem } = this;
-    return (
-      goneProblem ? [goneProblem, ...this.problems] : [...this.problems]
-    ).slice(0, MAX_PROBLEMS);
+    return [...this.held, ...this.doubts, ...this.problems].slice(
+      0,
+      MAX_PROBLEMS,
+    );
   }
 
   /** Merge into scrape_runs.metadata. */
@@ -101,13 +141,18 @@ export class RunOutcome {
     pages_read: number;
     pages_gone: number;
     pages_unread: number;
+    /** Left out when there is none. */
+    pages_without_price?: number;
     problem_count: number;
   } {
     return {
       pages_read: this.readCount,
       pages_gone: this.goneCount,
       pages_unread: this.unreadCount,
-      problem_count: this.problemCount + (this.goneProblem ? 1 : 0),
+      ...(this.unpricedCount > 0
+        ? { pages_without_price: this.unpricedCount }
+        : {}),
+      problem_count: this.problemCount + this.doubts.length,
     };
   }
 }
@@ -136,9 +181,19 @@ export function runAnswer(
   };
 }
 
-/** Why a page counts as unread, in plain words. */
+/**
+ * Why a page counts as unread, in plain words: this text reaches the owner's
+ * alert email. The code the site answered is in the function log.
+ */
 export function unreadReason(status: number): string {
-  return status === 0
-    ? "the page did not answer"
-    : `the page answered HTTP ${status}`;
+  if (status === ROBOTS_REFUSED)
+    return "the provider's robots.txt asks automated readers not to open it";
+  if (status === 0) return "the page did not answer";
+  if (status === 401 || status === 403)
+    return "the provider refused to show us the page";
+  if (status === 404 || status === 410) return "the page does not exist";
+  if (status === 429) return "the provider asked us to slow down";
+  return status >= 500
+    ? "the provider's site had a fault"
+    : "the page could not be opened";
 }

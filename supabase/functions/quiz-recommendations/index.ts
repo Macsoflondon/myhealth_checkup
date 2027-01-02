@@ -1,7 +1,8 @@
-// Retired 2026-12-31. It answered a health quiz with test suggestions written by Gemini.
-// The test finder (ai-human-context) replaced it; no page, job or function
-// called it, and it stayed open to anyone without a sign-in.
-// It answers 410, calls no AI service and reads or writes nothing.
+// Retired 2026-12-31. No page, job or other function called this. It sent a
+// signed-in caller's answers to an AI model with no limit on use and passed
+// the model's own prices and health advice back unchecked. The test finder
+// (ai-human-context) does the job: it suggests listed tests only, and checks
+// every word. This answers 410, reads nothing and makes no request.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -14,7 +15,8 @@ Deno.serve((req) => {
     return new Response("ok", { headers: corsHeaders });
   return new Response(
     JSON.stringify({
-      error: "Retired 2026-12-31. The test finder answers quiz questions now.",
+      error:
+        "Retired 2026-12-31. The test finder suggests tests from the listed catalogue.",
     }),
     {
       status: 410,

@@ -7,9 +7,7 @@ import {
 } from "@/lib/seo/route-head";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { buildBreadcrumbSchema } from "@/lib/seo/structured-data";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const BiomarkerGuidePage = lazy(() => import("@/pages/BiomarkerGuidePage"));
+import BiomarkerGuidePage from "@/pages/BiomarkerGuidePage";
 
 const SITE_URL = "https://myhealthcheckup.co.uk";
 

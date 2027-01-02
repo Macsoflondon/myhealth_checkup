@@ -1,8 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
-import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { Resend } from "https://esm.sh/resend@2.0.0";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  BRAND_SENDER_NAME,
+  sendEmail,
+  SUPPORT_ADDRESS,
+} from "../_shared/email.ts";
 import { getErrorMessage } from "../_shared/errors.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+
+/** How long one of our own functions may work: the platform ends it then. */
+const FUNCTION_TIMEOUT_MS = 150_000;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -52,6 +62,7 @@ async function sendSlackNotification(text: string, blocks?: unknown) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(blocks ? { text, blocks } : { text }),
+      signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
     console.error("Slack notify error:", getErrorMessage(err));
@@ -112,7 +123,7 @@ function escapeHtml(value: unknown): string {
 }
 
 async function sendAdminNotification(
-  supabase: ReturnType<typeof createClient>,
+  supabase: SupabaseClient,
   subject: string,
   htmlContent: string,
 ) {
@@ -142,7 +153,7 @@ async function sendAdminNotification(
       authData?.users
         ?.filter((u: { id: string }) => adminUserIds.includes(u.id))
         ?.map((u: { email?: string | null }) => u.email)
-        ?.filter(Boolean) || [];
+        ?.filter((email): email is string => Boolean(email)) || [];
 
     if (adminEmails.length === 0) {
       console.log("No admin emails found");
@@ -151,20 +162,20 @@ async function sendAdminNotification(
 
     console.log(`Sending notification to ${adminEmails.length} admin(s)`);
 
-    const resend = new Resend(resendApiKey);
+    const result = await sendEmail(
+      { to: adminEmails, subject, html: htmlContent },
+      {
+        apiKey: resendApiKey,
+        from: SUPPORT_ADDRESS,
+        fromName: BRAND_SENDER_NAME,
+      },
+    );
 
-    const { error: emailError } = await resend.emails.send({
-      from: "YourHealth Checkup <notifications@resend.dev>",
-      to: adminEmails,
-      subject: subject,
-      html: htmlContent,
-    });
-
-    if (emailError) {
-      console.error("Error sending email:", emailError);
-    } else {
-      console.log("Admin notification sent successfully");
-    }
+    if (result.error) console.error("Error sending email:", result.error);
+    if (result.outcome === "sent")
+      console.log(
+        `Admin notification sent to ${result.accepted} of ${adminEmails.length}`,
+      );
   } catch (error) {
     console.error("Error in sendAdminNotification:", getErrorMessage(error));
   }
@@ -319,12 +330,20 @@ async function runBatch(
           body: JSON.stringify(
             scraper.apify ? { provider_id: scraper.id } : { replace: true },
           ),
+          signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
         },
       );
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`HTTP ${response.status}: ${errorText}`);
+        console.error(
+          `[${runId}] ${scraper.id} answered:`,
+          (await response.text()).slice(0, 500),
+        );
+        return {
+          provider: scraper.id,
+          success: false,
+          message: `The price function answered with an error (HTTP ${response.status}).`,
+        };
       }
 
       const data = await response.json();
@@ -348,7 +367,7 @@ async function runBatch(
       return {
         provider: scraper.id,
         success: false,
-        message: getErrorMessage(error),
+        message: "The price function gave no answer that could be read.",
       };
     }
   }
@@ -380,6 +399,7 @@ async function runBatch(
             Authorization: `Bearer ${supabaseServiceKey}`,
           },
           body: JSON.stringify({}),
+          signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
         },
       );
       console.log(`[${runId}] scrape-popular-tests status: ${popRes.status}`);
@@ -412,6 +432,7 @@ async function runBatch(
             Authorization: `Bearer ${supabaseServiceKey}`,
           },
           body: JSON.stringify({}),
+          signal: AbortSignal.timeout(FUNCTION_TIMEOUT_MS),
         },
       );
       const auditBody = await auditRes.json().catch(() => ({}));
@@ -454,7 +475,10 @@ async function runBatch(
   }
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }

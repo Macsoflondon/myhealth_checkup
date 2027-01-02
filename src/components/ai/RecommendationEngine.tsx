@@ -19,13 +19,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { DATABASE_REGION } from "@/lib/function-region";
 import { toast } from "sonner";
 import { logger } from "@/lib/logger";
-import { analytics } from "@/lib/analytics";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { useResolvedRecommendations } from "@/hooks/queries/useResolvedRecommendations";
 import { priceHeadline } from "@/lib/collection-routes";
 import { PERSONAL_HEALTH_RECORDS_ENABLED } from "@/lib/personal-health-records";
-import { AiConsent, useAiConsent } from "./ai-consent";
-import { AiNotice } from "./ai-notice";
+import { useAiConsent } from "@/hooks/use-ai-consent";
+import { AiConsentRequiredError } from "@/lib/ai/ai-consent";
+import { invokeAiTool } from "@/lib/ai/invoke-ai-tool";
+import { AiConsentBox, AiConsentReason } from "./ai-consent-box";
 
 interface QueryHistoryItem {
   id?: string;
@@ -134,7 +136,10 @@ export const RecommendationResults = ({
   const { data: resolved } = useResolvedRecommendations(
     result.recommendedTests,
   );
+  const { isSoldOut } = useSoldOutTests();
   const [lowest] = (resolved ?? [])
+    // "From" is a price someone can pay today.
+    .filter((test) => !isSoldOut(test?.id))
     .flatMap((test) => {
       const { amount, label } = test ? priceHeadline(test) : { amount: null };
       return amount == null ? [] : [{ amount, label }];
@@ -262,10 +267,11 @@ const RecommendationEngine = ({
     initialResult,
   );
   const [isLoading, setIsLoading] = useState(false);
-  const aiConsent = useAiConsent();
   const [user, setUser] = useState<User | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [queryHistory, setQueryHistory] = useState<QueryHistoryItem[]>([]);
+
+  const consent = useAiConsent("anthropic");
 
   const showDemographics = symptoms.trim().length >= 3;
 
@@ -320,29 +326,17 @@ const RecommendationEngine = ({
   };
 
   const generateRecommendations = async () => {
+    if (isLoading || !consent.maySend()) return;
     if (!symptoms.trim()) {
       toast.error("Please enter your symptoms or health goals");
       return;
     }
-    if (!aiConsent.granted()) return;
 
     setIsLoading(true);
     setAnalysisResult(null);
 
-    const authenticated = !!user;
-    const startedAt = performance.now();
-
-    analytics.recommendationAttempt({
-      surface,
-      query_length: symptoms.trim().length,
-      has_age: !!age,
-      has_gender: !!gender,
-      has_method_preference: !!methodPreference,
-      authenticated,
-    });
-
     try {
-      const { data, error } = await supabase.functions.invoke(
+      const { data, error } = await invokeAiTool<AIAnalysisResult>(
         "ai-human-context",
         {
           body: {
@@ -360,35 +354,16 @@ const RecommendationEngine = ({
       }
 
       setAnalysisResult(data);
-      analytics.recommendationSuccess({
-        surface,
-        latency_ms: Math.round(performance.now() - startedAt),
-        recommendations_count: Array.isArray(data?.recommendedTests)
-          ? data.recommendedTests.length
-          : 0,
-        authenticated,
-      });
       if (PERSONAL_HEALTH_RECORDS_ENABLED && user) {
-        toast.success("Recommendation saved to your account");
+        toast.success("Saved to your account");
         loadQueryHistory(user.id);
       }
     } catch (error) {
-      const err = error as {
-        message?: string;
-        status?: number;
-        context?: { status?: number };
-      };
-      const failureReason = err?.message || "unknown_error";
-      const statusCode = err?.status ?? err?.context?.status ?? null;
-
+      if (error instanceof AiConsentRequiredError) {
+        toast.error(error.message);
+        return;
+      }
       logger.error("Error getting AI recommendations:", error);
-      analytics.recommendationFailure({
-        surface,
-        latency_ms: Math.round(performance.now() - startedAt),
-        failure_reason: failureReason.slice(0, 200),
-        status_code: statusCode,
-        authenticated,
-      });
       toast.error("Unable to generate recommendations. Please try again.");
       setAnalysisResult({
         medicalDisclaimer:
@@ -453,9 +428,8 @@ const RecommendationEngine = ({
         <Alert className="mb-6 border-primary/20 bg-primary/5">
           <Shield className="h-4 w-4 text-primary" />
           <AlertDescription>
-            <strong>Your data is protected:</strong> All health queries are
-            securely stored and encrypted. Only you can access your data. You
-            can delete your queries anytime.
+            <strong>Saved to your account:</strong> we keep each question you
+            ask here so you can open it again.
           </AlertDescription>
         </Alert>
       )}
@@ -473,14 +447,13 @@ const RecommendationEngine = ({
         <Alert className="mb-6 border-primary/20 bg-primary/5">
           <Shield className="h-4 w-4 text-primary" />
           <AlertDescription className="text-foreground">
-            <strong>Sign in to save your recommendations:</strong> Create an
-            account to securely store your health queries and access them
-            anytime.{" "}
+            <strong>Keep your questions:</strong> with an account you can open
+            the questions you asked here again.{" "}
             <a
               href="/auth"
               className="underline font-medium text-primary hover:text-primary/80"
             >
-              Sign in now
+              Sign in
             </a>
           </AlertDescription>
         </Alert>
@@ -491,7 +464,7 @@ const RecommendationEngine = ({
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold flex items-center gap-2">
               <History className="h-5 w-5 text-primary" />
-              Your Recent Queries
+              Your recent questions
             </h3>
             <Button
               variant="ghost"
@@ -519,7 +492,9 @@ const RecommendationEngine = ({
                     </p>
                     <p className="text-xs text-muted-foreground">
                       {query.created_at &&
-                        new Date(query.created_at).toLocaleDateString()}{" "}
+                        new Date(query.created_at).toLocaleDateString("en-GB", {
+                          timeZone: "Europe/London",
+                        })}{" "}
                       •{query.age && ` Age: ${query.age}`}
                       {query.gender && ` • ${query.gender}`}
                     </p>
@@ -549,7 +524,6 @@ const RecommendationEngine = ({
             maxLength={2400}
             aria-describedby="wellness-goals-notice"
           />
-          <AiNotice id="wellness-goals-notice" className="mt-1" />
           <p className="text-xs text-muted-foreground mt-1">
             If you have symptoms or a medical concern, please speak to your GP.
           </p>
@@ -597,17 +571,17 @@ const RecommendationEngine = ({
           </div>
         )}
 
-        <AiConsent
+        <AiConsentBox
+          consent={consent}
+          id="wellness-goals-notice"
           className="mb-4"
-          what="what I enter here"
-          why="to suggest tests"
-          {...aiConsent.field}
         />
-
+        <AiConsentReason consent={consent} className="mb-2" />
         <Button
           onClick={generateRecommendations}
-          disabled={isLoading || !symptoms.trim()}
-          className="w-full"
+          aria-disabled={isLoading || !symptoms.trim() || undefined}
+          {...consent.sendProps}
+          className="w-full aria-disabled:opacity-60"
         >
           {isLoading ? (
             <>

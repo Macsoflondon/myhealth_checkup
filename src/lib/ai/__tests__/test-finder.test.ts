@@ -10,8 +10,11 @@ import {
   supportResponse,
   type FinderRequest,
 } from "../../../../supabase/functions/ai-human-context/finder";
+import { PROVIDER_NAMES } from "@/constants/provider-names";
 import {
   matchTests,
+  namesNoOtherProvider,
+  namesOnlyGivenTests,
   namesOnlyListedMarkers,
   type CatalogueTest,
 } from "../../../../supabase/functions/_shared/test-match";
@@ -164,6 +167,88 @@ describe("Claude's answer", () => {
     expect(namesOnlyListedMarkers("Shows cortisol", [], ["cortisol"])).toBe(
       true,
     );
+  });
+
+  it("loses words that name a test or a marker it was not given", () => {
+    const fatigue = CATALOGUE[1] as CatalogueTest;
+    for (const text of [
+      "The Fatigue Check measures ferritin and active B12.",
+      "This test measures ferritin. It is sold in the UK.",
+      "It measures ferritin, which shows your iron stores.",
+    ])
+      expect(namesOnlyGivenTests(text, [fatigue]), text).toBe(true);
+    for (const text of [
+      "The Advanced Thyroid Blood Test suits you.",
+      "The Fatigue Check Gold Panel measures ferritin.",
+      "It also lists IGF-1 and ferritin.",
+      "NT-proBNP and ferritin are in this test.",
+      "It covers CA125.",
+    ])
+      expect(namesOnlyGivenTests(text, [fatigue]), text).toBe(false);
+    const answer = read({
+      summary: "You feel tired. The Total Wellness Panel measures ferritin.",
+      tests: [
+        {
+          ref: refOf("Fatigue Check"),
+          reason: "Ask for the Premium Iron Profile, which lists ferritin.",
+        },
+      ],
+    });
+    const shown = JSON.stringify(finderResponse(REQUEST, matches, answer));
+    expect(answer?.replaced).toBe(2);
+    expect(shown).not.toMatch(/Wellness Panel|Premium Iron/);
+  });
+
+  it("loses words that name another provider, a rarer marker, a price or a result time", () => {
+    const catalogue = [
+      ...CATALOGUE,
+      row("zeta", "Gut Check", 70, ["Zonulin", "Homocysteine", "Protein"]),
+    ];
+    const reasonFor = (reason: string) =>
+      readFinderAnswer(
+        shortlist,
+        catalogue,
+      )({
+        summary: "You told us you feel tired. These tests measure ferritin.",
+        tests: [{ ref: refOf("Fatigue Check"), reason }],
+      })?.picks[0]?.reason;
+    for (const reason of [
+      "It measures ferritin, a protein that stores iron.",
+      "Beta sells this test, and it measures ferritin.",
+      "This test from Beta measures ferritin and vitamin B12.",
+    ])
+      expect(reasonFor(reason), reason).toBe(reason);
+    for (const reason of [
+      "Randox sells a test that also measures ferritin.",
+      "It measures ferritin, and Medichecks sells a similar one.",
+      "It measures ferritin, as the one from Superhealth does.",
+      "It measures ferritin and zonulin, found in the gut.",
+      "It measures ferritin and homocysteine.",
+      "It measures ferritin and costs forty nine quid.",
+      "It measures ferritin. Read more at shop.co.uk today.",
+      "It measures ferritin. Results arrive in two days.",
+    ])
+      expect(reasonFor(reason), reason).toBeNull();
+  });
+
+  it("knows every listed provider, even as the first word of a sentence", () => {
+    for (const name of Object.values(PROVIDER_NAMES))
+      expect(namesNoOtherProvider(`${name} sells it.`), name).toBe(false);
+  });
+
+  it("never shows a promise about an outcome", () => {
+    for (const reason of [
+      "Measuring ferritin will tell you what is wrong.",
+      "It measures ferritin and gives you peace of mind.",
+      "It measures ferritin, so you will feel better soon.",
+      "It measures ferritin and guarantees an answer.",
+    ]) {
+      const answer = read({
+        summary: "You told us you feel tired. These tests measure ferritin.",
+        tests: [{ ref: refOf("Fatigue Check"), reason }],
+      });
+      expect(answer?.picks[0]?.reason, reason).toBeNull();
+    }
   });
 
   it("loses a summary that claims a marker no chosen test lists", () => {

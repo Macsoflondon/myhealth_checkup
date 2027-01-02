@@ -1,4 +1,4 @@
-import { test, expect, Page } from "@playwright/test";
+import { test, expect, Page } from "./helpers/test";
 
 /**
  * End-to-end: open a category dropdown (desktop hover or mobile drawer),
@@ -85,10 +85,12 @@ test.describe("Subcategory navigation", () => {
       const pill = page
         .getByRole("link", { name: fx.parentLabel, exact: true })
         .first();
-      // Desktop dropdown entries are exposed as menu items (role="menuitem").
+      // The panel is named after its category. A link in it is found by the
+      // address it leads to, because a picture card's words differ from the
+      // page's heading.
       const subLink = page
-        .getByRole("menuitem", { name: fx.subLabel, exact: true })
-        .first();
+        .getByLabel(/ subcategories$/)
+        .locator(`a[href="${fx.parentPath}?subcategory=${fx.subSlug}"]`);
       // Hovering before hydration does nothing, so retry until the panel opens.
       await expect(async () => {
         await page.mouse.move(0, 0);

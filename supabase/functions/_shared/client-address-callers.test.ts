@@ -48,7 +48,7 @@ for (const caller of callers) {
         const url = new URL(
           input instanceof Request ? input.url : String(input),
         );
-        const counter = url.pathname.endsWith("/rpc/rate_limit_hit");
+        const counter = /\/rpc\/rate_limit_(hit|add)$/.test(url.pathname);
         assertEquals(
           init?.method === "POST" && !counter,
           false,
@@ -91,6 +91,34 @@ for (const caller of callers) {
           keys.some((key) => /192\.0\.2|203\.0\.113/.test(key)),
           false,
         );
+
+        // One home IPv6 connection holds 2^64 addresses. It is one caller,
+        // whichever of them it uses, and its neighbour is another.
+        keys.length = 0;
+        for (const address of [
+          "2001:db8:1:2::1",
+          "2001:db8:1:2:dead:beef:0:1",
+          "2001:db8:1:3::1",
+        ]) {
+          const response = await caller.handler(
+            new Request(`https://test.local/${caller.name}`, {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                "cf-connecting-ip": address,
+              },
+              body: JSON.stringify(caller.body),
+            }),
+          );
+          assertEquals(response.status, 429);
+          await response.text();
+        }
+        const home = await hmacHex("test-only-key", "2001:db8:1:2::/64");
+        assertEquals(keys, [
+          home,
+          home,
+          await hmacHex("test-only-key", "2001:db8:1:3::/64"),
+        ]);
       } finally {
         globalThis.fetch = originalFetch;
         if (originalUrl === undefined) Deno.env.delete("SUPABASE_URL");

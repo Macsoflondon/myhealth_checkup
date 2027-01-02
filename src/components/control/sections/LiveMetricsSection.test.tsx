@@ -8,6 +8,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: { rpc: api.rpc },
 }));
 
+import { CALL_LOG_HINT } from "@/lib/admin/function-call-logs";
 import LiveMetricsSection from "./LiveMetricsSection";
 
 const metrics = (measured_at: string, provider_clicks: number) => ({
@@ -45,6 +46,15 @@ describe("Live metrics tab", () => {
     await pass(10);
     expect(screen.getByText("13:00:00")).toBeInTheDocument();
     expect(screen.getByText("3")).toBeInTheDocument();
+    // The database counts by the rule of the Clicks section (20270102174401).
+    expect(
+      screen.getByText("Automated clicks and page sweeps left out"),
+    ).toBeInTheDocument();
+    // A visitor's limit and the limit for everybody both count one request.
+    expect(screen.getByText(/count towards several limits/)).toBeTruthy();
+    expect(screen.queryByText(/callers?$/)).toBeNull();
+    // The failures tile says how many functions it can speak for.
+    expect(screen.getByText(CALL_LOG_HINT)).toBeInTheDocument();
     await pass(30_010);
     expect(api.rpc).toHaveBeenCalledTimes(2);
     expect(screen.getByText("13:00:30")).toBeInTheDocument();

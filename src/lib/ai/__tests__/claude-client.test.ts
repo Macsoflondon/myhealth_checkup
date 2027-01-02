@@ -9,6 +9,7 @@ import {
   CLAUDE_SONNET,
   resolveClaudeAccess,
   routedModel,
+  visitorClaudeAccess,
   type ClaudeJsonRequest,
 } from "../../../../supabase/functions/_shared/claude";
 
@@ -110,6 +111,17 @@ describe("Claude access", () => {
       ),
     ).toMatchObject({ route: "gateway", apiKey: "lov" });
     expect(resolveClaudeAccess(env({}))).toBeNull();
+  });
+
+  it("sends a visitor's words through the gateway alone, whatever key is set", () => {
+    expect(
+      visitorClaudeAccess(
+        env({ ANTHROPIC_API_KEY: "sk-own", LOVABLE_API_KEY: "lov" }),
+      ),
+    ).toMatchObject({ route: "gateway", apiKey: "lov" });
+    expect(
+      visitorClaudeAccess(env({ ANTHROPIC_API_KEY: "sk-own" })),
+    ).toBeNull();
   });
 
   it("adds the gateway's model prefix on the gateway only", () => {

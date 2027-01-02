@@ -7,6 +7,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { toReadError } from "@/lib/admin/read-error";
 import {
+  AUDIT_WINDOW_HOURS,
   newestRunPerPart,
   summariseComparison,
   type BiomarkerComparison,
@@ -14,7 +15,6 @@ import {
   type SyncRunRow,
 } from "@/lib/admin/biomarker-comparison";
 
-const DAY_MS = 86_400_000;
 const IDS_PER_REQUEST = 100;
 
 export interface BiomarkerAudit extends BiomarkerComparison {
@@ -47,13 +47,16 @@ export async function fetchBiomarkerAudit(
   providerIds: readonly string[],
   now: number = Date.now(),
 ): Promise<BiomarkerAudit> {
-  // Every part of every provider runs at least four times in a day.
   const { data: runs, error } = await supabase
     .from("scrape_runs")
     .select(
       "id, provider_id, started_at, finished_at, part:metadata->biomarker_check->part, page:metadata->page, batch_index:metadata->batch_index, offset:metadata->offset",
     )
-    .gte("started_at", new Date(now - DAY_MS).toISOString())
+    .like("scraper_function", "mhc-%")
+    .gte(
+      "started_at",
+      new Date(now - AUDIT_WINDOW_HOURS * 3_600_000).toISOString(),
+    )
     .order("started_at", { ascending: false })
     .limit(1000);
   if (error) throw toReadError(error);

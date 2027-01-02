@@ -17,7 +17,7 @@ const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
     label: "Longevity tests",
     badgeColor: "#00d4c8",
     subtitle:
-      "Compare comprehensive longevity and healthy-ageing panels from accredited UK providers.",
+      "Compare comprehensive longevity and healthy-ageing panels from UK providers.",
   },
   "energy-tests": {
     slug: "energy-fatigue",
@@ -31,20 +31,20 @@ const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
     label: "GP monitoring tests",
     badgeColor: "#00b4d8",
     subtitle:
-      "Compare routine monitoring and general health check panels from accredited UK providers.",
+      "Compare routine monitoring and general health check panels from UK providers.",
   },
   "antibody-tests": {
     slug: "antibody",
     label: "Antibody tests",
     badgeColor: "#e70d69",
-    subtitle: "Compare antibody screening tests from accredited UK providers.",
+    subtitle: "Compare antibody screening tests from UK providers.",
   },
   "infection-tests": {
     slug: "infection",
     label: "Infection tests",
     badgeColor: "#5b9bd5",
     subtitle:
-      "Compare infection and infectious disease screening from accredited UK providers.",
+      "Compare infection and infectious disease screening from UK providers.",
   },
   "immunity-tests": {
     slug: "immunity",
@@ -57,7 +57,7 @@ const MAPPED_WELLNESS_CATEGORIES: Record<string, MappedCategoryDef> = {
     label: "Autoimmunity tests",
     badgeColor: "#e70d69",
     subtitle:
-      "Compare autoimmune screening and monitoring tests from accredited UK providers.",
+      "Compare autoimmune screening and monitoring tests from UK providers.",
   },
 };
 

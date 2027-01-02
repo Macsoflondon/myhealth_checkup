@@ -23,7 +23,10 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
   const subSlug = params.get("subcategory");
   const sub = findSubcategory(canonicalCategory, subSlug);
 
-  const { data } = useCategoryTests(canonicalCategory, sub?.slug ?? null);
+  const { data, isPending, isError, refetch } = useCategoryTests(
+    canonicalCategory,
+    sub?.slug ?? null,
+  );
   const tests = data ?? [];
 
   const layoutProps: CategoryPageLayoutProps = sub
@@ -42,8 +45,8 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
         const parentTitleRoot = rest.seoTitle.split("|")[0].trim();
         return {
           ...rest,
-          seoTitle: `${sub.label} — ${parentTitleRoot} | YourHealth Checkup`,
-          seoDescription: `Compare ${sub.label.toLowerCase()} from UKAS-accredited UK providers. ${rest.seoDescription}`,
+          seoTitle: `${sub.label}: ${parentTitleRoot} | YourHealth Checkup`,
+          seoDescription: `Compare ${sub.label.toLowerCase()} from UK providers. ${rest.seoDescription}`,
           canonicalUrl,
           headline: sub.label,
           breadcrumbs: [
@@ -64,7 +67,12 @@ export function DbCategoryPage({ canonicalCategory, ...rest }: Props) {
   return (
     <CategoryPageLayout
       {...layoutProps}
-      categoryAccent={resolveCategoryMenuName(canonicalCategory)}
+      read={{
+        loading: isPending,
+        failed: isError,
+        retry: () => void refetch(),
+      }}
+      categoryAccent={resolveCategoryMenuName(canonicalCategory) ?? undefined}
       subsectionNav={
         <SubcategoryChips
           canonicalCategory={canonicalCategory}

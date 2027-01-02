@@ -18,8 +18,8 @@
 - [ ] Open Supabase dashboard → **Database → Backups**. Confirm last 7 daily backups exist.
 - [ ] Note the timestamp of the backup under test (`BACKUP_TS`).
 - [ ] Create a fresh empty Supabase project (`mhc-restore-test-YYYYQX`). Capture its DB connection string into env var `RESTORE_DB_URL`.
-- [ ] Capture source row counts: `bash scripts/backup-restore-test.sh capture`
-- [ ] Ensure `psql`, `pg_restore`, `jq` installed locally.
+- [ ] Capture source row counts: `SOURCE_DB_URL='<prod read-only connection>' bash scripts/backup-restore-test.sh capture`
+- [ ] Ensure `psql`, `pg_restore` and `python3` are installed locally.
 
 ## 3. Restore procedure (T-day)
 
@@ -36,20 +36,20 @@
    - Re-query row counts on the canary tables
    - Diff against the pre-flight capture
    - Verify RLS is enabled on every `public.*` table
-   - Verify critical functions exist (`has_role`, `cleanup_csp_reports`, `cleanup_old_rate_limits`)
-   - Emit `evidence/restore-test-YYYY-QX.json`
+   - Verify critical functions exist (`has_role`, `apply_audit_retention`, `cleanup_old_rate_limits`)
+   - Write `evidence/backups/YYYY-QX/restore-test-YYYY-QX.json`
 
 ## 4. Acceptance criteria
 
-| Check             | Pass condition                                                       |
-| ----------------- | -------------------------------------------------------------------- |
-| Restore completes | `pg_restore` exit code 0, no FATAL in log                            |
-| Schema parity     | All canary tables present                                            |
-| Row-count drift   | ≤ 0.5% vs source (accounts for live writes during backup window)     |
-| RLS posture       | 100% of `public.*` tables have `rowsecurity = true`                  |
-| Functions         | All listed security-definer functions present and `SECURITY DEFINER` |
-| RTO               | Full restore + verification < 60 min                                 |
-| RPO               | Backup age ≤ 24 h                                                    |
+| Check             | Pass condition                                                                                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Restore completes | It ran to its end, every table in the backup is there, and no log line says data was lost. Errors `pg_restore` passed over (a policy for a role the new project lacks) do not fail it |
+| Schema parity     | All canary tables present                                                                                                                                                             |
+| Row-count drift   | ≤ 0.5% vs source (accounts for live writes during backup window)                                                                                                                      |
+| RLS posture       | 100% of `public.*` tables have `rowsecurity = true`                                                                                                                                   |
+| Functions         | All listed security-definer functions present and `SECURITY DEFINER`                                                                                                                  |
+| RTO               | Full restore + verification < 60 min                                                                                                                                                  |
+| RPO               | Backup age ≤ 24 h                                                                                                                                                                     |
 
 ## 5. Evidence to retain (7 years)
 
@@ -90,20 +90,20 @@ Every January, review this runbook against:
 
 Every `run` produces `rls-per-table.csv` in the evidence directory with one row per `public.*` table:
 
-| Column                                   | Meaning                                                                    |
-| ---------------------------------------- | -------------------------------------------------------------------------- |
-| `schemaname`, `tablename`                | Identifier                                                                 |
-| `rls_enabled`                            | `t` = `ALTER TABLE … ENABLE ROW LEVEL SECURITY` is set                     |
-| `policy_count`, `policy_names`           | Number of policies + their names                                           |
-| `anon_select / anon_insert`              | Whether the anonymous role has the grant (separate from RLS)               |
-| `auth_select / insert / update / delete` | Same for the `authenticated` role                                          |
-| `verdict`                                | `PASS`, `FAIL: RLS disabled`, or `FAIL: RLS on but no policies (deny-all)` |
+| Column                                   | Meaning                                                                     |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| `schemaname`, `tablename`                | Identifier                                                                  |
+| `rls_enabled`                            | `t` = `ALTER TABLE … ENABLE ROW LEVEL SECURITY` is set                      |
+| `policy_count`, `policy_names`           | Number of policies + their names                                            |
+| `anon_select / anon_insert`              | Whether the anonymous role has the grant (separate from RLS)                |
+| `auth_select / insert / update / delete` | Same for the `authenticated` role                                           |
+| `verdict`                                | `PASS`, `PASS: RLS on with no policies (deny-all)`, or `FAIL: RLS disabled` |
 
-Acceptance: zero `FAIL` rows. The summary counts and failing-table list are mirrored into `restore-test-YYYY-QX.json` under `"rls"`. Attach both files to the quarterly evidence pack.
+Acceptance: zero `FAIL` rows. A table with row security on and no policy is closed to everyone but the service role. Production has such tables on purpose, so the test lists them for information. The summary counts and failing-table list are mirrored into `restore-test-YYYY-QX.json` under `"rls"`. Attach both files to the quarterly evidence pack.
 
 ## Appendix B — Cron execution evidence
 
-Every cron run is logged to `public.cron_run_log` via `run_logged_cleanup()`. Failures auto-raise a `cron_job_failure` row in `scraper_alerts` (already surfaced on the admin dashboard).
+The export covers every job in `cron.job`. pg_cron records each run it starts in `cron.job_run_details`, and a weekly job deletes those rows after 30 days. `private.scheduled_job_outcomes()` says what each job's last run did, and the health check emails its failures. Only the clean-up jobs also write to `public.cron_run_log`.
 
 Export to evidence pack:
 
@@ -114,10 +114,11 @@ bash scripts/export-cron-evidence.sh 90
 
 Outputs to `evidence/cron/YYYY-QX/`:
 
-- `cron-runs-90d-<ts>.csv` — every run with start/end/duration/status/rows/error
-- `cron-summary-90d-<ts>.json` — per-job success/failure counts + last 20 failures
+- `cron-runs-90d-<ts>.csv` — every run pg_cron started, for every job, with start, end, duration and status
+- `cron-housekeeping-90d-<ts>.csv` — the clean-up jobs' own log, with rows removed
+- `cron-summary-90d-<ts>.json` — one entry for each active job, jobs that never ran, the last 20 failures, and `oldest_run_kept`, the date the record starts
 
-Run this once per quarter alongside the restore test.
+pg_cron keeps 30 days, so run this once a month and file each export with the quarter's restore test.
 
 ---
 
@@ -140,13 +141,15 @@ UPDATE public.security_alert_recipients SET enabled = false WHERE email = '...';
 
 `alert_types` accepts any combination of `cron_failure`, `rls_failure`, `backup_restore_failure`.
 
+The restore script sends an email only when `ALERT_SERVICE_KEY` holds the service role key. Without it the script says that no email was sent, and you tell the recipients yourself.
+
 **Trigger surface:**
 
-| Source                               | When it fires                                                         | Alert type               |
-| ------------------------------------ | --------------------------------------------------------------------- | ------------------------ |
-| Postgres trigger on `cron_run_log`   | row inserted/updated with `status='error'`                            | `cron_failure`           |
-| `scripts/backup-restore-test.sh run` | any RLS table fails (`rls_enabled=false` or no policies)              | `rls_failure`            |
-| `scripts/backup-restore-test.sh run` | restore fails for any other reason (drift, missing fns, FATAL in log) | `backup_restore_failure` |
+| Source                               | When it fires                                                                                                                                                           | Alert type               |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| Postgres trigger on `cron_run_log`   | row inserted/updated with `status='error'`                                                                                                                              | `cron_failure`           |
+| `scripts/backup-restore-test.sh run` | any table has `rls_enabled=false`                                                                                                                                       | `rls_failure`            |
+| `scripts/backup-restore-test.sh run` | restore fails for any other reason (drift, a table that cannot be counted, missing fns, a table in the backup that is not restored, a log line that says data was lost) | `backup_restore_failure` |
 
 Email body includes the job/context, duration, error message, evidence-pack path, and the full restore report JSON. Save the inbound email alongside the evidence pack for CE+ assessor review.
 

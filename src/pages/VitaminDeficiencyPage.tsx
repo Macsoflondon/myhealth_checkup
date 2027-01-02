@@ -5,27 +5,28 @@ const VitaminDeficiencyPage = () => (
   <DbCategoryPage
     canonicalCategory="vitamins"
     seoTitle="Vitamin deficiency tests | YourHealth Checkup"
-    seoDescription="Compare vitamin and mineral deficiency tests from UK providers — vitamin D, B12, iron and folate testing."
+    seoDescription="Compare vitamin and mineral tests from UK providers: vitamin D, B12, iron and folate."
     seoKeywords="vitamin deficiency test, vitamin D test, B12 test, iron studies, folate test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/vitamins"
     headline="Vitamin and mineral tests"
-    subtitle="Identify hidden vitamin deficiencies affecting your energy, immunity and wellbeing."
-    benefitsTitle="Why test for vitamin deficiencies?"
+    subtitle="Compare tests that measure vitamin and mineral levels, from UK providers."
+    benefitsTitle="What vitamin tests tell you"
     benefits={[
       {
         icon: Zap,
-        title: "Boost energy",
-        description: "Address fatigue from B12, iron and vitamin D deficiency",
+        title: "Tiredness",
+        description:
+          "Low iron, vitamin B12 or folate can cause it, and so can many other things. See your GP",
       },
       {
         icon: Shield,
-        title: "Strengthen immunity",
-        description: "Vitamins C, D and zinc support a strong immune system",
+        title: "What they measure",
+        description: "Vitamin D, vitamin B12, folate, iron and more, by test",
       },
       {
         icon: Sun,
-        title: "Improve mood",
-        description: "Vitamin D, B12 and folate support mental wellbeing",
+        title: "Before you supplement",
+        description: "Ask your GP or a pharmacist about your result first",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Vitamins" }]}

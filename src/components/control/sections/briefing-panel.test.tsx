@@ -117,12 +117,31 @@ describe("BriefingPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when a press gave the last briefing back", () => {
+    const at = "2026-12-29T11:55:00Z";
+    show({ stored: stored(at), repeatedFrom: at });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "The briefing from 11:55 is less than 10 minutes old, so no new one was written.",
+    );
+  });
+
   it("says why there is no briefing", () => {
     show({ problem: "The AI account is out of credits" });
     expect(screen.getByRole("alert")).toHaveTextContent(
       "No briefing was written. The AI account is out of credits.",
     );
     expect(screen.getByText("Rule insight")).toBeInTheDocument();
+  });
+
+  it("does not wait for the plugin status to show what is ready", () => {
+    show({ status: undefined, stored: stored("2026-12-29T06:30:00Z") });
+    expect(screen.getByText("Clicks are steady.")).toBeInTheDocument();
+    show({ status: undefined });
+    expect(screen.getByText("Rule insight")).toBeInTheDocument();
+    expect(screen.getByText(/Checking whether a briefing/)).toBeInTheDocument();
+    // It does not say the key is missing before it knows.
+    expect(screen.queryByText(/no working key/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open plugins" })).toBeNull();
   });
 
   it("offers no button without a working key, or when turned off", () => {

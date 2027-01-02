@@ -3,6 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  GSC_DAILY_DAYS,
+  GSC_DAILY_ROW_LIMIT,
+  GSC_PUBLISH_LAG_DAYS,
   GSC_RANK_ROWS,
   GSC_TOP_ROWS,
   gscAnswerIsFull,
@@ -23,6 +26,7 @@ import {
   parseGscTopQueries,
   toRanged,
 } from "../../../../supabase/functions/os-plugins/adapters/gsc-normalise";
+import { OS_RANGE_DAYS } from "../../../../supabase/functions/_shared/os/contract";
 
 const SITE = "https://www.myhealthcheckup.co.uk/";
 
@@ -82,9 +86,9 @@ describe("London dates", () => {
 
   it("builds windows that end yesterday and include their end day", () => {
     const now = new Date("2026-10-09T10:00:00Z");
-    // 90 days plus 7 for Google's publishing delay.
+    // 180 days plus 7 for Google's publishing delay.
     expect(gscDailyWindow(now)).toEqual({
-      startDate: "2026-07-04",
+      startDate: "2026-04-05",
       endDate: "2026-10-08",
     });
     expect(gscWindowEnding("2026-10-08", 7)).toEqual({
@@ -95,6 +99,14 @@ describe("London dates", () => {
       startDate: "2026-10-05",
       endDate: "2026-10-05",
     });
+  });
+
+  it("keeps enough days for every range to have a previous one", () => {
+    for (const days of OS_RANGE_DAYS)
+      expect(GSC_DAILY_DAYS).toBeGreaterThanOrEqual(days * 2);
+    expect(GSC_DAILY_ROW_LIMIT).toBeGreaterThanOrEqual(
+      GSC_DAILY_DAYS + GSC_PUBLISH_LAG_DAYS,
+    );
   });
 
   it("builds the 7, 28 and 90 day ranges", () => {

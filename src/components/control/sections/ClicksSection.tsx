@@ -5,17 +5,16 @@
  * independent cross-check.
  */
 import { Download } from "lucide-react";
+import { ReadState } from "@/components/control/read-state";
 import { Button } from "@/components/ui/button";
+import { DailyChart } from "@/components/os/daily-chart";
 import {
   BarList,
-  DailyChart,
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
   Limitations,
-  LoadingRows,
   Panel,
   SourceLine,
   StatusPill,
@@ -28,7 +27,12 @@ import {
   useSnapshot,
 } from "@/hooks/os/useOs";
 import { providerForHost } from "@/lib/affiliate/affiliate-config";
-import { AFFILIATE_CLICKS_PER_WINDOW } from "@/lib/affiliate/click-redirect";
+import {
+  AFFILIATE_ADDRESS_CAP,
+  AFFILIATE_CLICKS_PER_WINDOW,
+  AFFILIATE_HOURLY_CAP,
+  AFFILIATE_WINDOW_MINUTES,
+} from "@/lib/affiliate/click-redirect";
 import { downloadCsv, toCsv } from "@/lib/os/csv";
 import {
   daysSince,
@@ -49,6 +53,7 @@ import {
 import type { ClickExclusionReason, ClicksSummary } from "@/lib/os/types";
 import { Link } from "@/lib/router-compat";
 import { getOsPlugin } from "../../../../supabase/functions/_shared/os/catalog";
+import { GA4_OUTBOUND_DOMAIN_ROWS } from "../../../../supabase/functions/_shared/os/contract";
 import type { Ga4OutboundClicks } from "../../../../supabase/functions/_shared/os/contract";
 
 const SOURCE_LABEL = "First-party click log";
@@ -58,16 +63,17 @@ const QUIET_AFTER_MS = 2 * DAY_MS;
 
 const REASON_LABEL: Record<ClickExclusionReason, string> = {
   sweep: "Page sweep",
-  // No click has carried this label since the per-address limit replaced it.
   burst: "Rapid clicks from one address",
   headless: "Automation browser",
   bot: "Crawler",
+  offsite: "Not from one of our pages",
 };
 const REASON_ORDER: ClickExclusionReason[] = [
   "sweep",
   "burst",
   "headless",
   "bot",
+  "offsite",
 ];
 
 export default function ClicksSection() {
@@ -79,37 +85,19 @@ export default function ClicksSection() {
 
   return (
     <div className="space-y-6">
-      {clicks.data ? (
-        <ClicksBody
-          summary={clicks.data}
-          win={win}
-          range={range}
-          ga4={ga4.data}
-          ga4FetchedAt={ga4.fetchedAt}
-        />
-      ) : clicks.error ? (
-        <ErrorNote error={clicks.error} />
-      ) : (
-        <ClicksLoading />
-      )}
+      <ReadState query={clicks} what="Provider clicks" rows={8}>
+        {(summary) => (
+          <ClicksBody
+            summary={summary}
+            win={win}
+            range={range}
+            ga4={ga4.data}
+            ga4FetchedAt={ga4.fetchedAt}
+          />
+        )}
+      </ReadState>
       <Limitations items={limitations} />
     </div>
-  );
-}
-
-function ClicksLoading() {
-  return (
-    <>
-      <KpiGrid>
-        <KpiTile label="Qualified clicks" value={null} loading />
-        <KpiTile label="All recorded clicks" value={null} loading />
-        <KpiTile label="Excluded as automated" value={null} loading />
-        <KpiTile label="Last qualified click" value={null} loading />
-      </KpiGrid>
-      <Panel title="Clicks per day">
-        <LoadingRows rows={6} />
-      </Panel>
-    </>
   );
 }
 
@@ -168,6 +156,8 @@ function ClicksBody({
         </KpiGrid>
         <SourceLine source={source} />
       </div>
+
+      <NotRecordedPanel summary={summary} source={source} />
 
       {totals.raw === 0 ? (
         <EmptyState
@@ -366,6 +356,53 @@ function LastClickTile({ summary }: { summary: ClicksSummary }) {
   );
 }
 
+const CAP_LABEL = {
+  address: `One address passed ${AFFILIATE_ADDRESS_CAP} clicks in ${AFFILIATE_WINDOW_MINUTES} minutes`,
+  hourly: `All addresses together passed ${AFFILIATE_HOURLY_CAP} clicks in an hour`,
+};
+
+/** Shown only when a cap was reached: the totals above are then short. */
+function NotRecordedPanel({
+  summary,
+  source,
+}: {
+  summary: ClicksSummary;
+  source: SourceInfo;
+}) {
+  const missed = summary.not_recorded;
+  if (!missed || missed.clicks <= 0) return null;
+  return (
+    <Panel
+      title="Clicks not recorded"
+      subtitle={`${formatInt(missed.clicks)} ${missed.clicks === 1 ? "click" : "clicks"} came after a cap was reached. The visitors reached the provider. The figures on this page leave these clicks out.`}
+      source={source}
+    >
+      <DataTable
+        emptyText="No cap was reached in this period."
+        columns={[
+          { key: "cap", label: "Cap reached" },
+          { key: "when", label: "When" },
+          { key: "clicks", label: "Clicks", align: "right" },
+        ]}
+        rows={missed.times.map((t) => ({
+          key: `${t.cap}:${t.started_at}`,
+          cells: {
+            cap: CAP_LABEL[t.cap],
+            when: `${formatDateTime(t.started_at)} to ${formatDateTime(t.ended_at)}`,
+            clicks: formatInt(t.clicks),
+          },
+        }))}
+      />
+      {missed.times_total > missed.times.length && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          The newest {formatInt(missed.times.length)} of{" "}
+          {formatInt(missed.times_total)} times are shown.
+        </p>
+      )}
+    </Panel>
+  );
+}
+
 function ExcludedPanel({
   summary,
   source,
@@ -395,12 +432,19 @@ function ExcludedPanel({
           When {formatInt(method.burst_min_clicks)} or more clicks hit one page
           within {formatInt(method.burst_window_seconds)} seconds of each other,
           we count them as an automated sweep and leave them out of qualified
-          clicks. Clicks flagged on arrival as coming from an automation browser
-          or a crawler are left out too. Every click left out stays in the
-          recorded total. One address is recorded for at most{" "}
-          {formatInt(AFFILIATE_CLICKS_PER_WINDOW)} clicks in ten minutes: its
-          later clicks in that time still reach the provider and are not
-          recorded.
+          clicks. Clicks flagged on arrival are left out too: those from an
+          automation browser or a crawler, those that did not come from a page
+          of this site, and those one address makes after its first{" "}
+          {formatInt(AFFILIATE_CLICKS_PER_WINDOW)} in {AFFILIATE_WINDOW_MINUTES}{" "}
+          minutes. Every click left out stays in the recorded total.
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Two caps stop recording. One address is recorded for at most{" "}
+          {formatInt(AFFILIATE_ADDRESS_CAP)} clicks in{" "}
+          {AFFILIATE_WINDOW_MINUTES} minutes. All addresses together are
+          recorded for at most {formatInt(AFFILIATE_HOURLY_CAP)} clicks an hour.
+          Past a cap the visitor still reaches the provider, and the click is in
+          neither total.
         </p>
         <DataTable
           emptyText={emptyText}
@@ -514,8 +558,9 @@ function Ga4CrossCheck({
         <p className="text-xs text-muted-foreground">
           GA4 counts only visitors who accepted analytics cookies, and its
           window ends yesterday while ours includes today, so the two will
-          differ. None listed means GA4 returned no row for that provider's
-          site. Links to sites other than providers are left out.
+          differ. None listed means that provider's site is not among the{" "}
+          {GA4_OUTBOUND_DOMAIN_ROWS} sites with the most clicks in GA4. Links to
+          sites other than providers are left out.
         </p>
       </div>
     </Panel>

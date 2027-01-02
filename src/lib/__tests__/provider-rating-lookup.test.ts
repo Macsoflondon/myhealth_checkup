@@ -4,7 +4,10 @@ import {
   formatCheckedDate,
   formatReviewCount,
 } from "@/lib/provider-rating-lookup";
-import { providerPageDescription } from "@/lib/seo/provider-page-description";
+import {
+  providerPageDescription,
+  providerPageTitle,
+} from "@/lib/seo/provider-page-description";
 import { normalizeProviderId, PROVIDER_NAMES } from "@/constants/providers";
 import { toLiveRatings } from "@/services/provider-ratings-service";
 import { MAX_SCORE_AGE_DAYS } from "../../../supabase/functions/_shared/review-scores";
@@ -177,11 +180,15 @@ describe("a provider-stated rating", () => {
 });
 
 describe("providerPageDescription", () => {
-  it("fits a search result and carries no rating", () => {
+  it("fits a search result, carries no rating and promises nothing", () => {
     for (const name of Object.values(PROVIDER_NAMES)) {
       const text = providerPageDescription(name);
       expect(text.length, name).toBeLessThanOrEqual(160);
-      expect(text).not.toMatch(/rated|out of 5|[0-9]/i);
+      expect(text).not.toMatch(/rated|review|out of 5|[0-9]/i);
+      // No promise about what a provider holds: the record decides that.
+      expect(text).not.toMatch(/accredit|UKAS|CQC/i);
+      // The site holds no reviews of its own, so the title promises none.
+      expect(providerPageTitle(name)).toBe(`${name} tests and prices`);
     }
   });
 });

@@ -9,18 +9,23 @@
 //
 // Imports only shared rules, so Deno and Vitest load it.
 import {
+  ADULT_AGE,
   DOCTOR_ADVICE,
   joinWords,
   MEDICAL_DISCLAIMER,
   urgentAdvice,
-  usableText,
+  judgeText,
+  type JudgedText,
 } from "../_shared/health-text.ts";
 import { sampleTypeLabel } from "../_shared/sample-label.ts";
 import {
+  givenNames,
   markerLabel,
+  namesOnlyGivenTests,
   namesOnlyListedMarkers,
   onePerProvider,
   type MarkerId,
+  type CatalogueTest,
   type MatchedTest,
   type MatchResult,
 } from "../_shared/test-match.ts";
@@ -140,19 +145,48 @@ export interface FinderAnswer {
   dropped: number;
   /** Pieces of text that broke a rule and were replaced. */
   replaced: number;
+  /** The rules each replaced piece broke. */
+  broke: string[][];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Checks an answer against the shortlist. Null when no valid test is left. */
-export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
+/** Checked words that name only these tests and what they list. */
+function wordsAbout(
+  value: unknown,
+  max: number,
+  tests: readonly CatalogueTest[],
+  catalogue: readonly CatalogueTest[],
+  said: string,
+): JudgedText {
+  const judged = judgeText(value, { max, said, names: givenNames(tests) });
+  if (judged.text === null) return judged;
+  const broke = [
+    ...(namesOnlyListedMarkers(judged.text, tests) ? [] : ["other_marker"]),
+    ...(namesOnlyGivenTests(judged.text, tests, [], catalogue)
+      ? []
+      : ["other_test"]),
+  ];
+  return { text: broke.length === 0 ? judged.text : null, broke };
+}
+
+/**
+ * Checks an answer against the shortlist. Null when no valid test is left.
+ * The catalogue is where the names of the rarer markers come from. `said` is
+ * the visitor's own words, the only ones a text may repeat about them.
+ */
+export function readFinderAnswer(
+  shortlist: readonly MatchedTest[],
+  catalogue: readonly CatalogueTest[] = [],
+  said = "",
+) {
   const byRef = new Map(
     shortlist.map((match, index) => [refOf(index), match] as const),
   );
   return (value: unknown): FinderAnswer | null => {
     if (!isRecord(value) || !Array.isArray(value["tests"])) return null;
-    const reasons = new Map<MatchedTest, string | null>();
+    const reasons = new Map<MatchedTest, JudgedText>();
     let dropped = 0;
     for (const item of value["tests"] as unknown[]) {
       const ref = isRecord(item) ? item["ref"] : null;
@@ -161,34 +195,33 @@ export function readFinderAnswer(shortlist: readonly MatchedTest[]) {
         dropped++;
         continue;
       }
-      const reason = usableText(item["reason"], { max: 400 });
       reasons.set(
         match,
-        reason && namesOnlyListedMarkers(reason, [match.test]) ? reason : null,
+        wordsAbout(item["reason"], 400, [match.test], catalogue, said),
       );
     }
     if (reasons.size === 0) return null;
     const picks = [...reasons].slice(0, MAX_PICKS);
-    const words = usableText(value["summary"], { max: 700 });
-    const summary =
-      words &&
-      namesOnlyListedMarkers(
-        words,
-        picks.map(([{ test }]) => test),
-      )
-        ? words
-        : null;
+    const summary = wordsAbout(
+      value["summary"],
+      700,
+      picks.map(([{ test }]) => test),
+      catalogue,
+      said,
+    );
+    const broke = [summary, ...picks.map(([, reason]) => reason)]
+      .filter(({ text }) => text === null)
+      .map((text) => text.broke);
     return {
-      summary,
+      summary: summary.text,
       picks: shortlist.flatMap((match) =>
         picks.flatMap(([picked, reason]) =>
-          picked === match ? [{ match, reason }] : [],
+          picked === match ? [{ match, reason: reason.text }] : [],
         ),
       ),
       dropped,
-      replaced:
-        picks.filter(([, reason]) => reason === null).length +
-        (summary === null ? 1 : 0),
+      replaced: broke.length,
+      broke,
     };
   };
 }
@@ -265,7 +298,8 @@ function response(
   return {
     urgentAdvice: urgent,
     medicalDisclaimer: MEDICAL_DISCLAIMER,
-    generalGuidance: BOOKING_GUIDANCE,
+    // Nothing to book, so no advice on booking.
+    generalGuidance: over.recommendedTests.length > 0 ? BOOKING_GUIDANCE : "",
     whenToSeeDoctor: urgent ? `${urgent} ${DOCTOR_ADVICE}` : DOCTOR_ADVICE,
     hasRecommendations: over.recommendedTests.length > 0,
     ...over,
@@ -322,15 +356,31 @@ export function finderResponse(
   );
 }
 
-/** The answer for someone who may be at risk: help first, and no tests. */
+/**
+ * The answer that puts help first and shows no tests: for someone who may be
+ * at risk, and for an emergency or a GP matter that names no test.
+ */
 export function supportResponse(text: string): FinderResponse {
   return response(
     {
       source: "rules",
       analysis:
-        "We have not suggested any tests, because talking to someone matters more right now.",
+        urgentAdvice(text)?.level === "crisis"
+          ? "We have not suggested any tests, because talking to someone matters more right now."
+          : "We have not suggested any tests, because this needs medical advice first.",
       recommendedTests: [],
     },
+    text,
+  );
+}
+
+/** Shown in place of tests when they would be for someone under ADULT_AGE. */
+export const UNDER_AGE_ANALYSIS = `We have not suggested any tests. The tests listed here are for people aged ${ADULT_AGE} and over. For anyone younger, a GP is the right first step.`;
+
+/** The answer when the test would be for someone under ADULT_AGE. */
+export function underAgeResponse(text: string): FinderResponse {
+  return response(
+    { source: "rules", analysis: UNDER_AGE_ANALYSIS, recommendedTests: [] },
     text,
   );
 }

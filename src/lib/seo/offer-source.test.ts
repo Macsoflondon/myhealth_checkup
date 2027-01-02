@@ -25,11 +25,28 @@ describe("provider offer evidence", () => {
   it.each([null, undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])(
     "omits unsupported offer price %s",
     (priceGbp) => {
-      expect(
-        buildTestSchema({ ...input, priceGbp })[1]?.offers,
-      ).toBeUndefined();
+      const graph = buildTestSchema({ ...input, priceGbp });
+      expect(JSON.stringify(graph)).not.toContain('"Offer"');
+      // A product with no offer, review or rating is an error in Search Console.
+      expect(graph.map((node) => node["@type"])).toEqual([
+        "MedicalTest",
+        "BreadcrumbList",
+      ]);
     },
   );
+
+  it("states stock only when it is known", () => {
+    const offer = (inStock?: boolean | null) =>
+      buildTestSchema({ ...input, priceGbp: 39, inStock })[1]?.offers;
+    expect(offer(false)).toMatchObject({
+      availability: "https://schema.org/SoldOut",
+    });
+    expect(offer(true)).toMatchObject({
+      availability: "https://schema.org/InStock",
+    });
+    expect(offer(null)).not.toHaveProperty("availability");
+    expect(offer()).not.toHaveProperty("availability");
+  });
 
   it("prevents source text breaking out of a JSON-LD script", () => {
     const serialised = serializeJsonLd({

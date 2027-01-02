@@ -3,9 +3,15 @@ import { Link } from "@/lib/router-compat";
 import { useQuery } from "@tanstack/react-query";
 import { fetchCatalogue, type Catalogue } from "@/api/supabase/catalogue.api";
 import { ReadState } from "@/components/control/read-state";
-import { catalogueRows, priceRange } from "@/lib/admin/catalogue-rows";
+import {
+  biomarkerCount,
+  catalogueRows,
+  matchesSearch,
+  priceRange,
+} from "@/lib/admin/catalogue-rows";
 import { formatGbp, formatInt, providerName } from "@/lib/os/format";
 import { Input } from "@/components/ui/input";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -48,6 +54,54 @@ type SortDir = "asc" | "desc";
 
 const PAGE_SIZE = 25;
 
+const HEAD =
+  "h-11 text-xs font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap";
+
+/** A column header that sorts, by mouse or keyboard, and says how it sorts. */
+function SortHead({
+  label,
+  direction,
+  onSort,
+  right = false,
+}: {
+  label: string;
+  /** Null when another column sorts the table. */
+  direction: SortDir | null;
+  onSort: () => void;
+  right?: boolean;
+}) {
+  const Icon =
+    direction === null
+      ? ArrowUpDown
+      : direction === "asc"
+        ? ArrowUp
+        : ArrowDown;
+  return (
+    <TableHead
+      className={HEAD}
+      aria-sort={
+        direction === null
+          ? "none"
+          : direction === "asc"
+            ? "ascending"
+            : "descending"
+      }
+    >
+      <button
+        type="button"
+        onClick={onSort}
+        className={`flex h-10 w-full items-center uppercase tracking-wide ${right ? "justify-end" : ""}`}
+      >
+        {label}
+        <Icon
+          aria-hidden
+          className={`ml-1 h-3.5 w-3.5 ${direction === null ? "opacity-40" : "text-brand-pink"}`}
+        />
+      </button>
+    </TableHead>
+  );
+}
+
 function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -76,15 +130,8 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
   // Filter
   const filtered = useMemo(() => {
     let rows = combinedRows;
-    if (search) {
-      const q = search.toLowerCase();
-      rows = rows.filter(
-        (r) =>
-          r.test_name.toLowerCase().includes(q) ||
-          r.category.toLowerCase().includes(q) ||
-          r.providers.some((p) => p.provider_id.toLowerCase().includes(q)),
-      );
-    }
+    if (search.trim())
+      rows = rows.filter((r) => matchesSearch(r, search, providerName));
     if (categoryFilter !== "all") {
       rows = rows.filter((r) => r.category === categoryFilter);
     }
@@ -145,22 +192,15 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
     setPage(0);
   };
 
-  const SortIcon = ({ field }: { field: SortField }) => {
-    if (sortField !== field)
-      return <ArrowUpDown className="w-3.5 h-3.5 ml-1 opacity-40" />;
-    return sortDir === "asc" ? (
-      <ArrowUp className="w-3.5 h-3.5 ml-1 text-brand-pink" />
-    ) : (
-      <ArrowDown className="w-3.5 h-3.5 ml-1 text-brand-pink" />
-    );
-  };
-
-  const getBiomarkerCount = (biomarkers: unknown): number => {
-    if (Array.isArray(biomarkers)) return biomarkers.length;
-    if (typeof biomarkers === "object" && biomarkers !== null)
-      return Object.keys(biomarkers).length;
-    return 0;
-  };
+  const sortHead = (field: SortField, label: string, right = false) => (
+    <SortHead
+      key={field}
+      label={label}
+      right={right}
+      direction={sortField === field ? sortDir : null}
+      onSort={() => handleSort(field)}
+    />
+  );
 
   const exportCSV = () => {
     const headers = [
@@ -178,8 +218,8 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
         r.test_name,
         r.category,
         r.sample_type || "",
-        getBiomarkerCount(r.biomarkers),
-        r.providers.map((p) => p.provider_id).join("; "),
+        biomarkerCount(r.biomarkers) ?? "",
+        r.providers.map((p) => providerName(p.provider_id)).join("; "),
         prices?.min ?? "",
         prices?.max ?? "",
       ]);
@@ -253,6 +293,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
           <div className="relative flex-1 min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
+              aria-label="Search tests, categories and providers"
               placeholder="Search tests, categories, providers..."
               value={search}
               onChange={(e) => {
@@ -269,7 +310,10 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-full sm:w-48 bg-background border-border text-foreground">
+            <SelectTrigger
+              aria-label="Category"
+              className="w-full sm:w-48 bg-background border-border text-foreground"
+            >
               <SelectValue placeholder="Category" />
             </SelectTrigger>
             <SelectContent>
@@ -288,7 +332,10 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               setPage(0);
             }}
           >
-            <SelectTrigger className="w-full sm:w-48 bg-background border-border text-foreground">
+            <SelectTrigger
+              aria-label="Provider"
+              className="w-full sm:w-48 bg-background border-border text-foreground"
+            >
               <SelectValue placeholder="Provider" />
             </SelectTrigger>
             <SelectContent>
@@ -331,57 +378,14 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
             <Table>
               <TableHeader>
                 <TableRow className="border-border hover:bg-transparent bg-muted/50">
-                  {(
-                    [
-                      ["test_name", "Test name"],
-                      ["category", "Category"],
-                      ["sample_type", "Sample"],
-                    ] as [SortField, string][]
-                  ).map(([field, label]) => (
-                    <TableHead
-                      key={field}
-                      className="h-11 text-xs font-semibold uppercase tracking-wide text-muted-foreground cursor-pointer select-none whitespace-nowrap"
-                      onClick={() => handleSort(field)}
-                    >
-                      <span className="flex items-center">
-                        {label}
-                        <SortIcon field={field} />
-                      </span>
-                    </TableHead>
-                  ))}
-                  <TableHead className="h-11 text-xs font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap">
-                    Biomarkers
-                  </TableHead>
-                  <TableHead
-                    className="h-11 text-xs font-semibold uppercase tracking-wide text-muted-foreground cursor-pointer select-none whitespace-nowrap"
-                    onClick={() => handleSort("provider_count")}
-                  >
-                    <span className="flex items-center">
-                      Providers
-                      <SortIcon field="provider_count" />
-                    </span>
-                  </TableHead>
-                  <TableHead
-                    className="h-11 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground cursor-pointer select-none whitespace-nowrap"
-                    onClick={() => handleSort("min_price")}
-                  >
-                    <span className="flex items-center justify-end">
-                      Min price
-                      <SortIcon field="min_price" />
-                    </span>
-                  </TableHead>
-                  <TableHead
-                    className="h-11 text-right text-xs font-semibold uppercase tracking-wide text-muted-foreground cursor-pointer select-none whitespace-nowrap"
-                    onClick={() => handleSort("max_price")}
-                  >
-                    <span className="flex items-center justify-end">
-                      Max price
-                      <SortIcon field="max_price" />
-                    </span>
-                  </TableHead>
-                  <TableHead className="h-11 text-xs font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap">
-                    Provider breakdown
-                  </TableHead>
+                  {sortHead("test_name", "Test name")}
+                  {sortHead("category", "Category")}
+                  {sortHead("sample_type", "Sample")}
+                  <TableHead className={HEAD}>Biomarkers</TableHead>
+                  {sortHead("provider_count", "Providers")}
+                  {sortHead("min_price", "Min price", true)}
+                  {sortHead("max_price", "Max price", true)}
+                  <TableHead className={HEAD}>Provider breakdown</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -423,7 +427,7 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
                           {row.sample_type || "–"}
                         </TableCell>
                         <TableCell className="py-2.5 text-muted-foreground text-sm tabular-nums">
-                          {getBiomarkerCount(row.biomarkers)}
+                          {biomarkerCount(row.biomarkers) ?? "–"}
                         </TableCell>
                         <TableCell className="py-2.5">
                           <span
@@ -483,14 +487,15 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
         {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-center gap-2 mt-6">
-            <Button
+            <BusyButton
               variant="outline"
               size="sm"
               disabled={page === 0}
               onClick={() => setPage((p) => p - 1)}
+              aria-label="Previous page"
             >
               <ChevronLeft className="w-4 h-4" />
-            </Button>
+            </BusyButton>
             {Array.from({ length: Math.min(totalPages, 7) }, (_, i) => {
               const pageNum =
                 totalPages <= 7
@@ -499,6 +504,8 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
               return (
                 <Button
                   key={pageNum}
+                  aria-label={`Page ${pageNum + 1}`}
+                  aria-current={page === pageNum ? "page" : undefined}
                   variant={page === pageNum ? "default" : "outline"}
                   size="sm"
                   onClick={() => setPage(pageNum)}
@@ -512,14 +519,15 @@ function AdminTestDashboardContent({ catalogue }: { catalogue: Catalogue }) {
                 </Button>
               );
             })}
-            <Button
+            <BusyButton
               variant="outline"
               size="sm"
               disabled={page >= totalPages - 1}
               onClick={() => setPage((p) => p + 1)}
+              aria-label="Next page"
             >
               <ChevronRight className="w-4 h-4" />
-            </Button>
+            </BusyButton>
           </div>
         )}
       </div>

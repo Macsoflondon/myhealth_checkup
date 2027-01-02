@@ -114,6 +114,43 @@ export const compareMigrationSets = (
   };
 };
 
+/** The version a number of seconds after this one. */
+const secondsAfter = (version, seconds) => {
+  const [, y, mo, d, h, mi, s] = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/
+    .exec(version)
+    .map(Number);
+  return new Date(Date.UTC(y, mo - 1, d, h, mi, s + seconds))
+    .toISOString()
+    .replace(/\D/g, "")
+    .slice(0, 14);
+};
+
+/**
+ * How to put a pull request's migrations after production's newest one, when
+ * production applied another while the pull request was open. Every unapplied
+ * file is renamed, not only the late ones, because their order is the order
+ * they must run in. Empty when no file is late.
+ *
+ * @param {readonly string[]} remoteVersions
+ * @param {readonly string[]} files names in supabase/migrations
+ * @returns {{ from: string, to: string }[]}
+ */
+export const renamePlan = (remoteVersions, files) => {
+  const remote = normaliseVersions(remoteVersions).filter(isWellFormedVersion);
+  const newest = remote.at(-1);
+  if (!newest) return [];
+  const applied = new Set(remote);
+  const unapplied = files
+    .filter((file) => isWellFormedVersion(file.slice(0, 14)))
+    .filter((file) => !applied.has(file.slice(0, 14)))
+    .sort();
+  if (!unapplied.some((file) => file.slice(0, 14) < newest)) return [];
+  return unapplied.map((file, index) => ({
+    from: file,
+    to: secondsAfter(newest, index + 1) + file.slice(14),
+  }));
+};
+
 /**
  * Parse the exclusion registry (supabase/migrations/.excluded-versions).
  * Lines are "<version> <md5>"; blank lines and # comments are ignored.

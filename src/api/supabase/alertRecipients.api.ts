@@ -1,3 +1,4 @@
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import type { ApiResponse } from "./base";
@@ -23,13 +24,28 @@ export {
   retiredAlertTypes,
 } from "@/lib/admin/alert-types";
 
+/** An address that may receive alerts, and whether it is a recipient now. */
+export interface AllowedAddress {
+  email: string;
+  in_use: boolean;
+}
+
+/**
+ * The addresses the database accepts as recipients. The list is changed by a
+ * migration only: no screen and no session can add to it.
+ */
+async function allowedAddresses(): Promise<ApiResponse<AllowedAddress[]>> {
+  const { data, error } = await supabase.rpc("admin_alert_recipient_addresses");
+  return { data: data ?? [], error: error && toReadError(error) };
+}
+
 async function list(): Promise<ApiResponse<AlertRecipient[]>> {
   const { data, error } = await supabase
     .from("security_alert_recipients")
     .select("*")
     .order("enabled", { ascending: false })
     .order("email", { ascending: true });
-  return { data: data ?? [], error };
+  return { data: data ?? [], error: error && toReadError(error) };
 }
 
 async function create(
@@ -46,13 +62,8 @@ async function create(
     .insert(payload)
     .select()
     .single();
-  await logChange(
-    "create",
-    null,
-    payload as unknown as Record<string, unknown>,
-    error,
-  );
-  return { data, error };
+  if (error) await logRefusedChange("insert", null, payload, error);
+  return { data, error: error && toWriteError(error) };
 }
 
 async function update(
@@ -64,7 +75,6 @@ async function update(
     label: patch.label?.trim() || null,
     alert_types: patch.alert_types,
     enabled: patch.enabled,
-    updated_at: new Date().toISOString(),
   };
   const { data, error } = await supabase
     .from("security_alert_recipients")
@@ -72,13 +82,8 @@ async function update(
     .eq("id", id)
     .select()
     .single();
-  await logChange(
-    "update",
-    id,
-    payload as unknown as Record<string, unknown>,
-    error,
-  );
-  return { data, error };
+  if (error) await logRefusedChange("update", id, payload, error);
+  return { data, error: error && toWriteError(error) };
 }
 
 async function remove(id: string, email: string): Promise<ApiResponse<null>> {
@@ -86,8 +91,8 @@ async function remove(id: string, email: string): Promise<ApiResponse<null>> {
     .from("security_alert_recipients")
     .delete()
     .eq("id", id);
-  await logChange("delete", id, { email }, error);
-  return { data: null, error };
+  if (error) await logRefusedChange("delete", id, { email }, error);
+  return { data: null, error: error && toWriteError(error) };
 }
 
 async function toggle(
@@ -96,35 +101,45 @@ async function toggle(
 ): Promise<ApiResponse<AlertRecipient>> {
   const { data, error } = await supabase
     .from("security_alert_recipients")
-    .update({ enabled, updated_at: new Date().toISOString() })
+    .update({ enabled })
     .eq("id", id)
     .select()
     .single();
-  await logChange("toggle", id, { enabled }, error);
-  return { data, error };
+  if (error) await logRefusedChange("update", id, { enabled }, error);
+  return { data, error: error && toWriteError(error) };
 }
 
-async function logChange(
-  action: string,
+/**
+ * The database writes the change log row for every change that happens
+ * (trigger security_alert_recipients_log_change), in the same transaction and
+ * under the same action names. A refused change never reaches that trigger,
+ * so the attempt is recorded here. The database stamps the signed-in admin.
+ */
+async function logRefusedChange(
+  operation: "insert" | "update" | "delete",
   resourceId: string | null,
   value: Record<string, unknown>,
-  failure: { message: string } | null,
+  failure: { message: string },
 ): Promise<void> {
-  const { data: user } = await supabase.auth.getUser();
   const { error } = await supabase.from("admin_activity_log").insert([
     {
-      admin_user_id: user.user?.id ?? null,
-      action: `alert_recipient_${action}`,
+      action: `alert_recipient_${operation}`,
       resource_type: "security_alert_recipients",
       resource_id: resourceId,
-      resource_name: (value.email as string) ?? null,
+      resource_name: typeof value.email === "string" ? value.email : null,
       new_value: value as never,
-      // The change log said OK for a change the database had refused.
-      success: failure === null,
-      error_message: failure?.message ?? null,
+      success: false,
+      error_message: failure.message,
     },
   ]);
   if (error) console.error("change log not written:", error.message);
 }
 
-export const alertRecipientsApi = { list, create, update, remove, toggle };
+export const alertRecipientsApi = {
+  list,
+  allowedAddresses,
+  create,
+  update,
+  remove,
+  toggle,
+};

@@ -35,6 +35,6 @@ export function useRequestPriceSync() {
       toast.error("Price sync not queued", {
         description: err instanceof Error ? err.message : String(err),
       }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: STATUS_KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["control"] }),
   });
 }

@@ -5,9 +5,7 @@ import {
   DEFAULT_SHARE_IMAGE_URL,
   notFoundHead,
 } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const SymptomDetailPage = lazy(() => import("@/pages/SymptomDetailPage"));
+import SymptomDetailPage from "@/pages/SymptomDetailPage";
 
 export const Route = createFileRoute("/compare/symptoms/$symptomSlug")({
   // The page data loads with this route, not in every page's entry script.
@@ -25,8 +23,8 @@ export const Route = createFileRoute("/compare/symptoms/$symptomSlug")({
     return buildRouteHead({
       title: `Blood tests for ${name.toLowerCase()} | YourHealth Checkup`,
       description: symptom
-        ? `Compare private blood tests for ${name.toLowerCase()}: price in GBP, biomarkers included, sample method and typical turnaround across UKAS-accredited UK providers.`
-        : "Compare private blood tests by symptom: price in GBP, biomarkers included, sample method and typical turnaround across UKAS-accredited UK providers.",
+        ? `Compare private blood tests for ${name.toLowerCase()}: price in GBP, biomarkers included, sample method and typical turnaround across UK providers.`
+        : "Compare private blood tests by symptom: price in GBP, biomarkers included, sample method and typical turnaround across UK providers.",
       path: `/compare/symptoms/${params.symptomSlug}`,
       image: {
         url: DEFAULT_SHARE_IMAGE_URL,

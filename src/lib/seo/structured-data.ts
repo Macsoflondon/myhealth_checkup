@@ -1,4 +1,6 @@
+import { offerAvailability } from "@/lib/stock";
 import { countLabel } from "@/lib/count-label";
+import { LISTED_WORDS } from "@/lib/resolve-test-fields";
 
 /**
  * Schema.org JSON-LD builders and validation.
@@ -17,6 +19,12 @@ export interface JsonLdIssue {
   readonly node: string;
   readonly message: string;
 }
+
+/** The page that lists the providers, by the name it has everywhere. */
+const PROVIDERS_CRUMB = {
+  name: "Providers we compare",
+  url: `${SITE_URL}/trusted-providers`,
+};
 
 const isPlainObject = (value: unknown): value is JsonLdNode =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -145,10 +153,7 @@ export const buildProviderSchema = ({
 
   return [
     provider,
-    buildBreadcrumbSchema([
-      { name: "Providers", url: `${SITE_URL}/trusted-providers` },
-      { name: providerName, url },
-    ]),
+    buildBreadcrumbSchema([PROVIDERS_CRUMB, { name: providerName, url }]),
   ];
 };
 
@@ -162,6 +167,12 @@ interface TestSchemaInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** True on sale, false sold out, null or absent when it is not known. */
+  readonly inStock?: boolean | null;
+  /** The provider's own words for it, such as "Up to 150 biomarkers". */
+  readonly biomarkerLabel?: string | null;
+  /** An add-on is sold only with a main test, so it is never a product. */
+  readonly isAddon?: boolean;
 }
 
 /** MedicalTest, source-priced Product and BreadcrumbList for a test page. */
@@ -174,6 +185,9 @@ export const buildTestSchema = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  inStock,
+  biomarkerLabel,
+  isAddon = false,
 }: TestSchemaInput): readonly JsonLdNode[] => {
   const test: JsonLdNode = {
     "@context": "https://schema.org",
@@ -197,19 +211,32 @@ export const buildTestSchema = ({
     isRelatedTo: { "@id": `${url}#medical-test` },
   };
 
-  if (biomarkerCount != null && biomarkerCount > 0) {
+  const measured =
+    biomarkerLabel ||
+    (biomarkerCount != null && biomarkerCount > 0
+      ? countLabel(biomarkerCount, "biomarker")
+      : null);
+  if (measured) {
     test.subjectOf = {
       "@type": "CreativeWork",
-      name: `${countLabel(biomarkerCount, "biomarker")} measured`,
+      // "21 tests listed, including 1 panel" is a sentence of its own.
+      name: LISTED_WORDS.test(measured) ? measured : `${measured} measured`,
     };
   }
 
-  if (priceGbp != null && Number.isFinite(priceGbp) && priceGbp > 0) {
-    product.offers = {
+  let offers: JsonLdNode | null = null;
+  if (
+    !isAddon &&
+    priceGbp != null &&
+    Number.isFinite(priceGbp) &&
+    priceGbp > 0
+  ) {
+    offers = {
       "@type": "Offer",
       price: priceGbp.toFixed(2),
       priceCurrency: "GBP",
       ...(priceRoute ? { description: priceRoute } : {}),
+      ...offerAvailability(inStock),
       url,
       seller: { "@type": "Organization", name: providerName },
     };
@@ -217,9 +244,11 @@ export const buildTestSchema = ({
 
   return [
     test,
-    product,
+    // Google takes a product only with an offer, a review or a rating. A test
+    // with no stated price has none of them, so it is a medical test alone.
+    ...(offers ? [{ ...product, offers }] : []),
     buildBreadcrumbSchema([
-      { name: "Providers", url: `${SITE_URL}/trusted-providers` },
+      PROVIDERS_CRUMB,
       { name: providerName, url: `${SITE_URL}/provider/${providerId}` },
       { name: testName, url },
     ]),

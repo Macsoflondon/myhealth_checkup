@@ -3,16 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Reply = { data: unknown; error: unknown };
 const db = vi.hoisted(() => ({
   reads: {} as Record<string, { data: unknown; error: unknown }>,
-  writes: [] as {
-    table: string;
-    method: string;
-    payload: unknown;
-    filters: unknown[];
-  }[],
-  updateReply: { data: [{ id: "t1" }], error: null } as {
-    data: unknown;
-    error: unknown;
-  },
+  /** Writes with the service key. There must be none. */
+  writes: [] as string[],
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -22,29 +14,20 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         Promise.resolve(db.reads[table] ?? { data: null, error: null });
       const reader: Record<string, unknown> = {
         maybeSingle: read,
-        limit: read,
+        range: read,
       };
-      for (const method of ["select", "eq"]) reader[method] = () => reader;
-      const write = (method: string) => (payload: unknown) => {
-        const entry = { table, method, payload, filters: [] as unknown[] };
-        db.writes.push(entry);
-        const chain = {
-          eq: (column: string, value: unknown) => {
-            entry.filters.push([column, value]);
-            return chain;
-          },
-          select: () => Promise.resolve(db.updateReply),
-          then: (resolve: (value: Reply) => unknown) =>
-            Promise.resolve({ data: null, error: null }).then(resolve),
-        };
-        return chain;
+      for (const method of ["select", "eq", "order"])
+        reader[method] = () => reader;
+      const write = (method: string) => () => {
+        db.writes.push(`${method} ${table}`);
+        return Promise.resolve({ data: null, error: null });
       };
       return { ...reader, update: write("update"), insert: write("insert") };
     },
   },
 }));
 
-import { applyProviderList } from "./biomarker-apply.server";
+import { applyProviderList, type AdminRpc } from "./biomarker-apply.server";
 
 const run = (item: Record<string, unknown> = {}) => ({
   data: {
@@ -79,12 +62,13 @@ const test = (extra: Record<string, unknown> = {}) => ({
   },
   error: null,
 });
-const catalogueWrites = () =>
-  db.writes.filter((write) => write.table === "provider_tests");
+const APPLIED = { data: { ok: true, biomarkers: 2 }, error: null };
+const rpc = vi.fn<AdminRpc["rpc"]>();
+const apply = () => applyProviderList("r1", "t1", { rpc });
 
 beforeEach(() => {
   db.writes.length = 0;
-  db.updateReply = { data: [{ id: "t1" }], error: null };
+  rpc.mockReset().mockResolvedValue(APPLIED);
   db.reads = {
     scrape_runs: run(),
     provider_tests: test(),
@@ -93,40 +77,23 @@ beforeEach(() => {
 });
 
 describe("using a provider's biomarker list", () => {
-  it("writes the list the sync read, and keeps the old one in the log", async () => {
-    const result = await applyProviderList("r1", "t1", "admin-1");
-    expect(result).toEqual({
+  it("changes and logs in one database step, with the admin's own sign-in", async () => {
+    expect(await apply()).toEqual({
       ok: true,
       message:
         "Kidney Profile now lists 2 biomarkers. Public pages follow within a few minutes.",
     });
-    expect(catalogueWrites()).toEqual([
-      {
-        table: "provider_tests",
-        method: "update",
-        payload: {
-          biomarkers_list: ["Creatinine", "Urea"],
-          biomarker_count: 2,
-          biomarkers_not_stated: false,
-        },
-        filters: [
-          ["id", "t1"],
-          ["is_active", true],
-          ["updated_at", "2026-12-29T00:16:00Z"],
-        ],
-      },
-    ]);
-    expect(db.writes.at(-1)).toMatchObject({
-      table: "admin_activity_log",
-      payload: [
+    expect(rpc.mock.calls).toEqual([
+      [
+        "admin_apply_biomarker_list",
         {
-          admin_user_id: "admin-1",
-          action: "biomarker_list_applied",
-          old_value: { biomarkers_list: ["Creatinine", "Magnesium"] },
-          success: true,
+          p_run_id: "r1",
+          p_test_id: "t1",
+          p_updated_at: "2026-12-29T00:16:00Z",
         },
       ],
-    });
+    ]);
+    expect(db.writes).toEqual([]);
   });
 
   it.each([
@@ -146,16 +113,26 @@ describe("using a provider's biomarker list", () => {
     async (_label, runs, tests) => {
       db.reads["scrape_runs"] = runs;
       db.reads["provider_tests"] = tests;
-      expect((await applyProviderList("r1", "t1", "admin-1")).ok).toBe(false);
-      expect(catalogueWrites()).toEqual([]);
+      expect((await apply()).ok).toBe(false);
+      expect(rpc).not.toHaveBeenCalled();
+      expect(db.writes).toEqual([]);
     },
   );
 
-  it("does not claim success when the row changed in between", async () => {
-    db.updateReply = { data: [], error: null };
-    expect(await applyProviderList("r1", "t1", "admin-1")).toMatchObject({
-      ok: false,
-      message: expect.stringContaining("Nothing was written"),
-    });
-  });
+  it.each([
+    [{ data: { ok: false, reason: "changed" }, error: null }, /changed while/],
+    [{ data: { ok: false, reason: "no_list" }, error: null }, /no list/],
+    [{ data: null, error: null }, /gave no answer/],
+    [{ data: null, error: { code: "23514" } }, /Nothing was written/],
+  ])(
+    "does not claim success when the database answers %j",
+    async (reply, message) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      rpc.mockResolvedValue(reply);
+      expect(await apply()).toMatchObject({
+        ok: false,
+        message: expect.stringMatching(message),
+      });
+    },
+  );
 });

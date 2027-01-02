@@ -8,13 +8,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { AiConsent, useAiConsent } from "./ai-consent";
-import { AiNotice } from "./ai-notice";
+import { useAiConsent } from "@/hooks/use-ai-consent";
+import { AiConsentBox, AiConsentReason } from "./ai-consent-box";
 import { GapResults } from "./gap-results";
 
 // Keep the ages, values and length in step with
-// supabase/functions/hidden-gap-detector/validate.ts.
-const AGE_MIN = 18;
+// supabase/functions/hidden-gap-detector/validate.ts. Under 18 the function
+// answers with GP advice and no tests, so the form lets the age through.
+const AGE_MIN = 0;
 const AGE_MAX = 100;
 const CONDITIONS_MAX = 200;
 
@@ -104,7 +105,7 @@ const HiddenGapDetector = () => {
   const [lastCheckup, setLastCheckup] = useState("");
   const [conditions, setConditions] = useState("");
   const [showResults, setShowResults] = useState(false);
-  const aiConsent = useAiConsent();
+  const consent = useAiConsent("anthropic");
 
   const detection = useMutation({
     mutationFn: detectGaps,
@@ -116,8 +117,7 @@ const HiddenGapDetector = () => {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (detection.isPending) return;
-    if (!aiConsent.granted()) return;
+    if (detection.isPending || !consent.maySend()) return;
     detection.mutate({
       age: Number(age),
       gender,
@@ -232,23 +232,20 @@ const HiddenGapDetector = () => {
             <p id="gap-conditions-help" className="text-xs text-brand-navy/70">
               Up to {CONDITIONS_MAX} characters. We do not store your answers.
             </p>
-            <AiNotice id="gap-conditions-notice" />
           </div>
-          <AiConsent
-            what="my answers"
-            why="to put the gaps in order and word them"
-            {...aiConsent.field}
-          />
+          <AiConsentBox consent={consent} id="gap-conditions-notice" />
           {detection.isError && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {detection.error.message}
             </p>
           )}
+          <AiConsentReason consent={consent} />
           <Button
             type="submit"
             size="lg"
-            className="w-full"
-            disabled={detection.isPending}
+            className="w-full aria-disabled:opacity-60"
+            aria-disabled={detection.isPending || undefined}
+            {...consent.sendProps}
           >
             {detection.isPending ? "Checking for gaps" : "Show my gaps"}
           </Button>

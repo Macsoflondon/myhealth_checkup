@@ -217,6 +217,20 @@ describe("Claude's part", () => {
     expect(answer?.choices[0]?.why).toBeNull();
   });
 
+  it("loses words that name a test it was not given, or promise an outcome", () => {
+    for (const why of [
+      "The Premium Thyroid Panel measures TSH.",
+      "This area covers TSH and gives you peace of mind.",
+      "This area covers TSH and IGF-1.",
+    ]) {
+      const answer = read({
+        summary: "You asked about your thyroid, so TSH comes first for you.",
+        areas: [area("thyroid", why)],
+      });
+      expect(answer?.choices[0]?.why, why).toBeNull();
+    }
+  });
+
   it("is refused when no listed area is named", () => {
     for (const value of [null, {}, { areas: [] }, { areas: [area("x", "y")] }])
       expect(read(value)).toBeNull();

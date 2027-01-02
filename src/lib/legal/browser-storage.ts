@@ -2,7 +2,8 @@
  * Everything the site keeps in a visitor's browser. The cookie policy shows
  * this list, and policy-pages.test.tsx fails when the code stores a key that is
  * not in it, or when an entry here is stored nowhere. Checked against the live
- * site on 02/01/2027 with a fresh browser.
+ * site on 02/01/2027 with a fresh browser. legal-pages.test.ts checks the names
+ * a library writes, and that each statistics item waits for the banner.
  */
 export type StorageCategory = "necessary" | "asked-for" | "analytics";
 
@@ -101,11 +102,12 @@ export const STORED_ITEMS: readonly StoredItem[] = [
     category: "necessary",
   },
   {
-    name: "login_attempts",
+    name: "mhc.session.lastActivity",
     kind: "Local storage",
     setBy: US,
-    purpose: "Counts failed sign-ins on this device.",
-    lasts: "Until you sign in",
+    purpose:
+      "Signs you out when you stop using the site. Set only when you sign in.",
+    lasts: "Until you sign out",
     category: "necessary",
   },
   {

@@ -10,7 +10,7 @@ import {
 } from "@/api/supabase/categoryRules.api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import {
   Card,
   CardContent,
@@ -20,15 +20,12 @@ import {
 } from "@/components/ui/card";
 import { getProviderName } from "@/constants/providers";
 import { toast } from "@/hooks/use-toast";
-import {
-  CATEGORY_REVIEW_KEY,
-  sectionsWithoutRule,
-  testCount,
-} from "@/lib/admin/category-review";
+import { CATEGORY_REVIEW_KEY, testCount } from "@/lib/admin/category-review";
+import { errorText } from "@/lib/admin/read-error";
 import { ConfirmButton } from "@/components/control/confirm-button";
 import { CategorySelect } from "./CategorySelect";
 
-const RULES_KEY = ["category-rules"];
+const RULES_KEY = ["control", "category-rules"];
 
 interface RuleRowProps {
   provider: string;
@@ -148,14 +145,14 @@ export function SectionMappingAuditPanel() {
     onError: (error) =>
       toast({
         title: "The rule was not saved",
-        description: error.message,
+        description: errorText(error),
         variant: "destructive",
       }),
   });
 
   const rules = useMemo(() => rulesQuery.data ?? [], [rulesQuery.data]);
   const pages = reviewQuery.data?.pages ?? [];
-  const missing = sectionsWithoutRule(reviewQuery.data?.tests ?? []);
+  const missing = reviewQuery.data?.sections_without_rule ?? [];
   const waiting = rules.filter((rule) => rule.needs_review);
   const byProvider = useMemo(() => {
     const groups = new Map<string, CategoryRule[]>();
@@ -201,14 +198,15 @@ export function SectionMappingAuditPanel() {
             <CardDescription>
               A rule places a new test by the section its provider gives. Saving
               a rule moves the tests it governs at once. A test with a confirmed
-              page never moves. {rules.length} rules across {byProvider.length}{" "}
-              providers.
+              page never moves.
+              {rulesQuery.data &&
+                ` ${rules.length} rules across ${byProvider.length} providers.`}
             </CardDescription>
           </div>
-          <Button
+          <BusyButton
             size="sm"
             variant="outline"
-            disabled={loading}
+            busy={loading}
             onClick={() => {
               void rulesQuery.refetch();
               void reviewQuery.refetch();
@@ -220,13 +218,13 @@ export function SectionMappingAuditPanel() {
               <RefreshCw className="mr-2 h-4 w-4" />
             )}
             Check again
-          </Button>
+          </BusyButton>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {error ? (
           <Alert variant="destructive">
-            <AlertDescription>{error.message}</AlertDescription>
+            <AlertDescription>{errorText(error)}</AlertDescription>
           </Alert>
         ) : (
           rulesQuery.data &&

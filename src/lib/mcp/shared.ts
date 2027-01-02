@@ -10,7 +10,7 @@ export type ToolTextResult = {
 };
 
 export const PRICE_NOTE =
-  "Prices are the provider's own published prices on the date shown in updated_at and can change. Confirm the final price on the provider's page. For comparison only; not medical advice.";
+  "Prices are the provider's own published prices on the date shown in updated_at and can change. When collection_fee_type is self_arranged or varies, total_expected_cost leaves out the blood draw: add collection_fee_amount, the provider's lowest fee for one, or say the fee is not stated when it is null. Confirm the final price on the provider's page. For comparison only; not medical advice.";
 
 /**
  * The public key. Lovable hosting sets SUPABASE_PUBLISHABLE_KEY; the Supabase
@@ -51,6 +51,27 @@ export function fail(message: string): ToolTextResult {
     content: [{ type: "text", text: `Error: ${message}` }],
     isError: true,
   };
+}
+
+export const READ_FAILED =
+  "This could not be done just now. Please try again in a minute.";
+
+/** What a fault says, for the function's own log. Never for the caller. */
+export function faultDetail(error: unknown): string {
+  const message =
+    error !== null && typeof error === "object" && "message" in error
+      ? error.message
+      : error;
+  return truncate(
+    typeof message === "string" ? message : "unknown fault",
+    500,
+  )!;
+}
+
+/** A fixed sentence for the caller. The fault itself goes to the log. */
+export function failRead(tool: string, error: unknown): ToolTextResult {
+  console.error(`[mcp] ${tool} failed: ${faultDetail(error)}`);
+  return fail(READ_FAILED);
 }
 
 /** Escapes LIKE wildcards so user keywords match literally. */

@@ -1,16 +1,61 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "./helpers/test";
 
 /**
- * End-to-end: open a test's detail modal (ProviderTestDetailModal, rendered by
- * the homepage provider showcase), add the test to compare from inside the
- * modal, and assert the user lands on /compare/results with that test visible.
+ * End-to-end: open a test's details from the strip of tests on the home page,
+ * add the test to compare inside the dialog, and open /compare/results with
+ * that test on it.
  */
 
+/** The strip also holds hidden copies of its first set; the role leaves them out. */
+const stripButton = (page: Page) =>
+  page
+    .locator(".performance-marquee")
+    .getByRole("button", { name: /^View details of /i })
+    .first();
+
+/** Opens the details of the first test on the strip and returns its name. */
+async function openFirstTest(page: Page): Promise<string> {
+  const trigger = stripButton(page);
+  // The strip is mounted once it scrolls into view.
+  for (let i = 0; i < 20 && (await trigger.count()) === 0; i++) {
+    await page.mouse.wheel(0, 1200);
+    await page.waitForTimeout(500);
+  }
+  await expect(trigger).toBeVisible({ timeout: 30_000 });
+  const label = (await trigger.getAttribute("aria-label")) ?? "";
+  const testName = label.replace(/^View details of /i, "").trim();
+  expect(testName.length).toBeGreaterThan(0);
+
+  const dialog = page.getByRole("dialog");
+  // The strip scrolls all the time, so the button is never "stable" for a
+  // pointer: send the click itself. A click before React has taken over the
+  // page is lost, so send it again until the dialog is there.
+  await expect(async () => {
+    if ((await dialog.count()) === 0) await trigger.dispatchEvent("click");
+    await expect(dialog).toBeVisible({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
+  await expect(dialog).toContainText(testName);
+  return testName;
+}
+
+/** Adds the open test, closes the dialog and goes to the comparison. */
+async function addAndCompare(page: Page) {
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: /^\+ Compare$/ }).click();
+  await expect(
+    dialog.getByRole("button", { name: /In Compare/ }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.goto("/compare/results", { waitUntil: "domcontentloaded" });
+  await page.waitForURL(/\/compare\/results\?ids=/);
+}
+
 test.beforeEach(async ({ page }) => {
-  // Start from a clean compare selection so assertions are unambiguous.
-  await page.addInitScript(() =>
-    window.localStorage.removeItem("mhc:compare:v2"),
-  );
+  // Each test has a fresh browser profile, so the selection starts empty. The
+  // key is compareStore's: clearing it on every load, as this did, would also
+  // clear the selection under test when a page is loaded again.
+  await page.goto("/", { waitUntil: "domcontentloaded" });
 });
 
 test.setTimeout(90_000);
@@ -18,35 +63,8 @@ test.setTimeout(90_000);
 test("adding a test from the detail modal lands on /compare/results with the item visible", async ({
   page,
 }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  // The showcase is lazily mounted once it scrolls into view.
-  const detailsTrigger = page
-    .getByRole("button", { name: /^View details for /i })
-    .first();
-
-  for (let i = 0; i < 20 && (await detailsTrigger.count()) === 0; i++) {
-    await page.mouse.wheel(0, 1200);
-    await page.waitForTimeout(500);
-  }
-
-  await expect(detailsTrigger).toBeVisible({ timeout: 30_000 });
-
-  const label = (await detailsTrigger.getAttribute("aria-label")) ?? "";
-  const testName = label.replace(/^View details for /i, "").trim();
-  expect(testName.length).toBeGreaterThan(0);
-
-  // The filmstrip scrolls continuously, so the element is never "stable"
-  // for a pointer click; dispatch the click event directly.
-  await detailsTrigger.dispatchEvent("click");
-
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(testName);
-
-  await dialog.getByRole("button", { name: /compare this test/i }).click();
-
-  await page.waitForURL(/\/compare\/results/);
+  const testName = await openFirstTest(page);
+  await addAndCompare(page);
 
   // The comparison table must render the selected test, not the empty state.
   await expect(page.getByText(/no tests selected yet/i)).toHaveCount(0);
@@ -58,7 +76,7 @@ test("adding a test from the detail modal lands on /compare/results with the ite
   const stored = await page.evaluate(
     () =>
       JSON.parse(
-        window.localStorage.getItem("mhc:compare:v2") ?? "[]",
+        window.localStorage.getItem("mhc:compare:v3") ?? "[]",
       ) as Array<{
         name: string;
       }>,
@@ -70,23 +88,8 @@ test("adding a test from the detail modal lands on /compare/results with the ite
 test("a /compare/results deep link rehydrates the selection in a fresh session", async ({
   page,
 }) => {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-
-  const detailsTrigger = page
-    .getByRole("button", { name: /^View details for /i })
-    .first();
-  for (let i = 0; i < 20 && (await detailsTrigger.count()) === 0; i++) {
-    await page.mouse.wheel(0, 1200);
-    await page.waitForTimeout(500);
-  }
-  // The filmstrip scrolls continuously, so the element is never "stable"
-  // for a pointer click; dispatch the click event directly.
-  await detailsTrigger.dispatchEvent("click");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: /compare this test/i })
-    .click();
-  await page.waitForURL(/\/compare\/results\?ids=/);
+  await openFirstTest(page);
+  await addAndCompare(page);
 
   const shareUrl = page.url();
 
@@ -94,13 +97,13 @@ test("a /compare/results deep link rehydrates the selection in a fresh session",
   await page.context().clearCookies();
   await page.goto("about:blank");
   await page.goto(shareUrl, { waitUntil: "domcontentloaded" });
-  await page.evaluate(() => window.localStorage.removeItem("mhc:compare:v2"));
+  await page.evaluate(() => window.localStorage.removeItem("mhc:compare:v3"));
   await page.reload({ waitUntil: "domcontentloaded" });
 
   await expect(page.getByText(/no tests selected yet/i)).toHaveCount(0);
   const stored = await page.evaluate(async () => {
     for (let i = 0; i < 40; i++) {
-      const raw = window.localStorage.getItem("mhc:compare:v2");
+      const raw = window.localStorage.getItem("mhc:compare:v3");
       if (raw && raw !== "[]") return JSON.parse(raw) as Array<{ id: string }>;
       await new Promise((r) => setTimeout(r, 500));
     }

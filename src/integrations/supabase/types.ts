@@ -103,6 +103,31 @@ export type Database = {
         }
         Relationships: []
       }
+      affiliate_click_cap_hits: {
+        Row: {
+          cap: string
+          clicks: number
+          first_at: string
+          last_at: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          cap: string
+          clicks?: number
+          first_at?: string
+          last_at?: string
+          window_start: string
+        }
+        Update: {
+          cap?: string
+          clicks?: number
+          first_at?: string
+          last_at?: string
+          window_start?: string
+        }
+        Relationships: []
+      }
       affiliate_click_rate_limits: {
         Row: {
           hits: number
@@ -2162,6 +2187,54 @@ export type Database = {
           },
         ]
       }
+      consumer_complaints: {
+        Row: {
+          acknowledged_at: string | null
+          category: string
+          consent_given_at: string
+          created_at: string
+          email: string
+          first_seen_at: string | null
+          id: string
+          message: string
+          name: string
+          notified_at: string | null
+          order_ref: string | null
+          provider_name: string | null
+          reference: string
+        }
+        Insert: {
+          acknowledged_at?: string | null
+          category: string
+          consent_given_at: string
+          created_at?: string
+          email: string
+          first_seen_at?: string | null
+          id?: string
+          message: string
+          name: string
+          notified_at?: string | null
+          order_ref?: string | null
+          provider_name?: string | null
+          reference: string
+        }
+        Update: {
+          acknowledged_at?: string | null
+          category?: string
+          consent_given_at?: string
+          created_at?: string
+          email?: string
+          first_seen_at?: string | null
+          id?: string
+          message?: string
+          name?: string
+          notified_at?: string | null
+          order_ref?: string | null
+          provider_name?: string | null
+          reference?: string
+        }
+        Relationships: []
+      }
       cron_run_log: {
         Row: {
           created_at: string
@@ -3587,6 +3660,9 @@ export type Database = {
         Row: {
           code_hash: string
           created_at: string
+          hash_algorithm: string
+          hash_iterations: number | null
+          hash_salt: string | null
           id: string
           used_at: string | null
           user_id: string
@@ -3595,6 +3671,9 @@ export type Database = {
         Insert: {
           code_hash: string
           created_at?: string
+          hash_algorithm?: string
+          hash_iterations?: number | null
+          hash_salt?: string | null
           id?: string
           used_at?: string | null
           user_id: string
@@ -3602,6 +3681,9 @@ export type Database = {
         Update: {
           code_hash?: string
           created_at?: string
+          hash_algorithm?: string
+          hash_iterations?: number | null
+          hash_salt?: string | null
           id?: string
           used_at?: string | null
           user_id?: string
@@ -3629,6 +3711,7 @@ export type Database = {
       }
       mhc_manual_runs: {
         Row: {
+          answered_at: string | null
           error: string | null
           id: number
           job_name: string
@@ -3638,9 +3721,12 @@ export type Database = {
           requested_by: string | null
           run_after: string
           sent_at: string | null
+          status_code: number | null
+          timed_out: boolean | null
         }
         ComputedFields: never
         Insert: {
+          answered_at?: string | null
           error?: string | null
           id?: never
           job_name: string
@@ -3650,8 +3736,11 @@ export type Database = {
           requested_by?: string | null
           run_after: string
           sent_at?: string | null
+          status_code?: number | null
+          timed_out?: boolean | null
         }
         Update: {
+          answered_at?: string | null
           error?: string | null
           id?: never
           job_name?: string
@@ -3661,44 +3750,67 @@ export type Database = {
           requested_by?: string | null
           run_after?: string
           sent_at?: string | null
+          status_code?: number | null
+          timed_out?: boolean | null
         }
         Relationships: []
       }
       newsletter_subscribers: {
         Row: {
+          confirm_expires_at: string | null
+          confirm_links: Json
+          confirm_requests_count: number
+          confirm_requests_since: string | null
+          confirmed_at: string | null
           consent_ip: unknown
           consent_user_agent: string | null
           created_at: string
           email: string
           id: string
+          pending_expired_at: string | null
           source: string | null
           status: string
           subscribed_at: string
+          unsubscribe_token: string
           unsubscribed_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          confirm_expires_at?: string | null
+          confirm_links?: Json
+          confirm_requests_count?: number
+          confirm_requests_since?: string | null
+          confirmed_at?: string | null
           consent_ip?: unknown
           consent_user_agent?: string | null
           created_at?: string
           email: string
           id?: string
+          pending_expired_at?: never
           source?: string | null
           status?: string
           subscribed_at?: string
+          unsubscribe_token?: string
           unsubscribed_at?: string | null
           updated_at?: string
         }
         Update: {
+          confirm_expires_at?: string | null
+          confirm_links?: Json
+          confirm_requests_count?: number
+          confirm_requests_since?: string | null
+          confirmed_at?: string | null
           consent_ip?: unknown
           consent_user_agent?: string | null
           created_at?: string
           email?: string
           id?: string
+          pending_expired_at?: never
           source?: string | null
           status?: string
           subscribed_at?: string
+          unsubscribe_token?: string
           unsubscribed_at?: string | null
           updated_at?: string
         }
@@ -4886,6 +4998,63 @@ export type Database = {
         }
         Relationships: []
       }
+      provider_accreditations: {
+        Row: {
+          checked_on: string | null
+          covers_testing: boolean | null
+          evidence_url: string | null
+          holder_is_partner: boolean | null
+          holder_name: string | null
+          is_shown: boolean
+          note: string | null
+          provider_id: string
+          reference: string | null
+          register_url: string | null
+          scheme: string
+          scope_note: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_on?: string | null
+          covers_testing?: boolean | null
+          evidence_url?: string | null
+          holder_is_partner?: boolean | null
+          holder_name?: string | null
+          is_shown?: never
+          note?: string | null
+          provider_id: string
+          reference?: string | null
+          register_url?: string | null
+          scheme: string
+          scope_note?: string | null
+          status: string
+        }
+        Update: {
+          checked_on?: string | null
+          covers_testing?: boolean | null
+          evidence_url?: string | null
+          holder_is_partner?: boolean | null
+          holder_name?: string | null
+          is_shown?: never
+          note?: string | null
+          provider_id?: string
+          reference?: string | null
+          register_url?: string | null
+          scheme?: string
+          scope_note?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "provider_accreditations_provider_id_fkey"
+            columns: ["provider_id"]
+            isOneToOne: false
+            referencedRelation: "provider_metadata"
+            referencedColumns: ["slug"]
+          },
+        ]
+      }
       provider_biomarker_products: {
         Row: {
           biomarker_name: string
@@ -4961,6 +5130,7 @@ export type Database = {
       }
       provider_blog_posts: {
         Row: {
+          article_read_at: string | null
           category: string
           created_at: string
           excerpt: string
@@ -4978,6 +5148,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          article_read_at?: string | null
           category?: string
           created_at?: string
           excerpt?: string
@@ -4994,6 +5165,7 @@ export type Database = {
           url: string
         }
         Update: {
+          article_read_at?: string | null
           category?: string
           created_at?: string
           excerpt?: string
@@ -5331,10 +5503,13 @@ export type Database = {
       provider_ratings: {
         Row: {
           checked_at: string | null
+          hidden_at: string | null
+          hidden_reason: string | null
           is_provider_stated: boolean
           last_attempt_at: string | null
           last_error: string | null
           last_status: string | null
+          listing_url: string | null
           provider_id: string
           rating: number | null
           review_count: number | null
@@ -5345,10 +5520,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           checked_at?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
           is_provider_stated?: boolean
           last_attempt_at?: string | null
           last_error?: string | null
           last_status?: string | null
+          listing_url?: string | null
           provider_id: string
           rating?: number | null
           review_count?: number | null
@@ -5358,10 +5536,13 @@ export type Database = {
         }
         Update: {
           checked_at?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
           is_provider_stated?: boolean
           last_attempt_at?: string | null
           last_error?: string | null
           last_status?: string | null
+          listing_url?: string | null
           provider_id?: string
           rating?: number | null
           review_count?: number | null
@@ -5555,6 +5736,8 @@ export type Database = {
         Row: {
           created_at: string
           excluded_by: string
+          name_key: string | null
+          name_words: string[]
           product_path: string
           provider_id: string
           reason: string
@@ -5563,6 +5746,8 @@ export type Database = {
         Insert: {
           created_at?: string
           excluded_by?: string
+          name_key?: string | null
+          name_words?: string[]
           product_path: string
           provider_id: string
           reason: string
@@ -5570,6 +5755,8 @@ export type Database = {
         Update: {
           created_at?: string
           excluded_by?: string
+          name_key?: string | null
+          name_words?: string[]
           product_path?: string
           provider_id?: string
           reason?: string
@@ -5733,6 +5920,7 @@ export type Database = {
           collection_fee_type: string | null
           collection_fee_verification: string | null
           collection_method: string | null
+          confirmed_test_id: string | null
           created_at: string
           current_price: number | null
           discount_percentage: number | null
@@ -5763,6 +5951,7 @@ export type Database = {
           collection_fee_type?: string | null
           collection_fee_verification?: string | null
           collection_method?: string | null
+          confirmed_test_id?: string | null
           created_at?: string
           current_price?: number | null
           discount_percentage?: number | null
@@ -5792,6 +5981,7 @@ export type Database = {
           collection_fee_type?: string | null
           collection_fee_verification?: string | null
           collection_method?: string | null
+          confirmed_test_id?: string | null
           created_at?: string
           current_price?: number | null
           discount_percentage?: number | null
@@ -5873,6 +6063,7 @@ export type Database = {
         Row: {
           base_price: number | null
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarkers_list: Json | null
           biomarkers_not_stated: boolean | null
           canonical_category: string | null
@@ -5898,7 +6089,9 @@ export type Database = {
           description_scraped: string | null
           description_source: string | null
           discount_percentage: number | null
+          earlier_slugs: string[]
           field_completeness_score: number | null
+          food_count: number | null
           gallery_image_urls: string[]
           gender_specific: string | null
           goals: string[] | null
@@ -5968,6 +6161,7 @@ export type Database = {
         Insert: {
           base_price?: number | null
           biomarker_count?: number | null
+          biomarker_count_qualifier?: string | null
           biomarkers_list?: Json | null
           biomarkers_not_stated?: boolean | null
           canonical_category?: string | null
@@ -5993,7 +6187,9 @@ export type Database = {
           description_scraped?: string | null
           description_source?: string | null
           discount_percentage?: number | null
+          earlier_slugs?: string[]
           field_completeness_score?: number | null
+          food_count?: number | null
           gallery_image_urls?: string[]
           gender_specific?: string | null
           goals?: string[] | null
@@ -6062,6 +6258,7 @@ export type Database = {
         Update: {
           base_price?: number | null
           biomarker_count?: number | null
+          biomarker_count_qualifier?: string | null
           biomarkers_list?: Json | null
           biomarkers_not_stated?: boolean | null
           canonical_category?: string | null
@@ -6087,7 +6284,9 @@ export type Database = {
           description_scraped?: string | null
           description_source?: string | null
           discount_percentage?: number | null
+          earlier_slugs?: string[]
           field_completeness_score?: number | null
+          food_count?: number | null
           gallery_image_urls?: string[]
           gender_specific?: string | null
           goals?: string[] | null
@@ -8476,12 +8675,19 @@ export type Database = {
           biomarker_abbreviation: string | null
           biomarker_category: string | null
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarker_id: string | null
           biomarker_name: string | null
           clinic_visit_available: boolean | null
+          collection_fee_gbp: number | null
+          collection_fee_type: string | null
+          food_count: number | null
           home_kit_available: boolean | null
+          in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
+          measurement_type: string | null
+          panel_label: string | null
           price_check_stale: boolean | null
           price_gbp: number | null
           provider_id: string | null
@@ -8535,7 +8741,7 @@ export type Database = {
       api_v1_providers: {
         Row: {
           accreditation_checked_on: string | null
-          accreditation_notes: string[] | null
+          accreditations: Json | null
           addon_count: number | null
           companies_house_number: string | null
           id: string | null
@@ -8555,22 +8761,28 @@ export type Database = {
       api_v1_tests: {
         Row: {
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarkers: Json | null
           category: string | null
           clinic_phlebotomy_cost_gbp: number | null
           clinic_visit_available: boolean | null
           clinical_review_fee_gbp: number | null
+          clinical_review_stated: boolean | null
           clinical_review_type: string | null
           collection_fee_gbp: number | null
           collection_fee_type: string | null
           collection_method: string | null
+          food_count: number | null
           gender_specific: string | null
           home_kit_available: boolean | null
           home_phlebotomy_cost_gbp: number | null
           id: string | null
+          in_stock: boolean | null
           is_addon: boolean | null
           last_checked_at: string | null
           location_options: Json | null
+          measurement_type: string | null
+          panel_label: string | null
           price_check_stale: boolean | null
           price_gbp: number | null
           provider_id: string | null
@@ -9032,6 +9244,7 @@ export type Database = {
       unified_provider_tests: {
         Row: {
           biomarker_count: number | null
+          biomarker_count_qualifier: string | null
           biomarkers_list: Json | null
           biomarkers_listed: number | null
           body_system: string | null
@@ -9045,16 +9258,20 @@ export type Database = {
           collection_method: string | null
           description: string | null
           discount_percentage: number | null
+          food_count: number | null
           home_kit_available: boolean | null
           id: string | null
           image_url: string | null
+          in_stock: boolean | null
           is_addon: boolean | null
           is_popular: boolean | null
           lab_cqc_regulated: boolean | null
           lab_iso15189: boolean | null
           lab_ukas_accredited: boolean | null
           location_options: Json | null
+          measurement_type: string | null
           original_price: number | null
+          panel_label: string | null
           popularity_rank: number | null
           price: number | null
           price_checked_at: string | null
@@ -9257,11 +9474,31 @@ export type Database = {
       }
     }
     Functions: {
+      admin_acknowledge_alert: {
+        Args: { p_id: string; p_on?: boolean }
+        Returns: boolean
+      }
+      admin_alert_recipient_addresses: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          email: string
+          in_use: boolean
+        }[]
+      }
+      admin_apply_biomarker_list: {
+        Args: { p_run_id: string; p_test_id: string; p_updated_at: string }
+        Returns: Json
+      }
       admin_category_review: { Args: { p_search?: string }; Returns: Json }
+      admin_change_incident: {
+        Args: { p_change: string; p_id: string; p_note?: string }
+        Returns: undefined
+      }
       admin_confirm_test_categories: {
         Args: { p_changes: Json }
         Returns: Json
       }
+      admin_consumer_complaints: { Args: { p_limit?: number }; Returns: Json }
       admin_cron_overview: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9276,6 +9513,14 @@ export type Database = {
           runs_24h: number
           schedule: string
         }[]
+      }
+      admin_erase_complaint: {
+        Args: { p_id: string; p_reason: string }
+        Returns: Json
+      }
+      admin_erase_person: {
+        Args: { p_email: string; p_reason: string; p_session: string }
+        Returns: Json
       }
       admin_function_stats: {
         Args: { p_hours?: number }
@@ -9294,11 +9539,37 @@ export type Database = {
         }[]
       }
       admin_live_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_person_data: {
+        Args: { p_email?: string; p_session?: string }
+        Returns: Json
+      }
       admin_platform_health: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_price_sync_status: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      admin_provider_accreditations: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          checked_on: string
+          covers_testing: boolean
+          evidence_url: string
+          holder_is_partner: boolean
+          holder_name: string
+          is_shown: boolean
+          listed_tests: number
+          note: string
+          provider_id: string
+          provider_name: string
+          reference: string
+          register_url: string
+          research_source: string
+          scheme: string
+          scope_note: string
+          status: string
+        }[]
+      }
+      admin_provider_scores: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_request_price_sync: { Args: { p_provider?: string }; Returns: Json }
       admin_set_category_rule: {
         Args: {
@@ -9308,7 +9579,36 @@ export type Database = {
         }
         Returns: Json
       }
+      admin_set_provider_score_hidden: {
+        Args: { p_hidden: boolean; p_provider_id: string; p_reason: string }
+        Returns: undefined
+      }
+      admin_set_test_master: {
+        Args: { p_from: string; p_test_id: string; p_to: string }
+        Returns: Json
+      }
+      admin_test_mapper_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      admin_soc_incident_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          incidents: number
+          severity: string
+          source: string
+        }[]
+      }
       admin_soc_summary: { Args: { p_days?: number }; Returns: Json }
+      affiliate_click_admit: {
+        Args: {
+          p_address_cap: number
+          p_hourly_cap: number
+          p_ip_hash: string
+          p_label_over: number
+        }
+        Returns: string
+      }
       affiliate_click_rate_hit: {
         Args: { p_ip_hash: string; p_limit?: number }
         Returns: boolean
@@ -9325,6 +9625,7 @@ export type Database = {
           source: string
         }[]
       }
+      begin_promotion_run: { Args: Record<PropertyKey, never>; Returns: string }
       call_edge_with_automations: {
         Args: { p_body?: Json; p_url: string }
         Returns: number
@@ -9354,34 +9655,15 @@ export type Database = {
         Args: { _category: string }
         Returns: string
       }
-      cleanup_cron_run_log: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_csp_reports: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_expired_recommendations: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      cleanup_old_health_queries: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
       cleanup_old_rate_limits: {
         Args: Record<PropertyKey, never>
-        Returns: undefined
+        Returns: number
       }
-      cleanup_protected_call_log: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
+      daily_limit_hit: {
+        Args: { p_client_key: string; p_endpoint: string; p_limit: number }
+        Returns: number
       }
-      cleanup_role_audit_log: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
+      end_account_sessions: { Args: { p_user_id: string }; Returns: number }
       get_apify_token: { Args: Record<PropertyKey, never>; Returns: string }
       get_biomarker_validation_issues: {
         Args: Record<PropertyKey, never>
@@ -9536,11 +9818,55 @@ export type Database = {
         Returns: string[]
       }
       mhc_sync_secret: { Args: Record<PropertyKey, never>; Returns: string }
+      newsletter_confirm: {
+        Args: {
+          p_consent_ip: unknown
+          p_consent_user_agent: string
+          p_token_hash: string
+        }
+        Returns: boolean
+      }
+      newsletter_request_confirmation: {
+        Args: {
+          p_email: string
+          p_expires_at: string
+          p_source: string
+          p_token_hash: string
+        }
+        Returns: string
+      }
+      newsletter_unsubscribe: { Args: { p_token: string }; Returns: boolean }
+      os_begin_plugin_sync: {
+        Args: {
+          p_manual_wait_seconds: number
+          p_plugin: string
+          p_running_seconds: number
+          p_trigger: string
+        }
+        Returns: {
+          log_id: number
+          refused: string
+          wait_seconds: number
+        }[]
+      }
       os_clicks_summary: {
         Args: { p_from: string; p_to: string }
         Returns: Json
       }
       os_get_plugin_secrets: { Args: { p_plugin: string }; Returns: Json }
+      os_plugin_last_runs: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          finished_at: string | null
+          id: number
+          message: string | null
+          plugin_id: string
+          records: number | null
+          started_at: string
+          status: string
+          trigger: string
+        }[]
+      }
       os_plugin_secret_status: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9569,8 +9895,20 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      price_syncs_frozen: { Args: Record<PropertyKey, never>; Returns: boolean }
+      provider_test_name_key: { Args: { p_name: string }; Returns: string }
       provider_test_product_key: { Args: { p_url: string }; Returns: string }
       provider_test_product_path: { Args: { u: string }; Returns: string }
+      rate_limit_add: {
+        Args: {
+          p_amount: number
+          p_client_key: string
+          p_endpoint: string
+          p_limit: number
+          p_window_seconds: number
+        }
+        Returns: boolean
+      }
       rate_limit_hit: {
         Args: {
           p_client_key: string
@@ -9682,6 +10020,18 @@ export type Database = {
         Returns: undefined
       }
       security_scan_facts: { Args: Record<PropertyKey, never>; Returns: Json }
+      soc_signal_counts: {
+        Args: { p_since: string }
+        Returns: {
+          entity: string
+          signals: number
+          source: string
+        }[]
+      }
+      store_mfa_backup_codes: {
+        Args: { p_codes: Json; p_user_id: string }
+        Returns: number
+      }
       system_health_check: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {

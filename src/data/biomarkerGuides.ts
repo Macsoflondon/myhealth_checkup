@@ -59,7 +59,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "Free testosterone",
-        what: "The fraction not bound to proteins — the portion considered biologically active.",
+        what: "The fraction not bound to proteins, which is considered biologically active.",
       },
       {
         name: "SHBG",
@@ -72,18 +72,18 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     ],
     whyItMatters: [
       "Low testosterone is associated with low energy, reduced libido, mood changes and loss of muscle mass.",
-      "Levels follow a daily rhythm — most clinical labs recommend a morning sample (typically before 11am).",
+      "Levels follow a daily rhythm. The British Society for Sexual Medicine advises a sample between 7am and 11am.",
       "Results should always be interpreted by a qualified clinician alongside your symptoms.",
     ],
     howItWorks: [
-      "Choose a finger-prick home kit or a clinic venous draw from an accredited provider.",
+      "Choose a finger-prick home kit or a clinic venous draw from a UK provider.",
       "Collect the sample in the morning and post it or return it to the lab. You don't usually need to fast for testosterone alone. If the panel also measures glucose or cholesterol, follow the provider's fasting instructions.",
-      "Results are typically returned in 2–5 working days with a clinician-reviewed report.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What is a normal testosterone level for a man?",
-        a: "UK reference ranges for adult men typically sit around 8.6–29 nmol/L for total testosterone, but ranges vary by laboratory and age. Always interpret results against the range printed on your report and discuss with a clinician.",
+        a: "Laboratories set their own ranges, so use the one printed on your report. The British Society for Sexual Medicine treats a total testosterone below 12 nmol/L as low or borderline, and asks for a second test. Discuss your result with a clinician.",
       },
       // The next four questions came from /blog/total-vs-free-testosterone,
       // merged into this guide on 23/12/2026. That address now redirects here.
@@ -93,23 +93,23 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "Should I test total or free testosterone?",
-        a: "Start with a panel that measures total testosterone, SHBG and albumin. The laboratory can then calculate free testosterone from the same sample. UK clinical pathways use this calculated value, because direct free testosterone tests, known as immunoassays, are less reliable.",
+        a: "Start with a panel that measures total testosterone, SHBG and albumin. The laboratory can then calculate free testosterone from the same sample. The British Society for Sexual Medicine asks doctors to use this calculated value when total testosterone is borderline.",
       },
       {
         q: "Can free testosterone be low when total testosterone is normal?",
-        a: "Yes. High SHBG binds more testosterone and lowers the free share. SHBG rises with age, an overactive thyroid, liver disease and oestrogen exposure. A clinician may check calculated free testosterone when your symptoms and your total reading don't match. For adult men, most UK laboratories report a calculated free testosterone range of about 200 to 620 pmol/L, but use the range printed on your own report.",
+        a: "Yes. High SHBG binds more testosterone and lowers the free share. SHBG rises in older men, and with an overactive thyroid, liver disease and oestrogen use. A clinician may check calculated free testosterone when your symptoms and your total reading don't match. Use the range printed on your own report.",
       },
       {
         q: "Do I need a second test if my result is low?",
-        a: "UK guidance from the British Society for Sexual Medicine (2022) recommends repeating a low or borderline result on a second early-morning sample, taken before 11am, before any clinical decision. One low reading is not a diagnosis.",
+        a: "Yes. The British Society for Sexual Medicine advises at least two tests, about four weeks apart, each from a sample taken between 7am and 11am. One low reading is not a diagnosis.",
       },
       {
         q: "Do I need a doctor's referral?",
-        a: "No. Private testosterone tests in the UK are available direct-to-consumer from CQC-regulated providers, with clinician-reviewed reports included.",
+        a: "No. Private testosterone tests in the UK are available direct-to-consumer from UK providers. A test's page says so where the provider includes a clinician's review.",
       },
       {
         q: "Finger-prick or venous blood draw?",
-        a: "Both are accepted by UKAS-accredited laboratories. Venous samples are generally preferred when accuracy is critical or when multiple hormones are tested together.",
+        a: "Laboratories accept both. Each test's page names the sample it needs.",
       },
     ],
     compareHref: "/tests/hormones",
@@ -121,10 +121,9 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     title: "Low testosterone symptoms and testing",
     description:
       "Common signs of low testosterone in men, the hormones a male panel checks, and why clinicians advise a repeat test before any diagnosis.",
-    strapline:
-      "What low testosterone can feel like — and when a test is worth considering.",
+    strapline: "What low testosterone can feel like, and what a test measures.",
     intro:
-      "Low testosterone (sometimes called low T or male hypogonadism) can cause a cluster of symptoms that build up gradually. Recognising the pattern is the first step; a blood test from an accredited UK lab is how clinicians confirm whether levels are actually low.",
+      "Low testosterone (sometimes called low T or male hypogonadism) can cause a cluster of symptoms that build up gradually. Clinicians use a blood test to confirm whether levels are low.",
     biomarkers: [
       {
         name: "Total testosterone",
@@ -132,7 +131,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "Free testosterone",
-        what: "The active fraction — sometimes low even when total testosterone looks normal.",
+        what: "The active fraction. It can be low when total testosterone looks normal.",
       },
       {
         name: "LH & FSH",
@@ -144,27 +143,27 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Symptoms overlap with many other conditions (thyroid issues, low iron, depression) — testing helps narrow it down.",
-      "Self-diagnosis from symptoms alone is unreliable; lab confirmation is essential before any treatment is considered.",
-      "Lifestyle factors (sleep, training load, weight) can influence testosterone meaningfully.",
+      "Symptoms overlap with many other conditions (thyroid issues, low iron, depression). See your GP, who can look for the cause.",
+      "Self-diagnosis from symptoms alone is unreliable. A laboratory result comes before any treatment.",
+      "Some long-term illnesses are linked to low testosterone, and some medicines can lower it.",
     ],
     howItWorks: [
-      "Make a symptom list — energy, libido, mood, recovery, body composition.",
+      "Make a symptom list: energy, libido, mood, recovery, body composition.",
       "Order a comprehensive male hormone panel and collect a morning sample.",
-      "Review the clinician-written report; repeat testing is usually advised before any diagnosis is made.",
+      "Read your report. Doctors usually advise a repeat test before any diagnosis.",
     ],
     faqs: [
       {
         q: "What are the most common symptoms of low testosterone?",
-        a: "Low libido, persistent fatigue, low mood, reduced morning erections, loss of muscle mass, increased body fat and poor recovery from exercise are the most frequently reported symptoms.",
+        a: "The British Society for Sexual Medicine lists erection problems, fewer morning erections and low sexual desire as the most common. Tiredness, mood changes and loss of muscle can also occur. Other conditions cause these too, so see your GP.",
       },
       {
         q: "At what age does testosterone start to decline?",
-        a: "Testosterone typically declines gradually from around age 30, by roughly 1% per year on average, but trajectories vary widely between individuals.",
+        a: "From around age 30 to 40, testosterone falls by about 1% a year. The NHS says this fall is unlikely to cause problems by itself.",
       },
       {
         q: "Can lifestyle changes improve testosterone?",
-        a: "Sleep, resistance training, maintaining a healthy weight and managing stress are all associated with healthier testosterone levels. A test gives you a baseline to track against.",
+        a: "Obesity and long-term illness are linked to low testosterone. Ask your GP which changes could help you.",
       },
     ],
     compareHref: "/tests/mens-health",
@@ -175,15 +174,15 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     keyword: "Cortisol Test",
     title: "Cortisol test UK: blood and saliva",
     description:
-      "How blood and saliva cortisol tests differ, why sample timing matters, what ACTH adds, and what a normal morning level looks like.",
+      "How blood and saliva cortisol tests differ, why sample timing matters, what ACTH adds, and how to read the range on your report.",
     strapline:
-      "Your body's primary stress hormone — and how it's typically measured.",
+      "Your body's primary stress hormone, and how laboratories measure it.",
     intro:
-      "A cortisol test measures the level of cortisol — your body's primary stress hormone — in blood, saliva or urine. Private cortisol tests in the UK are available from CQC-regulated providers, with most clinical labs preferring a morning blood sample taken between 8 and 10am.",
+      "A cortisol test measures cortisol, your body's primary stress hormone, in blood, saliva or urine. Cortisol is highest in the early morning, so the best time for a blood sample is between 8am and 9am.",
     biomarkers: [
       {
         name: "Serum cortisol",
-        what: "Total cortisol in the blood — the standard clinical measurement.",
+        what: "Total cortisol in the blood. This is the standard clinical measurement.",
       },
       {
         name: "Salivary cortisol",
@@ -191,31 +190,31 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "ACTH",
-        what: "Pituitary hormone that drives cortisol release; sometimes tested alongside cortisol.",
+        what: "Pituitary hormone that drives cortisol release. It is sometimes tested alongside cortisol.",
       },
     ],
     whyItMatters: [
-      "Cortisol follows a daily curve — highest in the morning, lowest around midnight.",
+      "Cortisol follows a daily curve: highest in the morning, lowest around midnight.",
       "Persistently high or low levels can point to adrenal or pituitary conditions that need medical assessment.",
-      "Single readings have limited value without timing context; clinician interpretation is essential.",
+      "Single readings have limited value without the time of the sample. Ask a clinician to interpret them.",
     ],
     howItWorks: [
       "Order a morning cortisol blood test or a multi-sample salivary kit.",
-      "Collect according to instructions — timing matters more than for most tests.",
-      "Results are typically returned in 2–4 working days with reference ranges.",
+      "Collect according to instructions. Timing matters more than for most tests.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What is a normal morning cortisol level?",
-        a: "UK labs typically use a morning serum cortisol reference range of around 133–537 nmol/L, but this varies by lab and assay. Always read the range printed on your own report.",
+        a: "Each laboratory sets its own range, and the range depends on the time of the sample. Always read the range printed on your own report.",
       },
       {
         q: "Should I test blood or saliva?",
-        a: "Blood is the standard for screening single-time-point cortisol. Salivary tests across the day are better for assessing rhythm and are often used in functional medicine.",
+        a: "Doctors use both. A blood sample shows your cortisol at one time. Some saliva kits take several samples across a day. Ask your GP which one answers your question.",
       },
       {
         q: "Can high cortisol cause weight gain?",
-        a: "Sustained high cortisol is associated with central weight gain, but many other factors are involved. A test is a starting point, not a diagnosis.",
+        a: "Yes, in Cushing's syndrome, a rare condition in which the body has too much cortisol. Body fat builds up on the chest, tummy, neck and upper back. Many other things cause weight gain, so see your GP.",
       },
     ],
     compareHref: "/tests/hormones",
@@ -227,13 +226,13 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     title: "Ferritin and iron blood test explained",
     description:
       "What ferritin, serum iron, transferrin and TIBC tell you about iron stores, how to prepare for the test, and what counts as low ferritin.",
-    strapline: "Ferritin is the best single marker of your body's iron stores.",
+    strapline: "Ferritin shows how much iron your body has in store.",
     intro:
-      "Ferritin is a protein that stores iron in your body — measuring it is the most reliable single test for iron deficiency. A full iron profile also measures serum iron, transferrin and transferrin saturation to distinguish low stores from other causes of low iron.",
+      "Ferritin is a protein that stores iron in your body. The British Society of Gastroenterology rates it above any other single marker for iron deficiency anaemia. A full iron profile also measures serum iron, transferrin and transferrin saturation to distinguish low stores from other causes of low iron.",
     biomarkers: [
       {
         name: "Ferritin",
-        what: "The main store of iron in your body — low ferritin is the earliest sign of iron deficiency.",
+        what: "The main store of iron in your body. Low ferritin points to low iron stores.",
       },
       {
         name: "Serum iron",
@@ -249,27 +248,27 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "TIBC",
-        what: "Total iron-binding capacity — your blood's ability to bind iron.",
+        what: "Total iron-binding capacity: your blood's ability to bind iron.",
       },
     ],
     whyItMatters: [
-      "Iron deficiency is one of the most common nutritional deficiencies, particularly in women of reproductive age.",
+      "Heavy periods and pregnancy are very common causes of iron deficiency anaemia.",
       "Ferritin can be falsely raised by inflammation, so a full iron profile is often more informative.",
-      "Symptoms of low iron include fatigue, breathlessness, pale skin and brittle nails.",
+      "Symptoms of iron deficiency anaemia include tiredness, breathlessness, pale skin and headaches.",
     ],
     howItWorks: [
-      "Order a finger-prick or venous iron profile from a UKAS-accredited lab.",
-      "Avoid iron supplements for 24 hours before testing for the most accurate reading.",
-      "Results are typically returned in 2–4 working days with a clinician-reviewed report.",
+      "Order a finger-prick or venous iron profile.",
+      "Ask your provider whether to take iron tablets before the test.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What ferritin level is considered low?",
-        a: "UK guidance typically considers ferritin below 30 µg/L as suggestive of iron deficiency, though some clinicians use a 50 µg/L threshold for symptomatic individuals. Always interpret against your lab's reference range.",
+        a: "The British Society of Gastroenterology says a ferritin below 30 µg/L generally points to low iron stores, and below 15 µg/L to absent stores. Inflammation can hide low stores. Compare your result with the range on your report.",
       },
       {
         q: "Do I need to fast before an iron test?",
-        a: "Fasting is not strictly required for ferritin, but morning samples taken before food and supplements are preferred for consistency.",
+        a: "Follow the instructions your provider sends. Iron changes through the day, so some providers ask for a morning sample before you eat.",
       },
     ],
     compareHref: "/tests/vitamins",
@@ -284,7 +283,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     strapline:
       "25-OH vitamin D is the standard measurement of your vitamin D status.",
     intro:
-      "A vitamin D blood test measures 25-hydroxyvitamin D — known as 25-OH D — which is the form clinicians use to assess vitamin D status. In the UK, deficiency is common between October and March when sunlight exposure is limited.",
+      "A vitamin D blood test measures 25-hydroxyvitamin D (25-OH D), the form clinicians use to assess vitamin D status. In the UK, low levels are more common from January to March than in summer.",
     biomarkers: [
       {
         name: "25-OH Vitamin D",
@@ -292,23 +291,23 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Vitamin D supports bone health, immune function and muscle function.",
-      "Public Health England advises considering a 10 µg daily supplement during autumn and winter for most UK adults.",
-      "Both deficiency and excess are possible — testing avoids guessing your dose.",
+      "Vitamin D helps keep your bones, teeth and muscles healthy.",
+      "The NHS says everyone should consider a daily supplement of 10 micrograms in autumn and winter.",
+      "Too much vitamin D over a long time can harm you. Ask your GP or a pharmacist about your dose.",
     ],
     howItWorks: [
-      "Order a finger-prick home kit or a clinic venous draw from an accredited UK provider.",
-      "Collect the sample and return by post; most kits include pre-paid return packaging.",
-      "Results are typically returned in 2–5 working days.",
+      "Order a finger-prick home kit or a clinic venous draw from a UK provider.",
+      "Take the sample. For a home kit, send it back as the instructions say.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What is a healthy vitamin D level?",
-        a: "UK NICE guidance defines deficiency as below 25 nmol/L, insufficiency as 25–50 nmol/L and sufficiency as 50 nmol/L or above. Many clinicians target 75–100 nmol/L for optimal health.",
+        a: "A level above 50 nmol/L is enough for almost everyone, and a level below 25 nmol/L is deficient. A level between the two may be too low for some people. Laboratories differ, so use the range on your report.",
       },
       {
         q: "How often should I test vitamin D?",
-        a: "Once or twice a year is usually enough for most adults — typically late winter (to catch deficiency) and late summer (to confirm replenishment).",
+        a: "Ask your GP. Doctors do not test everyone. They check the level again after several months when they treat a low one.",
       },
     ],
     compareHref: "/tests/vitamins",
@@ -321,13 +320,13 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     description:
       "What TSH, FT4, FT3 and TPO antibodies each tell you, what a high TSH means, and whether to choose TSH alone or a full thyroid panel.",
     strapline:
-      "TSH, FT4, FT3 and thyroid antibodies — what each marker actually tells you.",
+      "TSH, FT4, FT3 and thyroid antibodies, and what each marker tells you.",
     intro:
       "A thyroid test measures the hormones that regulate your metabolism. A basic thyroid screen looks at TSH (thyroid stimulating hormone), while an advanced panel adds FT4, FT3 and thyroid antibodies to give a complete picture of how your thyroid is functioning.",
     biomarkers: [
       {
         name: "TSH",
-        what: "Made by the pituitary — the most sensitive single screen for thyroid problems.",
+        what: "Made by the pituitary. NICE asks doctors to consider TSH alone first in most adults.",
       },
       {
         name: "Free T4 (FT4)",
@@ -343,23 +342,23 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Thyroid issues are common and often missed — symptoms overlap with stress, low iron and menopause.",
-      "An advanced panel is more informative than a TSH-only test when symptoms are present.",
+      "About 1 in 20 people have a thyroid disorder. Symptoms overlap with those of other conditions, so see your GP.",
+      "Doctors add FT4, and sometimes FT3, when TSH is outside the range.",
       "Thyroid results should always be interpreted by a clinician alongside symptoms.",
     ],
     howItWorks: [
       "Order a thyroid panel as a finger-prick home kit or clinic blood draw.",
-      "Sample in the morning, ideally before any biotin-containing supplements.",
-      "Results are typically returned in 2–5 working days with reference ranges and clinician comments.",
+      "Tell your provider if you take biotin. A high dose can make a thyroid result too high or too low.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What does a high TSH mean?",
-        a: "A raised TSH usually suggests an underactive thyroid (hypothyroidism), as the pituitary increases TSH to try to stimulate more hormone production. A clinician will normally repeat the test and check FT4 before any diagnosis.",
+        a: "A raised TSH usually suggests an underactive thyroid (hypothyroidism), as the pituitary increases TSH to try to stimulate more hormone production. A doctor checks FT4 before any diagnosis.",
       },
       {
         q: "TSH-only or full panel?",
-        a: "TSH alone is fine for routine screening when you have no symptoms. If you have symptoms (fatigue, weight changes, hair loss, mood changes), a full panel including FT4, FT3 and antibodies is usually more informative.",
+        a: "NICE asks doctors to consider TSH alone first in most adults, then to add FT4, and sometimes FT3, if TSH is outside the range. A full panel measures them all at once. If you have symptoms, see your GP.",
       },
     ],
     compareHref: "/tests/thyroid",
@@ -373,13 +372,13 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       "What ALT, AST, ALP, GGT, bilirubin and albumin measure, what a high ALT can mean, and whether you need to fast before a liver test.",
     strapline: "What ALT, AST, ALP, GGT and bilirubin actually measure.",
     intro:
-      "A liver function test (LFT) is a blood test that checks how well your liver is working. It measures a panel of enzymes and proteins — ALT, AST, ALP, GGT, bilirubin and albumin — that can flag liver stress, damage or disease.",
+      "A liver function test (LFT) is a blood test that checks how well your liver is working. It measures a panel of enzymes and proteins (ALT, AST, ALP, GGT, bilirubin and albumin) that can flag liver stress, damage or disease.",
     biomarkers: [
       {
         name: "ALT",
-        what: "An enzyme released when liver cells are damaged — often the first marker to rise.",
+        what: "An enzyme released when liver cells are damaged. It is a sensitive marker of liver cell damage.",
       },
-      { name: "AST", what: "Another liver enzyme; useful read alongside ALT." },
+      { name: "AST", what: "Another liver enzyme, read alongside ALT." },
       {
         name: "ALP",
         what: "Raised in bile duct issues and some bone conditions.",
@@ -390,31 +389,31 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "Bilirubin",
-        what: "A breakdown product of red blood cells; high levels can cause jaundice.",
+        what: "A breakdown product of red blood cells. High levels can cause jaundice.",
       },
       {
         name: "Albumin",
-        what: "The main protein made by the liver; low levels suggest chronic liver impairment.",
+        what: "The main protein made by the liver. A low level can be a sign of long-standing liver disease, and has other causes too.",
       },
     ],
     whyItMatters: [
-      "Many liver conditions are silent in their early stages — testing can catch issues before symptoms appear.",
+      "Many liver conditions cause no symptoms at first, so doctors use these markers when they look for one.",
       "Alcohol intake, certain medications and intense exercise can all temporarily affect LFT results.",
       "Results should always be interpreted alongside lifestyle and clinical history.",
     ],
     howItWorks: [
       "Order a liver function panel as a finger-prick home kit or clinic venous draw.",
-      "Avoid alcohol for 24–48 hours before testing for the most representative reading.",
-      "Results are typically returned in 2–4 working days with reference ranges.",
+      "Alcohol and hard exercise can change the result, so follow your provider's instructions.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What does a high ALT mean?",
-        a: "Raised ALT usually indicates that liver cells are under stress. Common causes include fatty liver, alcohol, certain medications, viral hepatitis or recent strenuous exercise. A clinician will normally repeat the test and look at the full panel before any conclusion.",
+        a: "Raised ALT usually indicates that liver cells are under stress. Causes include fatty liver, alcohol, some medicines, viral hepatitis and hard exercise. A clinician will normally repeat the test and look at the full panel before any conclusion.",
       },
       {
         q: "Do I need to fast?",
-        a: "Most LFT panels do not require fasting, but if cholesterol or glucose is included on the same panel, a 10–12 hour fast is usually recommended.",
+        a: "You do not need to fast for liver markers. If the panel also measures cholesterol or glucose, follow your provider's instructions.",
       },
     ],
     compareHref: "/compare?category=liver",
@@ -427,13 +426,13 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     description:
       "What creatinine, eGFR, urea and electrolytes measure, what a normal eGFR looks like, and how hydration affects kidney results.",
     strapline:
-      "Creatinine, eGFR, urea and electrolytes — the standard kidney markers.",
+      "Creatinine, eGFR, urea and electrolytes: the standard kidney markers.",
     intro:
       "A kidney function test measures how well your kidneys are filtering waste. The standard panel includes creatinine, eGFR (estimated glomerular filtration rate), urea and electrolytes such as sodium and potassium.",
     biomarkers: [
       {
         name: "Creatinine",
-        what: "A waste product cleared by the kidneys — the headline marker of kidney function.",
+        what: "A waste product cleared by the kidneys. It is the headline marker of kidney function.",
       },
       {
         name: "eGFR",
@@ -441,7 +440,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "Urea",
-        what: "Another waste product; affected by protein intake, hydration and kidney function.",
+        what: "Another waste product, affected by protein intake, hydration and kidney function.",
       },
       {
         name: "Sodium & potassium",
@@ -449,23 +448,23 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Chronic kidney disease is often silent until later stages — early detection is valuable.",
+      "Chronic kidney disease often causes no symptoms until its later stages.",
       "Hydration, diet and certain medications can affect kidney markers.",
-      "Anyone with diabetes, high blood pressure or a family history should consider periodic testing.",
+      "If you have diabetes, high blood pressure, or a family history of advanced or inherited kidney disease, ask your GP about regular kidney tests.",
     ],
     howItWorks: [
       "Order a kidney function panel as a finger-prick home kit or clinic blood draw.",
-      "Stay normally hydrated in the 24 hours before testing — avoid heavy protein loads or supplements.",
-      "Results are typically returned in 2–4 working days.",
+      "Do not eat meat for at least 12 hours before the blood test, because it can change the result.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What is a normal eGFR?",
-        a: "An eGFR of 90 mL/min/1.73m² or above is generally considered normal for adults. Values between 60–89 may be normal depending on age; below 60 for 3 months or more meets the definition of chronic kidney disease.",
+        a: "The NHS gives an eGFR above 90 ml a minute as the healthy range. A result from 60 to 89 can be normal when nothing else points to kidney disease. Below 60, a doctor repeats the test. Kidney disease is diagnosed only when the result stays low.",
       },
       {
         q: "Can dehydration affect kidney results?",
-        a: "Yes — mild dehydration can raise creatinine and urea temporarily. Test when normally hydrated for the most representative result.",
+        a: "Yes. Dehydration can raise urea. Drink water as normal before the test unless your provider says otherwise.",
       },
     ],
     compareHref: "/compare?category=kidney",
@@ -476,39 +475,38 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     keyword: "CRP Test (Inflammation)",
     title: "CRP blood test for inflammation",
     description:
-      "What CRP and hs-CRP measure, what a normal level is, what raises CRP, and why you should wait after an illness before testing.",
-    strapline:
-      "C-reactive protein — the most common marker of inflammation in the blood.",
+      "What CRP and hs-CRP measure, what a normal level is, what raises CRP, and how an illness changes the result.",
+    strapline: "C-reactive protein, a marker of inflammation in the blood.",
     intro:
-      "A CRP test measures C-reactive protein in your blood, a marker that rises with inflammation. A high-sensitivity CRP (hs-CRP) test can also be used as part of cardiovascular risk assessment.",
+      "A CRP test measures C-reactive protein in your blood, a marker that rises with inflammation. A high-sensitivity CRP (hs-CRP) test measures lower levels. UK guidelines on heart risk do not advise doctors to use it.",
     biomarkers: [
       {
         name: "CRP",
-        what: "Standard C-reactive protein — rises with infection, injury or chronic inflammation.",
+        what: "Standard C-reactive protein. It rises with infection, injury or chronic inflammation.",
       },
       {
         name: "hs-CRP",
-        what: "High-sensitivity CRP — used to detect low-grade inflammation linked to cardiovascular risk.",
+        what: "High-sensitivity CRP, which measures lower levels of the same protein.",
       },
     ],
     whyItMatters: [
-      "Chronic low-grade inflammation is linked to cardiovascular disease and metabolic conditions.",
-      "Acute infections or injuries can raise CRP dramatically — clinicians usually retest once recovered.",
-      "Results are most useful alongside other markers such as cholesterol and HbA1c.",
+      "CRP does not show what causes the inflammation.",
+      "Acute infections or injuries can raise CRP sharply. Your GP can tell you when to test again.",
+      "A doctor reads the result beside your symptoms and other tests.",
     ],
     howItWorks: [
       "Order CRP or hs-CRP as a standalone test or as part of a wellness panel.",
-      "Avoid testing within 1–2 weeks of an acute illness or injury for a true baseline.",
-      "Results are typically returned in 2–4 working days.",
+      "If you have been ill or injured, ask your GP or provider when to test.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "What is a normal CRP level?",
-        a: "Standard CRP is usually under 5 mg/L in healthy adults. For hs-CRP, a level under 1 mg/L is considered low cardiovascular risk, 1–3 mg/L moderate risk and above 3 mg/L higher risk.",
+        a: "Each laboratory sets its own range. South Tees Hospitals NHS Foundation Trust, for example, uses 0 to 5 mg/L. Compare your result with the range on your report.",
       },
       {
         q: "What raises CRP?",
-        a: "Infection, injury, autoimmune conditions, obesity and smoking can all raise CRP. Even an intense workout can transiently elevate it.",
+        a: "Infection, recent surgery and long-term inflammatory conditions, such as rheumatoid arthritis, can all raise CRP.",
       },
     ],
     compareHref: "/tests/heart",
@@ -541,17 +539,20 @@ export const biomarkerGuides: BiomarkerGuide[] = [
         name: "TPO antibodies",
         what: "Raised in autoimmune thyroid disease such as Hashimoto's.",
       },
-      { name: "tTG IgA", what: "First-line screen for coeliac disease." },
+      {
+        name: "tTG IgA",
+        what: "An antibody test for coeliac disease. Keep eating gluten until you have had it.",
+      },
     ],
     whyItMatters: [
-      "Autoimmune conditions are common and frequently underdiagnosed, particularly in women.",
-      "Antibody tests are screening tools — diagnosis always requires clinical assessment.",
+      "See your GP about symptoms. Your GP can order antibody tests when you need them.",
+      "Antibody tests are screening tools. A diagnosis always requires clinical assessment.",
       "Some antibodies can be positive in healthy people, so context matters.",
     ],
     howItWorks: [
       "Order a targeted autoimmune panel based on your symptoms (joints, thyroid, gut, skin).",
       "Most panels require a venous blood draw at a clinic rather than a finger-prick.",
-      "Results are typically returned in 3–7 working days with clinician comments.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
@@ -560,7 +561,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "Can I have a positive ANA but be healthy?",
-        a: "Yes — a low-titre positive ANA is found in a small proportion of healthy adults. The result needs interpretation in clinical context.",
+        a: "Yes. Many healthy people test positive, more often older adults and pregnant women. The result needs interpretation in clinical context.",
       },
     ],
     compareHref: "/test/general-health",
@@ -573,13 +574,13 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     description:
       "Which markers work on a finger-prick sample, how to collect one at home, and how its accuracy compares with a venous blood draw.",
     strapline:
-      "Convenient home testing — what works on a finger-prick sample and what doesn't.",
+      "Home testing: what works on a finger-prick sample and what does not.",
     intro:
-      "A finger-prick blood test lets you collect a small blood sample at home, then post it to an accredited UK lab. Most common biomarkers — thyroid, vitamins, hormones, cholesterol and HbA1c — can be measured reliably from a finger-prick sample.",
+      "A finger-prick blood test lets you collect a small blood sample at home, then post it to the provider's laboratory. Providers sell finger-prick kits for thyroid, vitamin, hormone, cholesterol and HbA1c tests.",
     biomarkers: [
       {
         name: "Thyroid (TSH, FT4, FT3)",
-        what: "Routinely tested via finger-prick by UKAS-accredited labs.",
+        what: "Routinely tested from a finger-prick sample.",
       },
       {
         name: "Vitamins (D, B12, folate)",
@@ -596,22 +597,22 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     ],
     whyItMatters: [
       "Home finger-prick kits remove the need to visit a clinic for many tests.",
-      "Some tests — including most autoimmune panels and full hormone profiles — still require a venous sample.",
+      "Some tests, such as most autoimmune panels and full hormone profiles, still require a venous sample.",
       "Following the collection instructions carefully avoids haemolysis (damaged sample) and a wasted kit.",
     ],
     howItWorks: [
-      "Order a kit online — it arrives by post within 1–3 working days.",
+      "Order a kit online. It arrives by post.",
       "Warm your hands, prick the side of a finger using the supplied lancet, and fill the small tube.",
-      "Post the sample using the included pre-paid envelope. Results are typically returned in 2–5 working days.",
+      "Post the sample as the kit's instructions say. Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "Are finger-prick tests as accurate as venous tests?",
-        a: "For most common biomarkers, yes — UKAS-accredited labs validate finger-prick samples against venous standards. A small number of tests are still preferred from a venous draw.",
+        a: "It depends on the test and on your sample. Ask the provider how its laboratory checks finger-prick samples. Some tests need a sample from a vein.",
       },
       {
         q: "What if I can't get enough blood?",
-        a: "Most providers will send a replacement kit free of charge if the lab can't process your sample due to insufficient volume or haemolysis.",
+        a: "That depends on the provider. Check its terms before you order, or ask whether it replaces a kit when the lab cannot use your sample.",
       },
     ],
     compareHref: "/at-home-tests",
@@ -624,21 +625,21 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     description:
       "What oestradiol, progesterone, LH, FSH, AMH and prolactin measure, which cycle day to test on, and what a blood test shows about perimenopause.",
     strapline:
-      "Oestradiol, progesterone, LH, FSH, AMH and prolactin — what each measures.",
+      "Oestradiol, progesterone, LH, FSH, AMH and prolactin, and what each measures.",
     intro:
-      "A female hormone test measures the hormones that regulate your menstrual cycle, fertility and perimenopause. The right panel and timing depend on what you're trying to understand — cycle health, fertility, perimenopause or PCOS.",
+      "A female hormone test measures the hormones that regulate your menstrual cycle, fertility and perimenopause. The right panel and timing depend on what you're trying to understand: cycle health, fertility, perimenopause or PCOS.",
     biomarkers: [
       {
         name: "Oestradiol",
-        what: "The main form of oestrogen — changes across the cycle and falls in menopause.",
+        what: "The main form of oestrogen. It changes across the cycle and falls in menopause.",
       },
       {
         name: "Progesterone",
-        what: "Rises after ovulation; tested mid-luteal phase to confirm ovulation.",
+        what: "Rises after ovulation. Tested in the mid-luteal phase to confirm ovulation.",
       },
       {
         name: "LH & FSH",
-        what: "Pituitary hormones that drive the cycle. Raised FSH is a marker of perimenopause.",
+        what: "Pituitary hormones that drive the cycle. FSH rises and falls during perimenopause.",
       },
       {
         name: "AMH",
@@ -650,23 +651,23 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
     ],
     whyItMatters: [
-      "Cycle timing matters — most hormone tests are best collected on specific days of your cycle.",
-      "A single result rarely tells the full story; clinicians often look at multiple hormones together.",
+      "Cycle timing matters. Some hormones change across your cycle, so a test may name the day for your sample.",
+      "A single result rarely tells the full story. Clinicians often look at multiple hormones together.",
       "Symptoms (cycle changes, mood, sleep, hot flushes) are essential context alongside lab values.",
     ],
     howItWorks: [
-      "Pick the panel that matches your goal — cycle health, fertility or perimenopause.",
-      "Collect at the recommended cycle day (often day 3 for LH/FSH, day 21 for progesterone).",
-      "Results are typically returned in 2–5 working days with clinician interpretation.",
+      "Pick the panel that matches your goal: cycle health, fertility or perimenopause.",
+      "Take the sample on the cycle day your provider names.",
+      "Each test lists its own result time. A test's page says so where the provider includes a clinician's review.",
     ],
     faqs: [
       {
         q: "When in my cycle should I test hormones?",
-        a: "LH, FSH and oestradiol are usually tested on days 2–5 of your cycle. Progesterone is tested 7 days after ovulation (typically around day 21 of a 28-day cycle). AMH can be tested at any time.",
+        a: "Doctors test progesterone about day 21 of a 28-day cycle to see whether you have ovulated. AMH can be tested on any day. For LH, FSH and oestradiol, follow the instructions your provider sends.",
       },
       {
         q: "Can a blood test diagnose perimenopause?",
-        a: "Hormone tests can support the picture but are not used in isolation. Perimenopause is primarily diagnosed clinically from symptoms in women aged 45 or over.",
+        a: "Not on its own. If you are 45 or over, doctors go by your age and symptoms and rarely need a blood test. If you are aged 40 to 45 and have symptoms, a GP may consider an FSH test.",
       },
     ],
     compareHref: "/tests/womens-health",
@@ -679,7 +680,7 @@ export const biomarkerGuides: BiomarkerGuide[] = [
     description:
       "What alpha, beta and gamma globulins measure, what high or low levels can mean, and which private blood tests include globulin.",
     strapline:
-      "Alpha, beta and gamma globulins — what they measure and what the numbers typically suggest.",
+      "Alpha, beta and gamma globulins: what they measure and what the numbers suggest.",
     intro:
       "Globulins are a group of proteins made by your liver and immune system that circulate in your blood alongside albumin. On a UK private blood test, globulin is usually reported as total globulin (calculated from total protein minus albumin) and as an albumin/globulin (A/G) ratio, with specialist panels also breaking it down into alpha-1, alpha-2, beta and gamma fractions through serum protein electrophoresis.",
     biomarkers: [
@@ -701,19 +702,19 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         name: "Gamma globulins (immunoglobulins)",
-        what: "Antibodies produced by the immune system — IgG, IgA, IgM. Reported individually on immunoglobulin panels.",
+        what: "Antibodies produced by the immune system: IgG, IgA and IgM. Reported individually on immunoglobulin panels.",
       },
     ],
     whyItMatters: [
       "Low globulin can suggest reduced protein production by the liver or protein loss through the kidneys or gut.",
-      "High globulin is often linked to chronic inflammation, infection or immune-related conditions — a doctor will usually request protein electrophoresis to look closer.",
-      "The A/G ratio adds context that either marker misses on its own — it is one reason globulin is reported on most liver function and general health panels.",
+      "High globulin can be linked to chronic inflammation, infection or immune-related conditions. A doctor will usually request protein electrophoresis to look closer.",
+      "The A/G ratio adds context that either marker misses on its own. It is one reason laboratories report globulin on most liver function and general health panels.",
       "Results should always be interpreted by a qualified clinician alongside your symptoms, medications and other markers.",
     ],
     howItWorks: [
-      "Order a general health, liver function or comprehensive wellness panel from a CQC-regulated provider — most include total protein, albumin and globulin as standard.",
+      "Order a general health, liver function or comprehensive wellness panel. Most include total protein, albumin and globulin as standard.",
       "Provide a venous blood sample at a clinic or via a home phlebotomy visit. Finger-prick kits can measure total protein and albumin but are less commonly used for detailed protein studies.",
-      "UKAS-accredited labs typically return results in 2–5 working days with a clinician-reviewed report showing your levels against the laboratory reference range.",
+      "Your report shows your levels against the laboratory reference range. Each test lists its own result time.",
     ],
     faqs: [
       {
@@ -722,19 +723,19 @@ export const biomarkerGuides: BiomarkerGuide[] = [
       },
       {
         q: "What is a normal globulin level?",
-        a: "UK laboratories typically use a reference range of around 20–35 g/L for total globulin in adults, with an A/G ratio of roughly 1.0–2.5. Ranges vary by laboratory, age and sex — always read your result against the range printed on your report.",
+        a: "Each laboratory sets its own range. Always read your result against the range printed on your report.",
       },
       {
         q: "What causes high globulin levels?",
-        a: "Persistently raised globulin is most often linked to chronic inflammation, chronic infection or immune-related conditions. A clinician will usually arrange serum protein electrophoresis to see which fraction is elevated before drawing conclusions.",
+        a: "Raised globulin can be linked to chronic inflammation, chronic infection or immune-related conditions. A clinician will usually arrange serum protein electrophoresis to see which fraction is elevated before drawing conclusions.",
       },
       {
         q: "What causes low globulin levels?",
-        a: "Low globulin can point to reduced production by the liver, protein loss through the kidneys or digestive tract, or immune deficiency. It is uncommon in isolation and is always interpreted alongside albumin, liver enzymes and clinical history.",
+        a: "Low globulin can point to reduced production by the liver, protein loss through the kidneys or digestive tract, or immune deficiency. A doctor reads it beside albumin, liver enzymes and your medical history.",
       },
       {
         q: "Which private blood tests include globulin?",
-        a: "Globulin is included in most UK liver function tests, general health MOTs and comprehensive wellness panels from providers such as Medichecks, Randox Health and London Medical Laboratory. Compare prices and biomarkers on our comparison hub before booking.",
+        a: "Globulin is included in most UK liver function tests, general health MOTs and comprehensive wellness panels. Compare prices and biomarkers on our comparison hub before booking.",
       },
     ],
     compareHref: "/compare?category=liver",

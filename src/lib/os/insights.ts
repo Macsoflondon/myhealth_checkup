@@ -27,6 +27,7 @@ import {
   providerName,
 } from "@/lib/os/format";
 import {
+  fromFirstRecord,
   lastNDays,
   previousCovered,
   previousNDays,
@@ -285,6 +286,8 @@ type Derived = {
   } | null;
   checks: SiteCheck[];
   failing: { check: SiteCheck; n: number }[];
+  /** No check has run for STALE_SYNC_HOURS, so the last says nothing of now. */
+  siteChecksOld: boolean;
   syncPlugins: SyncState[];
   notConnected: OsPluginDefinition[];
   stale: StaleSync[] | null;
@@ -303,6 +306,16 @@ export function latestSiteChecks(
       timeOf(c.checked_at) !== null,
   );
 }
+
+/** No check has run for STALE_SYNC_HOURS: the last one says nothing of now. */
+export const siteChecksOld = (
+  checks: readonly SiteCheck[],
+  now: Date,
+): boolean =>
+  checks.every(
+    (c) =>
+      now.getTime() - (timeOf(c.checked_at) ?? 0) > STALE_SYNC_HOURS * HOUR_MS,
+  );
 
 function syncPluginStates(
   status: OsStatusResponse | null | undefined,
@@ -357,7 +370,13 @@ function staleSyncs(
 function derive(input: InsightInput): Derived {
   const days = rangeDays(input.range);
 
-  const ga4w = dailyWindow(input.ga4Daily?.days, days);
+  const ga4Days = input.ga4Daily?.days;
+  const ga4w = dailyWindow(
+    Array.isArray(ga4Days)
+      ? fromFirstRecord(ga4Days, (d) => isNum(d?.sessions) && d.sessions > 0)
+      : null,
+    days,
+  );
   const gscw = dailyWindow(input.gscDaily?.days, days);
 
   const checks = latestSiteChecks(input.site);
@@ -385,6 +404,7 @@ function derive(input: InsightInput): Derived {
     failing: checks
       .map((check, i) => ({ check, n: i + 1 }))
       .filter((x) => !x.check.ok),
+    siteChecksOld: siteChecksOld(checks, input.now),
     syncPlugins,
     notConnected: syncPlugins
       .filter((s) => !s.status.ready)
@@ -568,6 +588,17 @@ function revenueFacts(add: AddFact, input: InsightInput, d: Derived) {
   const r = input.revenue;
   if (!r || !r.totals) return;
   const t = r.totals;
+  // Zeros before the first import mean "not set up", not "earned nothing".
+  if (!r.last_imported_at && t.conversions === 0 && t.reversed === 0) {
+    add(
+      "revenue.imports",
+      "Affiliate revenue reports",
+      "None imported yet",
+      "text",
+      "all imports",
+    );
+    return;
+  }
   add(
     "revenue.commission",
     "Affiliate commission, confirmed and pending",
@@ -815,8 +846,10 @@ function siteDownRule(ctx: RuleContext): Insight[] {
     })
     .join(" ");
 
-  const title =
-    failing.length === checks.length
+  const all = failing.length === checks.length;
+  const title = ctx.d.siteChecksOld
+    ? "The last site check failed, and none has run since"
+    : all
       ? "The public site is not serving pages"
       : `${failing.length} of ${checks.length} site addresses are not serving pages`;
 
@@ -825,7 +858,9 @@ function siteDownRule(ctx: RuleContext): Insight[] {
       id: "site.down",
       severity: "critical",
       title,
-      detail,
+      detail: ctx.d.siteChecksOld
+        ? `${detail} Open the site to see if it is back.`
+        : detail,
       fact_ids: cite(
         ctx,
         failing.flatMap(({ n }) => [
@@ -843,10 +878,11 @@ function siteDownRule(ctx: RuleContext): Insight[] {
 function clicksStalledRule(ctx: RuleContext): Insight[] {
   const clicks = ctx.input.clicks;
   if (!clicks) return [];
-  const siteDown = ctx.d.failing.length > 0;
+  const siteDown =
+    !ctx.d.siteChecksOld && ctx.d.failing.length === ctx.d.checks.length;
   const next = siteDown
     ? "The public site is not serving pages, so clicks will stay at zero until it is back."
-    : "Check that the public site is published and that the click endpoint, /api/public/affiliate-click, is reachable.";
+    : "Open the public site and press a provider's booking button. If no new click shows in Clicks within a few minutes, the click log is broken: ask your developer to look at it.";
   const siteIds = siteDown
     ? ctx.d.failing.flatMap(({ n }) => [`site.${n}.status`])
     : [];
@@ -989,7 +1025,7 @@ function subIdRule(ctx: RuleContext): Insight[] {
       id: "revenue.unmatched",
       severity: "info",
       title: "Conversions cannot be matched to clicks yet",
-      detail: `${lead}Outbound provider links do not carry our click id, so a conversion cannot be traced to the page or test that sent the visitor. Set subIdParam for each network in src/lib/affiliate/affiliate-config.ts.`,
+      detail: `${lead}Outbound provider links do not carry our click id, so a conversion cannot be traced to the page or test that sent the visitor. Ask each affiliate network for the name of its click reference field, then ask your developer to add it to that provider's links.`,
       fact_ids: cite(ctx, [
         "affiliate.subid_configured",
         "affiliate.providers",
@@ -1012,7 +1048,7 @@ function noConversionsRule(ctx: RuleContext): Insight[] {
       title: "No conversions recorded yet",
       detail:
         "No affiliate conversions have been imported. Upload a network report as CSV in Affiliate imports.",
-      fact_ids: cite(ctx, ["revenue.conversions", "revenue.commission"]),
+      fact_ids: cite(ctx, ["revenue.imports"]),
       href: "/control/revenue",
     },
   ];
@@ -1027,7 +1063,11 @@ function notConnectedRule(ctx: RuleContext): Insight[] {
       id: "plugins.not_connected",
       severity: "info",
       title: `${plural(missing.length, "data source", "data sources")} not connected`,
-      detail: `${listText(missing.map((p) => p.name))}. Add their credentials and settings in Plugins to bring their figures into the dashboard.`,
+      detail: `${listText(missing.map((p) => p.name))}. Add their credentials and settings in Plugins to bring their figures into the dashboard.${
+        missing.some((p) => p.id === "ga4")
+          ? " The site does not load a Google Analytics tag yet, so ask your developer to add one before you connect it: without it there are no visits to show."
+          : ""
+      }`,
       fact_ids: cite(ctx, [
         "plugins.not_connected",
         "plugins.not_connected_names",

@@ -9,7 +9,12 @@ import type { RouteOffer } from "@/lib/collection-routes";
 import type { ViewPricing } from "@/lib/viewPricing";
 import { ASSISTANT_INSTRUCTIONS } from "../assistant-prompt";
 import { claudeAccess } from "../../../../supabase/functions/_shared/claude";
-import { ADVICE_NOTE, noFacts, PRICE_NOTE } from "../reply-guard";
+import {
+  ADVICE_NOTE,
+  noFacts,
+  PRICE_NOTE,
+  UNDER_AGE_NOTE,
+} from "../reply-guard";
 import {
   FAILED_NOTE,
   REFUSED_NOTE,
@@ -79,6 +84,7 @@ const pricing = (id: string, price: number): ViewPricing => ({
   collection_fee_note: null,
   total_expected_cost: price,
   price_checked_at: null,
+  count_label: null,
   collection_routes: [
     { ...kit, total: price },
     {
@@ -238,14 +244,15 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test");
   vi.stubEnv("CHAT_SIGNING_SECRET", "test-signing-value");
   vi.stubEnv("LOVABLE_API_KEY", "gateway-test-value");
-  vi.stubEnv("ANTHROPIC_API_KEY", "");
+  // Set, so that a question sent by it, and not through Lovable, would be seen.
+  vi.stubEnv("ANTHROPIC_API_KEY", "own-key-no-visitor-tool-may-use");
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>((input, init) => {
       const url = String(input);
       const body = JSON.parse(String(init?.body ?? "null")) as unknown;
-      if (url.startsWith("https://ai.gateway.lovable.dev/")) {
+      if (new URL(url).hostname === "ai.gateway.lovable.dev") {
         gateway.push(body as Sent);
         const next = replies.shift();
         return Promise.resolve(next ? next() : says("Done.")());
@@ -364,6 +371,8 @@ describe("site assistant", () => {
     expect(logs[0]?.["metadata"]).toMatchObject({
       left_out_price: true,
       left_out_advice: true,
+      rule_price_not_found: 1,
+      rule_claim: 1,
     });
   });
 
@@ -412,6 +421,59 @@ describe("site assistant", () => {
     expect(forged.response.status).toBe(400);
     expect(forged.response.headers.get("x-chat-restart")).toBe("true");
     expect(gateway).toHaveLength(asked);
+  });
+
+  it("answers a question about a child without AI and without tests", async () => {
+    for (const words of [
+      "Which ferritin test suits my 5-year-old?",
+      "My son is 12. Cheapest iron test?",
+      "a vitamin D test for a toddler",
+      "I'm 16, can I buy a testosterone test?",
+      "My baby can't breathe, is there a test?",
+    ]) {
+      const { text, chunks } = await ask([user(words)]);
+      expect(text, words).toBe(UNDER_AGE_NOTE);
+      expect(chunks.some(({ type }) => type.startsWith("tool-"))).toBe(false);
+    }
+    expect([gateway.length, logs.length]).toEqual([0, 0]);
+    // The parent's own question is not held back.
+    await ask([user("I have two kids and feel tired. Which test?")]);
+    expect(gateway).toHaveLength(1);
+  });
+
+  it("keeps tests out of the rest of a chat about a child", async () => {
+    const first = await ask([user("An iron test for my 5 year old?")]);
+    replies = [
+      searches("ferritin", "I will look."),
+      says(
+        "A GP is the right first step. The Ferritin Blood Test measures iron stores. Medichecks sells one. It costs £40.00. See [this](/provider/alpha/tests/f1).",
+      ),
+    ];
+    const history = [user("An iron test for my 5 year old?"), first.message];
+    const next = await ask([...history, user("How much is it?")]);
+    expect(next.text).toBe(
+      `I will look.\nA GP is the right first step. \n${UNDER_AGE_NOTE}`,
+    );
+    expect(JSON.stringify(gateway[1]?.messages)).toContain(
+      "No search was made",
+    );
+    expect(JSON.stringify(next.chunks)).not.toMatch(
+      /Ferritin Blood|£|Medichecks/,
+    );
+    replies = [searches("ferritin"), says("It costs £40.00.")];
+    const mine = await ask([...history, user("And one for me? I am 40.")]);
+    expect(mine.text).toBe(UNDER_AGE_NOTE);
+    expect(UNDER_AGE_NOTE).toMatch(/for an adult, start a new conversation/);
+
+    // The child was named more than 20 messages ago, and the page sends the
+    // newest messages alone: every reply since carries the mark on.
+    let last = next.message;
+    for (let turn = 0; turn < 12; turn++) {
+      replies = [searches("ferritin"), says("It costs £40.00.")];
+      const later = await ask([last, user("Cheapest ferritin test?")]);
+      expect(later.text).toBe(UNDER_AGE_NOTE);
+      last = later.message;
+    }
   });
 
   it("answers someone at risk without AI and without tests", async () => {
@@ -565,7 +627,11 @@ describe("site assistant", () => {
       new Response(new ReadableStream({ start: () => undefined }));
     replies = [searches("ferritin", "Looking.")];
     const started = await startReply(
-      { messages: [{ role: "user", content: "ferritin" }], facts: noFacts() },
+      {
+        messages: [{ role: "user", content: "ferritin" }],
+        facts: noFacts(),
+        noTests: false,
+      },
       {
         access: claudeAccess("gateway", "k"),
         search: () => Promise.resolve({ error: "x" }),
@@ -597,7 +663,11 @@ describe("site assistant", () => {
     try {
       replies = [searches("ferritin"), says("The list is slow just now.")];
       const started = await startReply(
-        { messages: [{ role: "user", content: "ferritin" }], facts: noFacts() },
+        {
+          messages: [{ role: "user", content: "ferritin" }],
+          facts: noFacts(),
+          noTests: false,
+        },
         {
           access: claudeAccess("gateway", "k"),
           search: () => new Promise(() => undefined),

@@ -55,6 +55,7 @@ import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
 import LogsSection from "@/components/control/sections/LogsSection";
 import NotificationsSection from "@/components/control/sections/NotificationsSection";
 import { CategoryVerificationPanel } from "@/components/admin/CategoryVerificationPanel";
+import { actionPattern } from "@/lib/admin/change-log-labels";
 import AdminAffiliatePage from "../AdminAffiliatePage";
 import AdminAuditConsolePage from "../AdminAuditConsolePage";
 import AdminChangeLogPage from "../AdminChangeLogPage";
@@ -160,6 +161,113 @@ describe("Test catalogue", () => {
   });
 });
 
+describe("Test catalogue table", () => {
+  const master = (id: string, test_name: string, biomarkers: unknown) => ({
+    id,
+    test_name,
+    category: "general",
+    sample_type: null,
+    biomarkers,
+  });
+  const show = async () => {
+    stub((table) => {
+      if (table === "tests_master")
+        return {
+          data: [
+            master("m1", "Iron", ["Iron", "Ferritin"]),
+            master("m2", "Zinc", []),
+          ],
+          error: null,
+        };
+      if (table === "provider_tests")
+        return {
+          data: [
+            { id: "l1", provider_id: "randox", test_name: "Iron", price: 0 },
+          ],
+          error: null,
+        };
+      return {
+        data: [
+          {
+            test_master_id: "m1",
+            provider_id: "randox",
+            provider_test_uuid: "l1",
+          },
+        ],
+        error: null,
+      };
+    });
+    renderControl(<AdminTestDashboardPage />);
+    return (await screen.findByText("Zinc")).closest("tr")!;
+  };
+
+  it("shows a dash, not 0, for a test whose biomarkers are not known", async () => {
+    const zinc = await show();
+    expect(within(zinc).getAllByRole("cell")[3]).toHaveTextContent(/^–$/);
+    const iron = screen.getByText("Iron").closest("tr")!;
+    expect(within(iron).getAllByRole("cell")[3]).toHaveTextContent(/^2$/);
+  });
+
+  it("sorts from the keyboard and says how it is sorted", async () => {
+    await show();
+    const header = screen.getByRole("columnheader", { name: "Test name" });
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+    const button = within(header).getByRole("button", { name: "Test name" });
+    button.focus();
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(header).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Zinc");
+    expect(
+      screen.getByRole("columnheader", { name: "Category" }),
+    ).toHaveAttribute("aria-sort", "none");
+  });
+
+  it("finds a provider by the name the page shows", async () => {
+    await show();
+    fireEvent.change(screen.getByPlaceholderText(/Search tests/), {
+      target: { value: "Randox Health" },
+    });
+    expect(screen.queryByText("Zinc")).toBeNull();
+    expect(screen.getByText("Iron")).toBeInTheDocument();
+  });
+
+  it("names its search and its two filters", async () => {
+    await show();
+    expect(
+      screen.getByLabelText("Search tests, categories and providers"),
+    ).toBeInTheDocument();
+    for (const name of ["Category", "Provider"])
+      expect(screen.getByRole("combobox", { name })).toBeInTheDocument();
+  });
+});
+
+describe("Cards on category pages", () => {
+  it("names providers, pages and gaps in words", async () => {
+    stub(() => ({
+      data: [
+        {
+          id: "t1",
+          provider_id: "lola-health",
+          test_name: "Iron",
+          canonical_category: null,
+          source_section: "wellness",
+          category: "Iron",
+          url: "https://lolahealth.com/iron",
+          image_url: null,
+        },
+      ],
+      error: null,
+    }));
+    const { container } = renderControl(<CategoryVerificationPanel />);
+    expect(await screen.findByText("With a link: 1")).toBeInTheDocument();
+    expect(screen.getAllByText(/Lola Health: Iron/)).toHaveLength(2);
+    expect(container.textContent).not.toMatch(
+      /UNMAPPED|lola-health|Renderable|section=|category=/,
+    );
+  });
+});
+
 describe("Audit console", () => {
   const row = (source: string, n: number) => ({
     source,
@@ -187,32 +295,209 @@ describe("Audit console", () => {
     expect(
       screen.getByText(/newest 500 rows are read for protected calls/),
     ).toBeInTheDocument();
+    // Not found among the rows read is not the same as not there.
+    fireEvent.change(screen.getByLabelText(/Search action/), {
+      target: { value: "not in any row" },
+    });
+    expect(
+      screen.getByText(/Older rows of this period were not searched/),
+    ).toBeInTheDocument();
   });
 
-  it("warns when a download could not be logged", async () => {
+  it("saves no copy of the trail that the change log did not record", async () => {
     URL.createObjectURL = vi.fn(() => "blob:x");
     URL.revokeObjectURL = vi.fn();
-    stub((table) =>
+    let refused = true;
+    const q = stub((table) =>
       table === "admin_activity_log"
-        ? { error: { message: "refused" } }
+        ? { error: refused ? { message: "refused" } : null }
         : { data: [row("audit_logs", 1)], error: null, count: 1 },
     );
     renderControl(<AdminAuditConsolePage />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Download 5 rows" }),
-    );
+    const button = await screen.findByRole("button", {
+      name: "Download 5 rows",
+    });
+    fireEvent.click(button);
     await waitFor(() =>
       expect(db.toastError).toHaveBeenCalledWith(
-        expect.stringContaining("the change log did not record it"),
+        "No file was saved: the change log could not record it",
         { description: "refused" },
       ),
     );
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    refused = false;
+    // Two presses before the row is written are one download.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(URL.createObjectURL).toHaveBeenCalledTimes(1));
+    expect(
+      q.queries.filter(({ table }) => table === "admin_activity_log"),
+    ).toHaveLength(2);
+  });
+});
+
+describe("System logs", () => {
+  const rows = (from: number, count: number) =>
+    Array.from({ length: count }, (_, n) => ({
+      source: "edge_function_logs",
+      id: `id-${from + n}`,
+      event_time: `2026-12-29T12:00:00.${String(999 - from - n).padStart(3, "0")}+00:00`,
+      actor_id: null,
+      action: "error",
+      target_table: `function-${from + n}`,
+      target_id: null,
+      ip_address: null,
+      severity: "C3",
+      payload: {},
+    }));
+
+  it("reaches the rows behind the first page, from the last one shown", async () => {
+    const q = stub((_, calls) =>
+      calls.some(([m]) => m === "or")
+        ? { data: rows(100, 3), error: null, count: null }
+        : { data: rows(0, 100), error: null, count: 103 },
+    );
+    renderControl(<LogsSection />);
+    expect(
+      await screen.findByText("100 of 103 rows listed, newest first."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show older rows" }));
+    expect(await screen.findByText("function-102")).toBeInTheDocument();
+    expect(screen.getByText("function-0")).toBeInTheDocument();
+    expect(
+      screen.getByText("103 of 103 rows listed, newest first."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Show older rows" }),
+    ).toBeNull();
+    const last = rows(99, 1)[0]!;
+    expect(q.callsOn("unified_audit_log")).toContainEqual([
+      "or",
+      [
+        `event_time.lt."${last.event_time}",and(event_time.eq."${last.event_time}",id.lt.${last.id})`,
+      ],
+    ]);
+  });
+
+  it("asks the database for the days and the words, not the rows it has", async () => {
+    const q = stub(() => none);
+    renderControl(<LogsSection />);
+    fireEvent.change(await screen.findByLabelText("From"), {
+      target: { value: "2026-07-01" },
+    });
+    fireEvent.change(screen.getByLabelText("To"), {
+      target: { value: "2026-07-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Search in"), {
+      target: { value: "target_table" },
+    });
+    fireEvent.change(screen.getByLabelText("Search"), {
+      target: { value: "news_%" },
+    });
+    expect(await screen.findByText("No row matches.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "ilike",
+        ["target_table", "%news\\_\\%%"],
+      ]),
+    );
+    // One UK summer day, as the times on the page are UK times.
+    expect(q.callsOn("unified_audit_log")).toEqual(
+      expect.arrayContaining([
+        ["gte", ["event_time", "2026-06-30T23:00:00.000Z"]],
+        ["lt", ["event_time", "2026-07-01T23:00:00.000Z"]],
+      ]),
+    );
+  });
+});
+
+describe("System logs search", () => {
+  it("finds an action by the words on screen, and a job by its name", async () => {
+    const q = stub(() => none);
+    renderControl(<LogsSection />);
+    fireEvent.change(await screen.findByLabelText("Search"), {
+      target: { value: "Alert acknowledged" },
+    });
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "filter",
+        ["action", "imatch", actionPattern("Alert acknowledged")],
+      ]),
+    );
+    fireEvent.change(screen.getByLabelText("Search in"), {
+      target: { value: "target_id" },
+    });
+    await waitFor(() =>
+      expect(q.callsOn("unified_audit_log")).toContainEqual([
+        "ilike",
+        ["target_id", "%Alert acknowledged%"],
+      ]),
+    );
+  });
+});
+
+describe("Change log", () => {
+  const change = (over: object) => ({
+    id: "c1",
+    action: "os_plugin_turned_off",
+    admin_user_id: null,
+    resource_type: "os_plugin",
+    resource_id: "ga4",
+    resource_name: "ga4",
+    old_value: null,
+    new_value: null,
+    success: true,
+    error_message: null,
+    created_at: "2026-12-29T12:00:00Z",
+    ...over,
+  });
+
+  it("shows words, keeps the stored name, and invents no result", async () => {
+    stub(() => ({
+      data: [
+        change({}),
+        change({ id: "c2", action: "something_unknown", success: null }),
+      ],
+      error: null,
+      count: 2,
+    }));
+    renderControl(<AdminChangeLogPage />);
+    expect(await screen.findByText("Plugin turned off")).toBeInTheDocument();
+    expect(screen.getByText("os_plugin_turned_off")).toBeInTheDocument();
+    expect(screen.getAllByText("Plugin")).toHaveLength(2);
+    // A name with no words shows as it is stored.
+    expect(screen.getByText("something_unknown")).toBeInTheDocument();
+    expect(screen.getByText("Not recorded")).toBeInTheDocument();
+    expect(screen.getAllByText("OK")).toHaveLength(1);
+  });
+
+  it("searches every row by the words or the stored name", async () => {
+    const q = stub(() => none);
+    renderControl(<AdminChangeLogPage />);
+    const search = await screen.findByLabelText("Search");
+    fireEvent.change(search, { target: { value: "turned off" } });
+    await waitFor(() =>
+      expect(q.callsOn("admin_activity_log")).toContainEqual([
+        "filter",
+        ["action", "imatch", actionPattern("turned off")],
+      ]),
+    );
+    fireEvent.change(search, { target: { value: "not_known_here" } });
+    await waitFor(() =>
+      expect(q.callsOn("admin_activity_log")).toContainEqual([
+        "filter",
+        ["action", "imatch", actionPattern("not_known_here")],
+      ]),
+    );
+    expect(
+      await screen.findByText("No action matches these filters."),
+    ).toBeInTheDocument();
   });
 });
 
 describe("Data sharing", () => {
   it("keeps every count while one status is shown", async () => {
-    const grant = (id: string, status: string) => ({
+    const grant = (id: string, status: string, expires = "2099-01-01") => ({
       id,
       user_id: "0123456789",
       recipient_email: "gp@example.com",
@@ -220,20 +505,28 @@ describe("Data sharing", () => {
       purpose: "Review",
       status,
       granted_at: "2026-12-01T00:00:00Z",
-      expires_at: "2026-12-08T00:00:00Z",
+      expires_at: `${expires}T00:00:00Z`,
       last_accessed_at: null,
       access_count: 0,
       revoked_reason: null,
     });
     stub(() => ({
-      data: [grant("1", "active"), grant("2", "revoked")],
+      data: [
+        grant("1", "active"),
+        grant("2", "revoked", "2026-12-08"),
+        // Stored as active until somebody opens its link after the last day.
+        grant("3", "active", "2026-12-08"),
+      ],
       error: null,
-      count: 2,
+      count: 3,
     }));
     renderControl(<AdminDataSharingPage />);
     fireEvent.click(await screen.findByRole("button", { name: "active (1)" }));
     expect(
       screen.getByRole("button", { name: "revoked (1)" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "expired (1)" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("gp@example.com")).toHaveLength(1);
   });
@@ -273,11 +566,54 @@ describe("Security diff", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Mark as reviewed" }));
     });
+    const updates = () =>
+      q
+        .callsOn("security_scan_snapshots")
+        .filter(([method]) => method === "update");
+    expect(updates()).toEqual([]);
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "I have reviewed it" }),
+      );
+    });
     expect(q.callsOn("security_scan_snapshots")).toContainEqual([
       "update",
       [expect.objectContaining({ acknowledged_by: "me" })],
     ]);
     expect(db.toastError).not.toHaveBeenCalled();
+  });
+});
+
+describe("Security diff, once the scans have stopped", () => {
+  it.each([
+    [10, "Every change has been reviewed"],
+    [180, /^The scans have stopped/],
+  ])("with a last scan %i minutes old", async (minutes, title) => {
+    const scanned_at = new Date(Date.now() - minutes * 60_000).toISOString();
+    stub((_, calls) =>
+      has(calls, "eq", "has_diff", true)
+        ? none
+        : {
+            data: [
+              {
+                id: "s",
+                scanned_at,
+                total_findings: 0,
+                error_count: 0,
+                warn_count: 0,
+                findings: [],
+                added_findings: [],
+                removed_findings: [],
+                modified_findings: [],
+                has_diff: false,
+                acknowledged_at: null,
+              },
+            ],
+            error: null,
+          },
+    );
+    renderControl(<AdminSecurityDiffPage />);
+    expect(await screen.findByText(title)).toBeInTheDocument();
   });
 });
 
@@ -310,13 +646,42 @@ describe("Alerts", () => {
     renderControl(<NotificationsSection />);
     expect(await screen.findByText("312")).toBeInTheDocument();
     expect(screen.getByText("40")).toBeInTheDocument();
-    expect(
-      screen.getByText(/The newest 1 of 312 are listed/),
-    ).toBeInTheDocument();
   });
 
-  it("says so when an acknowledgement changed nothing", async () => {
-    stub(answers({ data: [], error: null }));
+  it("lists the alerts behind the first page", async () => {
+    const page = (from: number, count: number) =>
+      Array.from({ length: count }, (_, n) => ({
+        ...alert,
+        id: `a${from + n}`,
+        message: `Alert ${from + n}`,
+      }));
+    stub((_, calls) =>
+      calls.some(([m]) => m === "in")
+        ? { data: null, error: null, count: 0 }
+        : !has(calls, "eq", "acknowledged", false)
+          ? none
+          : calls.some(([m]) => m === "or")
+            ? { data: page(50, 2), error: null, count: null }
+            : { data: page(0, 50), error: null, count: 52 },
+    );
+    renderControl(<NotificationsSection />);
+    expect(
+      await screen.findByText("The newest 50 of 52 are listed."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show older alerts" }));
+    expect(await screen.findByText("Alert 51")).toBeInTheDocument();
+    expect(screen.getByText("Alert 0")).toBeInTheDocument();
+  });
+
+  // Acknowledging goes through admin_acknowledge_alert() since 31/12/2026.
+  // It refuses with a reason, where the table update it replaced answered a
+  // refusal with no rows and no error.
+  it("says so when the database refuses an acknowledgement", async () => {
+    stub(answers(none));
+    db.rpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "Two-step sign-in required" },
+    });
     renderControl(<NotificationsSection />);
     fireEvent.click(await screen.findByRole("button", { name: "Acknowledge" }));
     // The first press asks. The second, in the dialog, writes.
@@ -329,9 +694,16 @@ describe("Alerts", () => {
     await waitFor(() =>
       expect(db.toastError).toHaveBeenCalledWith(
         "The alert was not acknowledged",
-        { description: expect.stringContaining("Nothing changed") },
+        {
+          description:
+            "The database refused this change. Sign in again with your two-step code.",
+        },
       ),
     );
+    expect(db.rpc).toHaveBeenCalledWith("admin_acknowledge_alert", {
+      p_id: "a1",
+      p_on: true,
+    });
   });
 
   it("checks test counts only after a confirm, and shows a failure", async () => {
@@ -344,7 +716,7 @@ describe("Alerts", () => {
     expect(db.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Check counts" }));
     expect(
-      await screen.findByText(/The check did not finish\. .*\[500\]: no/),
+      await screen.findByText(/The check did not finish\. no$/),
     ).toBeInTheDocument();
   });
 });
@@ -368,6 +740,28 @@ describe("Affiliate imports", () => {
         name: "Import rows",
       }),
     );
-    expect(await screen.findByText(/Imported 1 rows/)).toBeInTheDocument();
+    expect(await screen.findByText(/Imported 1 row:/)).toBeInTheDocument();
+  });
+
+  it("says what it joined and which columns it did not read, and when a file cannot be read", async () => {
+    renderControl(<AdminAffiliatePage />);
+    const input = await screen.findByLabelText("CSV file");
+    const choose = (text: () => Promise<string>) => {
+      const file = new File(["x"], "report.csv", { type: "text/csv" });
+      file.text = text;
+      fireEvent.change(input, { target: { files: [file] } });
+    };
+    choose(
+      async () =>
+        "provider,reference,commission (€),date\nrandox,R1,5,01/12/2026\nrandox,R1,5,02/12/2026",
+    );
+    expect(await screen.findByText(/1 row ready/)).toBeInTheDocument();
+    expect(screen.getByText(/1 more row was for a conversion/)).toBeVisible();
+    expect(screen.getByText("Columns not read: commission (€).")).toBeVisible();
+    choose(() => Promise.reject(new Error("NotReadableError")));
+    expect(
+      await screen.findByText("The file could not be read. Choose it again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/ready/)).toBeNull();
   });
 });

@@ -19,22 +19,18 @@ const sources = (dir: string): string[] =>
       : [];
   });
 
-// The Crux Control Test upload tab compares two typed lists with the live
-// catalogue. Nothing on the public site may read them.
-const ADMIN_ONLY = new Set(["src/lib/admin/test-upload-plan.ts"]);
-
 describe("typed test data", () => {
   it("has no hand-typed Goodbody test details", () => {
     expect(existsSync("src/data/goodbodyTestDetails.ts")).toBe(false);
     expect(existsSync("src/data/goodbodyTests.ts")).toBe(false);
   });
 
-  it("is read by no public page, component, hook or helper", () => {
+  it("is read by no page, component, hook or helper", () => {
     const typedList =
-      /from\s+["']@\/data\/(?:[A-Za-z]*(?:Tests|TestDetails|TestData)|compare\/(?:realProviderData|mappedTestData|medichecksData|londonLabData))["']/;
-    const readers = sources("src")
-      .filter((path) => !ADMIN_ONLY.has(path))
-      .filter((path) => typedList.test(readFileSync(path, "utf8")));
+      /from\s+["'](?:@|\.{1,2}(?:\/\.\.)*)\/data\/(?:[A-Za-z]*(?:Tests|TestDetails|TestData)|compare\/(?:realProviderData|mappedTestData|medichecksData|londonLabData))["']/;
+    const readers = sources("src").filter((path) =>
+      typedList.test(readFileSync(path, "utf8")),
+    );
     expect(readers).toEqual([]);
   });
 

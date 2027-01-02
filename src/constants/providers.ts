@@ -3,6 +3,7 @@
  * Used across CompareService, ProviderService, and components
  */
 
+import { ownEntry } from "@/lib/own-entry";
 import {
   PROVIDER_LOGO_ASSETS,
   PROVIDER_RESPONSIVE_LOGO_ASSETS,
@@ -14,8 +15,6 @@ export interface Provider {
   name: string;
   logo: string;
   website: string;
-  description?: string;
-  accreditations?: string[];
 }
 
 const LOGOS = PROVIDER_LOGO_ASSETS;
@@ -67,73 +66,63 @@ const PROVIDER_ALIASES: Record<string, string> = {
 
 export function normalizeProviderId(providerId: string): string {
   const key = (providerId || "").toLowerCase().trim().replace(/\s+/g, "-");
-  return PROVIDER_ALIASES[key] || key;
+  // Own names only: "constructor" is in every object.
+  return ownEntry(PROVIDER_ALIASES, key) ?? key;
 }
 
+/**
+ * Who a provider is: its id, name, logo and website. Nothing here says what a
+ * provider holds or offers. Accreditation comes from the database record
+ * (useProviderAccreditations) and everything about its tests from the listing.
+ */
 export const PROVIDER_DETAILS: Record<string, Provider> = {
   "goodbody-clinic": {
     id: "goodbody-clinic",
     name: "Goodbody Clinic",
     logo: PROVIDER_LOGOS["goodbody-clinic"],
     website: PROVIDER_WEBSITES["goodbody-clinic"],
-    description: "Premium health screening services",
-    accreditations: ["CQC", "UKAS"],
   },
   medichecks: {
     id: "medichecks",
     name: "Medichecks",
     logo: PROVIDER_LOGOS["medichecks"],
     website: PROVIDER_WEBSITES["medichecks"],
-    description: "Home and clinic blood tests",
-    accreditations: ["UKAS", "ISO 15189"],
   },
   "lola-health": {
     id: "lola-health",
     name: "Lola Health",
     logo: PROVIDER_LOGOS["lola-health"],
     website: PROVIDER_WEBSITES["lola-health"],
-    description: "Digital health testing platform",
-    accreditations: ["UKAS"],
   },
   "london-medical-laboratory": {
     id: "london-medical-laboratory",
     name: "London Medical Laboratory",
     logo: PROVIDER_LOGOS["london-medical-laboratory"],
     website: PROVIDER_WEBSITES["london-medical-laboratory"],
-    description: "CQC-regulated laboratory services",
-    accreditations: ["CQC", "UKAS", "ISO 15189"],
   },
   randox: {
     id: "randox",
     name: "Randox Health",
     logo: PROVIDER_LOGOS["randox"],
     website: PROVIDER_WEBSITES["randox"],
-    description: "Advanced health screening",
-    accreditations: ["UKAS", "ISO 15189"],
   },
   "london-health-company": {
     id: "london-health-company",
     name: "London Health Company",
     logo: PROVIDER_LOGOS["london-health-company"],
     website: PROVIDER_WEBSITES["london-health-company"],
-    description: "At-home blood test kits with lab analysis",
-    accreditations: ["UKAS"],
   },
   "medical-diagnosis": {
     id: "medical-diagnosis",
     name: "Medical Diagnosis",
     logo: PROVIDER_LOGOS["medical-diagnosis"],
     website: PROVIDER_WEBSITES["medical-diagnosis"],
-    description: "Comprehensive diagnostic testing services",
-    accreditations: ["UKAS"],
   },
   clinilabs: {
     id: "clinilabs",
     name: "Clinilabs",
     logo: PROVIDER_LOGOS["clinilabs"],
     website: PROVIDER_WEBSITES["clinilabs"],
-    description: "In-clinic blood testing and diagnostics",
-    accreditations: ["UKAS"],
   },
   "sports-blood-tests": {
     id: "sports-blood-tests",
@@ -141,17 +130,6 @@ export const PROVIDER_DETAILS: Record<string, Provider> = {
     logo: PROVIDER_LOGOS["sports-blood-tests"],
     website: PROVIDER_WEBSITES["sports-blood-tests"],
   },
-};
-
-export const PROVIDER_COLLECTION_METHODS: Record<string, string> = {
-  "goodbody-clinic": "Venous (clinic)",
-  medichecks: "Finger-prick or Venous",
-  "lola-health": "Venous (home nurse or clinic)",
-  "london-medical-laboratory": "Venous (clinic)",
-  randox: "Venous (clinic)",
-  "london-health-company": "Finger-prick (home)",
-  "medical-diagnosis": "Venous (clinic)",
-  clinilabs: "Venous (clinic)",
 };
 
 /**
@@ -173,8 +151,8 @@ export const providers: Provider[] = [
 export function getProviderLogo(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
   return (
-    PROVIDER_LOGOS[normalizedId] ||
-    PROVIDER_LOGOS[providerId] ||
+    ownEntry(PROVIDER_LOGOS, normalizedId) ||
+    ownEntry(PROVIDER_LOGOS, providerId) ||
     "/placeholder.svg"
   );
 }
@@ -191,10 +169,9 @@ export function getProviderLogoSrcSet(providerId: string): {
   height?: number;
 } {
   const normalizedId = normalizeProviderId(providerId);
-  const responsive = PROVIDER_RESPONSIVE_LOGO_ASSETS[normalizedId];
+  const responsive = ownEntry(PROVIDER_RESPONSIVE_LOGO_ASSETS, normalizedId);
   if (responsive) return responsive;
-  const single =
-    PROVIDER_LOGO_ASSETS[normalizedId as keyof typeof PROVIDER_LOGO_ASSETS];
+  const single = ownEntry(PROVIDER_LOGO_ASSETS, normalizedId);
   if (single) return single;
   return { src: getProviderLogo(normalizedId) };
 }
@@ -202,18 +179,28 @@ export function getProviderLogoSrcSet(providerId: string): {
 export function getProviderName(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
   return (
-    PROVIDER_NAMES[normalizedId] || PROVIDER_NAMES[providerId] || providerId
+    ownEntry(PROVIDER_NAMES, normalizedId) ||
+    ownEntry(PROVIDER_NAMES, providerId) ||
+    providerId
   );
 }
 
 export function getProviderWebsite(providerId: string): string {
   const normalizedId = normalizeProviderId(providerId);
-  return PROVIDER_WEBSITES[normalizedId] || PROVIDER_WEBSITES[providerId] || "";
+  return (
+    ownEntry(PROVIDER_WEBSITES, normalizedId) ||
+    ownEntry(PROVIDER_WEBSITES, providerId) ||
+    ""
+  );
 }
 
 export function getProviderDetails(providerId: string): Provider | null {
   const normalizedId = normalizeProviderId(providerId);
-  return PROVIDER_DETAILS[normalizedId] || PROVIDER_DETAILS[providerId] || null;
+  return (
+    ownEntry(PROVIDER_DETAILS, normalizedId) ||
+    ownEntry(PROVIDER_DETAILS, providerId) ||
+    null
+  );
 }
 
 export function getAllProviders(): Provider[] {

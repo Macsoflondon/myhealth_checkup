@@ -1,6 +1,14 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
-import { fail, ok, PRICE_NOTE, toNumber, userClient, UUID_RE } from "../shared";
+import {
+  fail,
+  failRead,
+  ok,
+  PRICE_NOTE,
+  toNumber,
+  userClient,
+  UUID_RE,
+} from "../shared";
 
 type FavouriteRow = {
   id: string;
@@ -16,6 +24,8 @@ type CatalogueRow = {
   id: string;
   price: number | string | null;
   total_expected_cost: number | string | null;
+  collection_fee_type: string | null;
+  collection_fee_amount: number | string | null;
   updated_at: string | null;
 };
 
@@ -40,7 +50,7 @@ export default defineTool({
       .select("id, test_id, name, provider, category, price, created_at")
       .order("created_at", { ascending: false })
       .limit(limit);
-    if (error) return fail(error.message);
+    if (error) return failRead("list_my_favourites", error);
     const favourites = (data ?? []) as FavouriteRow[];
 
     const ids = favourites
@@ -50,9 +60,11 @@ export default defineTool({
     if (ids.length > 0) {
       const { data: rows, error: catError } = await client
         .from("unified_provider_tests")
-        .select("id, price, total_expected_cost, updated_at")
+        .select(
+          "id, price, total_expected_cost, collection_fee_type, collection_fee_amount, updated_at",
+        )
         .in("id", ids);
-      if (catError) return fail(catError.message);
+      if (catError) return failRead("list_my_favourites", catError);
       for (const r of (rows ?? []) as CatalogueRow[]) current.set(r.id, r);
     }
 
@@ -66,6 +78,10 @@ export default defineTool({
         current_price: now,
         current_total_expected_cost: live
           ? toNumber(live.total_expected_cost)
+          : null,
+        collection_fee_type: live?.collection_fee_type ?? null,
+        collection_fee_amount: live
+          ? toNumber(live.collection_fee_amount)
           : null,
         updated_at: live?.updated_at ?? null,
         in_catalogue: Boolean(live),

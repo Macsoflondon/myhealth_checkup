@@ -399,7 +399,12 @@ describe("production state on 9 October 2026", () => {
     expect(byId(insights, "revenue.none")?.title).toBe(
       "No conversions recorded yet",
     );
-    expect(f.get("revenue.commission")?.value).toBe(0);
+    // Nothing was imported, so there is no £0.00 for the briefing to state.
+    expect(f.has("revenue.commission")).toBe(false);
+    expect(f.has("revenue.conversions")).toBe(false);
+    expect(byId(insights, "revenue.none")?.fact_ids).toEqual([
+      "revenue.imports",
+    ]);
     expect(f.get("affiliate.subid_configured")?.value).toBe(0);
   });
 
@@ -504,8 +509,9 @@ describe("rule 2: provider clicks stopped", () => {
     const stalled = byId(buildInsights(input), "clicks.stalled");
     expect(stalled?.severity).toBe("warning");
     expect(stalled?.title).toBe("No provider clicks for 2 days");
-    expect(stalled?.detail).toContain("/api/public/affiliate-click");
-    expect(stalled?.detail).toContain("published");
+    // An owner can do this himself. An endpoint's address tells him nothing.
+    expect(stalled?.detail).toContain("press a provider's booking button");
+    expect(stalled?.detail).not.toMatch(/\/api\//);
   });
 
   it("warns when the click log is empty", () => {
@@ -720,9 +726,7 @@ describe("rule 6: conversions cannot be matched to clicks", () => {
     expect(unmatched?.detail).toMatch(
       /^3 conversions in the last 28 days could not be traced to a click\./,
     );
-    expect(unmatched?.detail).toContain(
-      "src/lib/affiliate/affiliate-config.ts",
-    );
+    expect(unmatched?.detail).toContain("ask your developer to add it");
     expect(unmatched?.fact_ids).toEqual([
       "affiliate.subid_configured",
       "affiliate.providers",
@@ -873,7 +877,72 @@ describe("rule 9: connected plugin not syncing", () => {
   });
 });
 
+describe("instructions the owner can follow", () => {
+  it("never sends him to a file or a setting's code name", () => {
+    const text = buildInsights({
+      ...production(),
+      affiliateProviders: NO_SUB_IDS,
+    })
+      .map((i) => `${i.title} ${i.detail}`)
+      .join(" ");
+    expect(text).toContain("click reference field");
+    expect(text).not.toMatch(/subIdParam|\bsrc\/|\.ts\b/);
+  });
+
+  it("says that Google Analytics has nothing to show before the site has its tag", () => {
+    const of = (ready: string[]) =>
+      byId(
+        buildInsights(base({ pluginStatus: pluginStatus(ready) })),
+        "plugins.not_connected",
+      )?.detail;
+    expect(of(["site_status", "search_console"])).toContain(
+      "does not load a Google Analytics tag yet",
+    );
+    expect(of(["site_status", "ga4"])).not.toContain("Analytics tag");
+  });
+
+  it("does not say the site is down now when no check has run for hours", () => {
+    const input = base({
+      clicks: clicksSummary({ last_click_at: ago(5 * DAY) }),
+      site: {
+        latest: [check(WWW, false, 404, "Not found.", ago(9 * HOUR))],
+        history: [],
+      },
+    });
+    const insights = buildInsights(input);
+    const down = byId(insights, "site.down");
+    expect(down?.title).toBe(
+      "The last site check failed, and none has run since",
+    );
+    expect(down?.detail).toContain("Open the site to see if it is back.");
+    expect(byId(insights, "clicks.stalled")?.detail).not.toContain(
+      "is not serving pages",
+    );
+  });
+
+  it("does not blame stopped clicks on one address when another answers", () => {
+    const input = base({
+      clicks: clicksSummary({ last_click_at: ago(5 * DAY) }),
+      site: {
+        latest: [check(WWW, false, 404, null), check(APEX, true, 200, null)],
+        history: [],
+      },
+    });
+    expect(byId(buildInsights(input), "clicks.stalled")?.detail).not.toContain(
+      "is not serving pages",
+    );
+  });
+});
+
 describe("rule 10: GA4 sessions change", () => {
+  it("does not call a new Analytics tag a surge", () => {
+    const zeros = Array<number>(26).fill(0);
+    const tagged = Array<number>(30).fill(40);
+    const input = base({ ga4Daily: ga4([...zeros, ...tagged]) });
+    expect(byId(buildInsights(input), "ga4.sessions_change")).toBeUndefined();
+    expect(factMap(buildFacts(input)).has("ga4.previous_sessions")).toBe(false);
+  });
+
   const week = (first: number) => [first, 0, 0, 0, 0, 0, 0];
 
   it(`reports a rise of exactly ${GA4_CHANGE_MIN_PCT}% from ${GA4_CHANGE_MIN_PREVIOUS} sessions`, () => {

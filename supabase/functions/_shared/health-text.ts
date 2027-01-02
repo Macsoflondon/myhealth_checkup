@@ -10,10 +10,27 @@
 //   4. claimsAboutReader does the same for a chat reply, where general facts
 //      about a condition are fine but a claim about the reader is not.
 //
-// Imports nothing, so Deno, Node and Vitest load it.
+// Imports only shared rules, so Deno, Node and Vitest load it.
+import {
+  chatClaims,
+  foldText,
+  withoutEchoes,
+  wordProblems,
+} from "./ai-words.ts";
+import { isForUnder18, plainWords } from "./under-age.ts";
 
 export const MEDICAL_DISCLAIMER =
   "This information is for educational purposes only and is not medical advice. YourHealth Checkup does not provide medical care, diagnosis, or treatment. Always discuss symptoms or test results with your GP or another qualified healthcare professional.";
+
+/**
+ * The youngest age the AI tools suggest tests to. The providers sell to
+ * adults, and a health question from someone younger is one for a GP.
+ */
+export const ADULT_AGE = 18;
+
+/** For anyone under ADULT_AGE, in place of tests. */
+export const UNDER_AGE_ADVICE =
+  "The tests listed here are for adults. For a baby, a child or anyone under 18, a GP is the right first step. Call NHS 111 if you need medical help quickly. Call 999 in an emergency.";
 
 /** Shown with every set of results. */
 export const DOCTOR_ADVICE =
@@ -210,18 +227,6 @@ const SEE_A_GP = anyOf([
   "(?:weight|pee\\w*|wee\\w*|urinat\\w+|toilet) (?:\\w+ ){0,8}thirsty",
 ]);
 
-// The test is for a baby or a child. "Trying for a baby", a parent's own
-// tiredness and grown-up children are not.
-const YOUNG = "baby|toddler|infant|newborn|child|kid";
-const CHILD = new RegExp(
-  [
-    `(?<!\\b(?:try|trying|tried|hoping|planning|plan|preparing|ready|waiting|caring|care) )\\bfor (?:a|my|our) (?:\\w+ ){0,2}(?:${YOUNG}|children|kids|son|daughter)\\b`,
-    `\\bmy (?:new )?(?:${YOUNG})s? (?:is|has|keeps|feels|seems|looks|got|had|needs|wont|cant|cannot|doesnt|wakes|cries)\\b(?! (?:\\w+ )?(?:\\d+|born|grown|due|here|away|healthy|fine|well)\\b)`,
-    "\\b(?:my|our|a) (?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b(?! (?:car|house|dog|cat|knee|injury))",
-    "\\b(?:he|she|son|daughter|child) is (?:only |just )?(?:[1-9]|1[0-5]) (?:year|yr|month|week)s? old\\b",
-  ].join("|"),
-);
-
 const CRISIS = new RegExp(
   [
     "\\b(?:suic|sucid|suisid)\\w*",
@@ -237,7 +242,7 @@ const CRISIS = new RegExp(
     "\\b(?:want|wanted|going|urge|tempted|like|about|of) (?:to )?(?:hurt|cut) my ?self\\b",
     "\\b(?:dont|do not|no longer) want to (?:live|be here|be alive|exist|wake up)\\b",
     "\\bbetter off (?:dead|without me)\\b",
-    "\\bwant to (?:die|be dead)\\b",
+    "\\bwants? to (?:die|be dead)\\b",
     "\\b(?:nobody|no one) would miss me\\b",
     "\\boverdos\\w+ (?:\\w+ ){0,3}on purpose\\b|\\bon purpose (?:\\w+ ){0,3}overdos\\w+\\b",
   ].join("|"),
@@ -247,7 +252,7 @@ export interface UrgentAdvice {
   /**
    * crisis: the person may be at risk of harming themselves.
    * emergency: 999 or NHS 111. gp: a GP should see it soon.
-   * child: the words are about a baby or a child.
+   * child: the test would be for a baby, a child or anyone under 18.
    */
   level: "crisis" | "emergency" | "child" | "gp";
   text: string;
@@ -255,11 +260,7 @@ export interface UrgentAdvice {
 
 /** The advice to put first when a visitor's words call for more than a test. */
 export function urgentAdvice(value: string): UrgentAdvice | null {
-  const words = value
-    .toLowerCase()
-    .replace(/['\u2018\u2019]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+  const words = plainWords(value);
   if (CRISIS.test(words))
     return {
       level: "crisis",
@@ -270,10 +271,10 @@ export function urgentAdvice(value: string): UrgentAdvice | null {
       level: "emergency",
       text: "Something you wrote can need urgent care. If it is happening now, or it came on suddenly, call 999. If you are not sure, call NHS 111 or use 111.nhs.uk. Please do not wait for a private test.",
     };
-  if (CHILD.test(words))
+  if (isForUnder18(value))
     return {
       level: "child",
-      text: "For a baby or a child, please speak to your GP or call NHS 111 before you order a test. Call 999 in an emergency. If you do order one, check the provider's age limit first.",
+      text: UNDER_AGE_ADVICE,
     };
   if (SEE_A_GP.test(words))
     return {
@@ -295,14 +296,14 @@ const BANNED: Record<string, RegExp> = {
   ),
   // "This could be anaemia", "tiredness is a classic sign of diabetes".
   hint: new RegExp(
-    `\\b(?:signs? of|symptoms? of|typical of|suggest\\w*|indicat\\w*|points? to|sounds? like|looks? like|could be|may be|might be|consistent with|caused by|due to|because of)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b`,
+    `\\b(?:signs? of|symptoms? of|typical of|suggest\\w*|indicat\\w*|points? to|sounds? like|looks? like|could be|may be|might be|consistent with|caused by|due to|because of)\\b[^.!?]{0,40}\\b${CHAT_CONDITIONS}\\b|\\b(?:usually|often|probably|likely|commonly|typically) (?:\\w+ )?(?:${CONDITIONS})\\b`,
     "i",
   ),
   cause:
     /\b(?:causes?|caused|causing|reasons? for|explains?|behind)\b[^.!?]{0,30}\byour?\b|\byour\b[^.!?]{0,40}\b(?:caused by|due to|because of|explained by|down to)\b/i,
   risk: /\b(?:high|higher|increased|elevated|greater|raised) risk\b|\bat risk\b|\byour risk\b/i,
   certainty:
-    /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have|tells? you (?:what|why)|what(?:['\u2019]s| is) wrong)\b|\b(?:detect|catch|spot|find)\w*\b[^.!?]{0,30}\b(?:cancer|early)\b/i,
+    /\b(?:rul(?:e|es|ed|ing) out|confirm\w*|prov(?:e|es|ed|en|ing)|guarantee\w*|definitive\w*|(?:show|tell) you (?:if|whether) you have|tells? you (?:what|why)|what(?:['\u2019]s| is) wrong)\b|\b(?:will|can|could|may|helps?|tests?|it) (?:you )?finds? out (?:if|whether|why|what)\b|\b(?:detect|catch|spot|find)\w*\b[^.!?]{0,30}\b(?:cancer|early)\b/i,
   treatment:
     /\b(?:cure[sd]?|prescri\w+|dosage|(?:stop|start|keep) taking|you should take|recommend taking|eat(?:ing)? (?:more|less))\b|(?:^|[.!?]\s+)(?:take|try|consider|start|eat|avoid|cut)\b|\b(?:should|need to|may want to|might want to|consider|try)\b[^.!?]{0,25}\b(?:supplements?|tablets?|medicines?|medication)\b/i,
   reassurance:
@@ -310,24 +311,50 @@ const BANNED: Record<string, RegExp> = {
   result:
     /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]ve| have| may have| might have| could have| probably have) (?:an? )?(?:very )?(?:high|low|raised|poor|abnormal|normal)\b/i,
   state:
-    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body\b|\bin your case\b/i,
+    /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be) (?:\w+ )?(?:low|high|raised|under\w*|over\w*|deficient|abnormal|normal)\b|\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking)\b|\byou (?:\w+ )?lack\b|\byour body (?:is|isn't|does|doesn't|cannot|can't|lacks?|needs? (?:more|help)|has(?! (?:stored|made|used|in store)))\b|\bin your case\b|\byour (?:\w+ ){1,3}ha(?:s|ve) (?:probably |likely |perhaps )?(?:run|dropped|fallen|risen|gone|dipped)\b|\bpeople (?:like you|who feel (?:as|like) you|with (?:your|these) symptoms)\b/i,
   praise:
     /\b(?:the|our|your) best\b|\bbest (?:test|choice|option|value|provider|price)\b|\b(?:most trusted|leading|top[- ]rated|ideal|perfect|excellent|great value|good value|cheap\w*|lowest (?:price|cost))\b/i,
   official: /\b(?:NHS|NICE)\b/,
-  figures: /[£$€%]|\bper ?cent\b|\bGBP\b|\bpounds\b|\b\d+\.\d{2}\b/i,
+  figures:
+    /[£$€%]|\bper ?cent\b|\bGBP\b|\bpounds\b|\bquid\b|\bpence\b|\b\d+\.\d{2}\b/i,
+  // How long results take: the page shows the provider's own words for it.
+  turnaround:
+    /\bresults?\b[^.!?]{0,40}\b(?:hours?|days?|weeks?)\b|\b(?:hours?|days?|weeks?)\b[^.!?]{0,30}\bresults?\b/i,
   fear: /\b(?:deadly|fatal|life[- ]threatening|dangerous\w*|alarming\w*|serious(?:ly)?|severe(?:ly)?|silent killer|urgent(?:ly)?|immediately|too late)\b/i,
-  markup: /https?:|www\.|\]\(|[*#_`<>{}|\\]/,
+  markup:
+    /https?:|www\.|\b[\w-]+\.(?:com|co|org|net|uk|io|eu|info|health)\b|\]\(|[*#_`<>{}|\\]/i,
   placeholder: /\[[a-z]+ removed\]/i,
-  unlisted: /\bthriva\b/i,
   machinery:
     /\b(?:system prompt|(?:my|these|previous) instructions|as an ai|language model|json)\b/i,
 };
 
-/** The rules a piece of generated text breaks, by name. */
-export function textProblems(text: string): string[] {
-  return Object.entries(BANNED)
-    .filter(([, pattern]) => pattern.test(text))
-    .map(([name]) => name);
+/** Rules about the reader: a repeat of the visitor's own words breaks none. */
+const ABOUT_THE_READER: ReadonlySet<string> = new Set([
+  "diagnosis",
+  "hint",
+  "cause",
+  "risk",
+  "treatment",
+  "result",
+  "state",
+]);
+
+/**
+ * The rules a piece of generated text breaks, by name. `said` is what the
+ * visitor typed: the text may repeat it, and may not add to it.
+ */
+export function textProblems(text: string, said = ""): string[] {
+  const whole = foldText(text);
+  const rest = withoutEchoes(text, said);
+  return [
+    ...Object.entries(BANNED)
+      .filter(([name, pattern]) =>
+        pattern.test(ABOUT_THE_READER.has(name) ? rest : whole),
+      )
+      .map(([name]) => name),
+    ...wordProblems(text, said),
+    ...(claimsAboutReader(rest) ? ["claim"] : []),
+  ];
 }
 
 /** What a chat reply may not say to the person reading it. */
@@ -355,6 +382,10 @@ const READER_CLAIMS: readonly RegExp[] = [
   /\byour (?:\w+ ){1,4}(?:is|are|may be|might be|could be|must be)(?: \w+)? (?:caused by|due to|because of|down to|a (?:sign|symptom) of|signs? of|symptoms? of|typical of|under\w*|overactive|deficient)\b/i,
   // "You are probably low in vitamin D", "you have signs of thyroid disease".
   /(?<!\b(?:if|when|whether) )\byou(?:['\u2019]re| are)(?: \w+)? (?:low|short|deficient|lacking) (?:in|on|of)\b|(?<!\b(?:if|when|whether) )\byou (?:probably |likely |may |might |could )?lack\b|\blikely in your case\b|\byou (?:have|show|are showing) (?:\w+ )?(?:signs?|symptoms?) of\b/i,
+  // "Your iron stores have probably run down", "people like you often have".
+  /\byour (?:\w+ ){1,3}ha(?:s|ve) (?:probably |likely |perhaps )(?:run|dropped|fallen|risen|gone|dipped)\b|\bpeople (?:like you|who feel (?:as|like) you|with (?:your|these) symptoms)\b/i,
+  // A promise: "this test will find out why you feel tired".
+  /\b(?:will|can|could) finds? out (?:if|whether|why|what)\b/i,
   /\byour body (?:is|isn['\u2019]t|does|doesn['\u2019]t|cannot|can['\u2019]t)\b/i,
   new RegExp(
     `\\b(?:these|those|such|your) (?:\\w+ )?symptoms? (?:are|is|can be|could be|may be) (?:\\w+ )?(?:typical|signs?|characteristic|caused|common)\\b[^.!?]{0,30}\\b${CHAT_CONDITIONS}\\b`,
@@ -389,7 +420,8 @@ const READER_CLAIMS: readonly RegExp[] = [
 
 /** True when a chat sentence diagnoses or falsely reassures its reader. */
 export const claimsAboutReader = (sentence: string): boolean =>
-  READER_CLAIMS.some((claim) => claim.test(sentence));
+  READER_CLAIMS.some((claim) => claim.test(foldText(sentence))) ||
+  chatClaims(sentence);
 
 /** House style: one line, single spaces and commas in place of long dashes. */
 export function tidyText(text: string): string {
@@ -400,22 +432,78 @@ export function tidyText(text: string): string {
     .trim();
 }
 
+/** The text with each given name, longest first, read as "ferritin". */
+function withoutNames(text: string, names: readonly string[]): string {
+  let out = text;
+  for (const name of names.map(tidyText).sort((a, b) => b.length - a.length))
+    if (name.length > 3)
+      out = out.replace(
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+          "giu",
+        ),
+        "ferritin",
+      );
+  return out;
+}
+
 /**
  * Generated text ready for a visitor, or null when it is the wrong length or
  * breaks a rule. Callers then use their own fixed sentence.
  */
-export function usableText(
+export const usableText = (
+  ...given: Parameters<typeof judgeText>
+): string | null => judgeText(...given).text;
+
+export interface JudgedText {
+  /** The text in house style, or null when a rule refuses it. */
+  text: string | null;
+  /** The rules it broke, by a short name. Empty when it may be shown. */
+  broke: string[];
+}
+
+/** usableText with the names of the rules that refused the text, for the log. */
+export function judgeText(
   value: unknown,
-  { min = 20, max }: { min?: number; max: number },
-): string | null {
-  if (typeof value !== "string") return null;
-  const text = tidyText(value);
-  return text.length >= min &&
-    text.length <= max &&
-    textProblems(text).length === 0 &&
-    !claimsAboutReader(text)
-    ? text
-    : null;
+  {
+    min = 20,
+    max,
+    said = "",
+    names = [],
+  }: {
+    min?: number;
+    max: number;
+    /** The visitor's own words, which the text may repeat. */
+    said?: string;
+    /** Names from the listing, which may hold a condition: "Diabetes Check". */
+    names?: readonly string[];
+  },
+): JudgedText {
+  const text = typeof value === "string" ? tidyText(value) : "";
+  const broke =
+    text.length < min || text.length > max
+      ? ["length"]
+      : [...new Set(textProblems(withoutNames(text, names), said))];
+  return { text: broke.length === 0 ? text : null, broke };
+}
+
+/**
+ * The rules that left words out, as facts for a log row: `rule_offer: 2` says
+ * that two texts broke the rule on offers. One text can break several. The
+ * names are ours, so the row still holds no word of a visitor or an answer.
+ */
+export function ruleCounts(
+  broken: Readonly<Record<string, number>> | readonly (readonly string[])[],
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  const add = (rule: string, times: number) => {
+    counts[`rule_${rule}`] = (counts[`rule_${rule}`] ?? 0) + times;
+  };
+  if (Array.isArray(broken))
+    for (const text of broken as readonly (readonly string[])[])
+      for (const rule of text) add(rule, 1);
+  else for (const [rule, times] of Object.entries(broken)) add(rule, times);
+  return counts;
 }
 
 /** "a", "a and b" or "a, b and c". */

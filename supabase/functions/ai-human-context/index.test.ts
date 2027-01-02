@@ -33,6 +33,7 @@ const good = {
 };
 
 interface Answer {
+  analysis: string;
   source: string;
   urgentAdvice: string | null;
   recommendedTests: { testName: string; price: number; provider: string }[];
@@ -145,6 +146,30 @@ Deno.test(
 );
 
 Deno.test(
+  "the log names the rules that replaced words, never the words",
+  async () => {
+    await ask(
+      {
+        gateway: () =>
+          claudeReply({
+            ...good,
+            summary: "You probably have anaemia, and this costs \u00a320.",
+          }),
+      },
+      { query_text: words },
+      (_answer, _response, { logs }) => {
+        const metadata = logs[0].metadata as Record<string, unknown>;
+        assert.equal(metadata.texts_replaced, 1);
+        assert.equal(metadata.texts_checked, good.tests.length + 1);
+        assert.equal(metadata.rule_diagnosis, 1);
+        assert.equal(metadata.rule_money, 1);
+        assert.doesNotMatch(JSON.stringify(metadata), /anaemia|20|probably/);
+      },
+    );
+  },
+);
+
+Deno.test(
   "no call is made while paused, past the ceiling or without a key",
   async () => {
     const pause = {
@@ -158,6 +183,7 @@ Deno.test(
     const cases: [Partial<FakeSite>, string, boolean | null][] = [
       [{ recentLogs: [pause] }, "ai_paused", null],
       [{ paidCallsToday: 1000 }, "global_daily_limit_reached", null],
+      [{ paidCallsUnreadable: true }, "global_daily_limit_unread", false],
       [{ gatewayKey: null }, "ai_fallback_used", false],
     ];
     for (const [site, type, success] of cases)
@@ -186,6 +212,7 @@ Deno.test(
       (answer, _, seen) => {
         assert.deepEqual(answer.recommendedTests, []);
         assert.match(answer.urgentAdvice ?? "", /116 123/);
+        assert.match(answer.analysis, /talking to someone matters more/);
         assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
       },
     );
@@ -197,11 +224,11 @@ Deno.test(
   async () => {
     for (const [words, advice] of [
       ["I think I took too many tablets", /call 999.*NHS 111/],
-      ["my baby has a rash", /GP or call NHS 111/],
       ["yellow eyes and dark urine", /urgent appointment/],
     ] as const)
       await ask({}, { query_text: words }, (answer, _, { gateway, logs }) => {
         assert.match(answer.urgentAdvice ?? "", advice);
+        assert.match(answer.analysis, /this needs medical advice first/);
         assert.deepEqual(answer.recommendedTests, []);
         assert.deepEqual([gateway.length, logs.length], [0, 0]);
       });
@@ -238,6 +265,14 @@ Deno.test(
         assert.match(answer.error ?? "", /wait a minute/);
       },
     );
+    await ask(
+      { dailyLimitReached: true },
+      { query_text: words },
+      (answer, response) => {
+        assert.equal(response.status, 429);
+        assert.match(answer.error ?? "", /tomorrow/);
+      },
+    );
     const preflight = await handler(
       new Request("https://functions.test/x", { method: "OPTIONS" }),
     );
@@ -264,5 +299,138 @@ Deno.test(
         assert.deepEqual([gateway, logs, otherWrites], [[], [], []]);
       },
     );
+  },
+);
+
+Deno.test(
+  "someone under 18 is pointed to a GP, with no test and no AI call",
+  async () => {
+    for (const age of [1, 16, 17])
+      await ask({}, { query_text: words, age }, (answer, response, seen) => {
+        assert.equal(response.status, 200);
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.match(answer.analysis, /aged 18 and over.*GP/);
+        assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
+      });
+    // The guided quiz sends no age, only the visitor's own words.
+    await ask(
+      {},
+      { query_text: "Path: Female | User Context: I am 15 and tired" },
+      (answer, _, seen) => {
+        assert.deepEqual(answer.recommendedTests, []);
+        assert.match(answer.analysis, /aged 18 and over.*GP/);
+        assert.equal(seen.gateway.length, 0);
+      },
+    );
+    await ask(
+      { gateway: () => claudeReply(good) },
+      { query_text: words, age: 18 },
+      (answer) => assert.equal(answer.recommendedTests.length > 0, true),
+    );
+  },
+);
+
+Deno.test(
+  "a test for a child is never suggested, whoever asks and whatever else the words say",
+  async () => {
+    for (const [query_text, advice] of [
+      ["my baby has a rash", /for adults.*NHS 111/],
+      ["my 5 year old is tired", /for adults.*GP.*111.*999/],
+      ["I am 40 and tired. I need an iron test for my son, he is 10", /GP/],
+      ["Path: Female → Energy | User Context: it is for my toddler", /GP/],
+      ["my 17 year old is tired and has chest pain", /call 999/],
+    ] as const)
+      await ask({}, { query_text, age: 40 }, (answer, response, seen) => {
+        assert.equal(response.status, 200, query_text);
+        assert.deepEqual(answer.recommendedTests, [], query_text);
+        assert.match(answer.urgentAdvice ?? "", advice);
+        assert.match(answer.analysis, /aged 18 and over.*GP/);
+        assert.equal(/alpha|beta|£/.test(JSON.stringify(answer)), false);
+        assert.deepEqual([seen.gateway.length, seen.logs.length], [0, 0]);
+      });
+    for (const query_text of [
+      "my 25 year old son is tired",
+      "tired since my baby was born",
+      "tired and trying for a baby",
+    ])
+      await ask({ gatewayKey: null }, { query_text }, (answer) =>
+        assert.equal(answer.recommendedTests.length > 0, true, query_text),
+      );
+  },
+);
+
+Deno.test(
+  "each call to the model has a ceiling on tokens and a time limit",
+  async () => {
+    await ask(
+      { gateway: () => claudeReply(good) },
+      { query_text: words },
+      (_, __, { gateway, limits }) => {
+        assert.ok(gateway[0].max_tokens <= 2_000);
+        assert.deepEqual(limits, [
+          "ai-human-context",
+          "ai-human-context-daily",
+          "ai-human-context-paid-global-daily",
+        ]);
+      },
+    );
+  },
+);
+
+Deno.test(
+  "a sold-out test is never suggested or offered to Claude, even as the best and cheapest match",
+  async () => {
+    // A copy of the handler of its own: the catalogue is held for minutes.
+    const fresh = await captureHandler(() => import("./index.ts?stock"));
+    const stock = (in_stock: boolean | null) => ({ in_stock });
+    await withFakeSite(
+      {
+        catalogue: [
+          catalogueRow(
+            "alpha",
+            "Tiredness Blood Test",
+            5,
+            ["Ferritin", "Vitamin B12", "TSH", "Vitamin D", "Haemoglobin"],
+            stock(false),
+          ),
+          catalogueRow("beta", "Fatigue Check", 60, ["Ferritin"], stock(null)),
+          catalogueRow("gamma", "Energy Check", 70, ["Ferritin"], stock(true)),
+        ],
+        gateway: () => claudeReply(good),
+      },
+      async ({ gateway }) => {
+        const response = await fresh(post("x", { query_text: words }));
+        const answer = (await response.json()) as Answer;
+        await settle();
+        assert.equal(response.status, 200);
+        const names = answer.recommendedTests.map(({ testName }) => testName);
+        assert.equal(names.length > 0, true);
+        assert.equal(names.includes("Tiredness Blood Test"), false);
+        const offered = gateway[0].messages[0].content;
+        assert.equal(offered.includes("Tiredness Blood Test"), false);
+        assert.equal(offered.includes("Fatigue Check"), true);
+        assert.equal(offered.includes("Energy Check"), true);
+      },
+    );
+  },
+);
+
+Deno.test(
+  "a text may repeat what this visitor said, and add nothing",
+  async () => {
+    const summary =
+      "You said your dad has diabetes. These tests measure ferritin and TSH.";
+    for (const [query_text, kept] of [
+      ["I feel tired and my dad has diabetes", true],
+      ["I feel tired", false],
+    ] as const)
+      await ask(
+        { gateway: () => claudeReply({ ...good, summary }) },
+        { query_text },
+        (answer) => {
+          assert.equal(answer.source, "ai");
+          assert.equal(answer.analysis === summary, kept, query_text);
+        },
+      );
   },
 );

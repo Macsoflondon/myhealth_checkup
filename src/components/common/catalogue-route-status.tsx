@@ -10,11 +10,22 @@ const NotFoundPage = lazyWithRetry(() => import("@/pages/NotFound"));
 export function CatalogueRouteError() {
   const router = useRouter();
   return (
-    <main className="container mx-auto min-h-96 px-4 py-12 text-brand-navy">
-      <h1 className="type-page-title">Catalogue temporarily unavailable</h1>
-      <Button className="mt-6" onClick={() => void router.invalidate()}>
-        Try again
-      </Button>
+    // White, as the pages are: the body behind it is navy, like the text.
+    <main className="min-h-screen bg-white px-4 py-12 text-brand-navy">
+      <div className="container mx-auto">
+        <h1 className="type-page-title">We could not load this page</h1>
+        <p className="mt-4">
+          Our list of tests did not answer. Please try again in a moment.
+        </p>
+        <Button className="mt-6" onClick={() => void router.invalidate()}>
+          Try again
+        </Button>
+        <p className="mt-6">
+          <a href="/" className="underline underline-offset-4">
+            Go to the home page
+          </a>
+        </p>
+      </div>
     </main>
   );
 }

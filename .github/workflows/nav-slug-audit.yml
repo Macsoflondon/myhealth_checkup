@@ -10,7 +10,7 @@ on:
     - cron: "45 6 * * *"
     - cron: "45 18 * * *"
 
-# Block deployment workflows from starting until this passes.
+# One run at a time for each branch or pull request. A newer run waits.
 concurrency:
   group: nav-slug-audit-${{ github.ref }}
   cancel-in-progress: false
@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   audit:
-    name: Regenerate sitemap and verify category URLs
+    name: Build the sitemap and verify category URLs
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
@@ -28,7 +28,7 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          bun-version: "1.4.4"
 
       - uses: actions/setup-node@v7
         with:
@@ -38,44 +38,23 @@ jobs:
           # every step.
           node-version: "22"
 
-      # Both values are public: every page the site serves carries them, and
-      # they are committed in .env. Until 30/12/2026 this workflow read them
-      # from repository secrets that were never set, skipped every step and
-      # still showed a pass.
-      - name: Read the public Supabase address and key from .env
-        run: |
-          for name in VITE_SUPABASE_URL VITE_SUPABASE_PUBLISHABLE_KEY; do
-            value="$(grep -E "^${name}=" .env | head -n1 | sed -E 's/^[^=]+=//; s/^"//; s/"$//')"
-            if [ -z "$value" ]; then
-              echo "::error::${name} is not in .env, so nothing can be checked."
-              exit 1
-            fi
-            echo "${name}=${value}" >> "$GITHUB_ENV"
-          done
-
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Regenerate sitemap
-        run: bunx tsx scripts/generate-sitemap.ts
+      # Each step runs whatever the one before it found. They read the live
+      # catalogue with the public key in .env.
+      - name: Check the sitemap's addresses, against the public pages and the categories
+        run: bash scripts/checks.sh addresses
 
-      # The sitemap lists every test a provider sells today, so the fresh copy
-      # differs from the committed one whenever a provider adds or drops a
-      # test. The build writes its own copy. What matters is that every
-      # address in the fresh copy works, which the next steps check.
-      - name: Check the sitemap lists every public page
-        run: node scripts/validate-sitemap.mjs
-
-      - name: Audit nav + sitemap category URLs
-        run: node scripts/audit-nav-slugs.mjs
+      - name: Check the structured data of listed tests and their providers
+        if: ${{ !cancelled() }}
+        run: bash scripts/checks.sh structured-data
 
       - name: Check every listed test is on a category page
-        env:
-          SUPABASE_URL: ${{ env.VITE_SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ env.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: node scripts/audit-provider-taxonomy.mjs
+        if: ${{ !cancelled() }}
+        run: bash scripts/checks.sh taxonomy
 
       - name: Summarise on failure
         if: failure()
         run: |
-          echo "::error::Audit failed — at least one URL points to a broken/redirected/ambiguous category, or a listed test has no category. Fix the category, sitemap entries or links before merging."
+          echo "::error::Audit failed — at least one URL points to a broken/redirected/ambiguous category, a listed test has no category, or a page's structured data is wrong. Fix the category, sitemap entries or links before merging."

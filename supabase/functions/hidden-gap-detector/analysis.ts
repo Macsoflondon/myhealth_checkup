@@ -7,15 +7,20 @@
 //
 // Imports only shared rules, so Deno and Vitest load it.
 import {
+  ADULT_AGE,
   DOCTOR_ADVICE,
   joinWords,
   MEDICAL_DISCLAIMER,
   urgentAdvice,
-  usableText,
+  judgeText,
+  type JudgedText,
 } from "../_shared/health-text.ts";
 import {
+  givenNames,
   markerLabel,
+  namesOnlyGivenTests,
   namesOnlyListedMarkers,
+  type CatalogueTest,
   type MatchedTest,
 } from "../_shared/test-match.ts";
 import {
@@ -130,6 +135,8 @@ export function gapMessage(
 interface GapChoice {
   area: Area;
   why: string | null;
+  /** The rules the reason broke, when it was replaced. */
+  broke: string[];
   tests: MatchedTest[];
 }
 
@@ -140,6 +147,8 @@ export interface GapAnswer {
   dropped: number;
   /** Pieces of text that broke a rule and were replaced. */
   replaced: number;
+  /** The rules each replaced piece broke. */
+  broke: string[][];
 }
 
 /** Checked words that name only markers these areas or their tests cover. */
@@ -147,23 +156,41 @@ function areaText(
   value: unknown,
   max: number,
   areas: readonly Area[],
-): string | null {
-  const text = usableText(value, { max });
-  return text &&
-    namesOnlyListedMarkers(
-      text,
-      areas.flatMap(({ matches }) => matches.map(({ test }) => test)),
-      areas.flatMap(({ markers }) => markers),
-    )
-    ? text
-    : null;
+  catalogue: readonly CatalogueTest[],
+  said: string,
+): JudgedText {
+  const tests = areas.flatMap(({ matches }) => matches.map(({ test }) => test));
+  const markers = areas.flatMap((area) => area.markers);
+  const judged = judgeText(value, {
+    max,
+    said,
+    names: givenNames(tests, markers),
+  });
+  if (judged.text === null) return judged;
+  const broke = [
+    ...(namesOnlyListedMarkers(judged.text, tests, markers)
+      ? []
+      : ["other_marker"]),
+    ...(namesOnlyGivenTests(judged.text, tests, markers, catalogue)
+      ? []
+      : ["other_test"]),
+  ];
+  return { text: broke.length === 0 ? judged.text : null, broke };
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Checks an answer against the areas. Null when no valid area is left. */
-export function readGapAnswer(areas: readonly Area[]) {
+/**
+ * Checks an answer against the areas. Null when no valid area is left. The
+ * catalogue is where the names of the rarer markers come from. `said` is the
+ * visitor's own words, the only ones a text may repeat about them.
+ */
+export function readGapAnswer(
+  areas: readonly Area[],
+  catalogue: readonly CatalogueTest[] = [],
+  said = "",
+) {
   const byId = new Map(areas.map((area) => [area.id, area]));
   return (value: unknown): GapAnswer | null => {
     if (!isRecord(value) || !Array.isArray(value["areas"])) return null;
@@ -184,9 +211,11 @@ export function readGapAnswer(areas: readonly Area[]) {
         refs.includes(refOf(area, i)),
       );
       dropped += Math.max(0, refs.length - listed.length);
+      const why = areaText(item["why"], 400, [area], catalogue, said);
       choices.push({
         area,
-        why: areaText(item["why"], 400, [area]),
+        why: why.text,
+        broke: why.broke,
         tests: listed.slice(0, TESTS_SHOWN),
       });
     }
@@ -195,14 +224,19 @@ export function readGapAnswer(areas: readonly Area[]) {
       value["summary"],
       500,
       choices.map(({ area }) => area),
+      catalogue,
+      said,
     );
+    const broke = [
+      ...(summary.text === null ? [summary.broke] : []),
+      ...choices.filter(({ why }) => why === null).map((c) => c.broke),
+    ];
     return {
-      summary,
+      summary: summary.text,
       choices,
       dropped,
-      replaced:
-        choices.filter(({ why }) => why === null).length +
-        (summary === null ? 1 : 0),
+      replaced: broke.length,
+      broke,
     };
   };
 }
@@ -301,12 +335,32 @@ export function gapResponse(
   };
 }
 
-/** The answer for someone who may be at risk: help first, and no tests. */
-export function gapSupportResponse(profile: GapProfile): GapResponse {
+const AT_RISK =
+  "We have not suggested any tests, because talking to someone matters more right now.";
+
+function noTests(words: string, summary: string): GapResponse {
+  const urgent = urgentAdvice(words);
   return {
-    ...gapResponse(profile, [], null),
+    source: "rules",
+    urgentAdvice: urgent?.text ?? null,
+    summary: urgent?.level === "crisis" ? AT_RISK : summary,
     nhsChecks: [],
-    summary:
-      "We have not suggested any tests, because talking to someone matters more right now.",
+    first: [],
+    others: [],
+    covered: 0,
+    total: 0,
+    doctorAdvice: DOCTOR_ADVICE,
+    medicalDisclaimer: MEDICAL_DISCLAIMER,
   };
 }
+
+/** The answer for someone who may be at risk: help first, and no tests. */
+export const gapSupportResponse = ({ conditions }: GapProfile): GapResponse =>
+  noTests(conditions, AT_RISK);
+
+/** The answer when the check would be for someone under ADULT_AGE. */
+export const gapUnderAgeResponse = (words: string): GapResponse =>
+  noTests(
+    words,
+    `We have not suggested any tests. The tests listed here are for people aged ${ADULT_AGE} and over. For anyone younger, a GP is the right first step.`,
+  );

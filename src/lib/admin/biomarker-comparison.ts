@@ -8,6 +8,14 @@
  * difference. Those providers show as not compared, never as a match.
  */
 
+/**
+ * Every sync runs four times a day, but one run covers a part: half of Randox,
+ * so each half is read twice a day, and a quarter of Lola Health's lists, so
+ * each quarter is compared once a day. The extra half day leaves room for a
+ * run that is late or failed.
+ */
+export const AUDIT_WINDOW_HOURS = 36;
+
 export interface SyncRunRow {
   id: string;
   provider_id: string;
@@ -62,7 +70,7 @@ export interface ProviderComparison {
   differ: number;
   unreadable: number;
   filled: number;
-  /** Parts whose newest run recorded no comparison. */
+  /** Parts whose newest run recorded no comparison, or that no run read. */
   partsMissing: number;
 }
 
@@ -74,7 +82,7 @@ export interface BiomarkerComparison {
   unreadable: UnreadableTest[];
 }
 
-/** EDGE syncs from a function outside this repository that compares nothing. */
+/** The EDGE sync (mhc-edge-sync) compares no lists. */
 const NO_COMPARISON_IN_SYNC = new Set(["sports-blood-tests"]);
 
 type Json = Record<string, unknown>;
@@ -91,12 +99,34 @@ const toList = (value: unknown): string[] | null =>
     ? value.filter((item): item is string => typeof item === "string")
     : null;
 
-function partOf(run: SyncRunRow): number {
-  const part = toCount(run.part) ?? toCount(run.page);
-  if (part !== null) return part;
+/**
+ * Lola's sync reads every page in each run and compares the lists of one
+ * quarter of them (LOLA_COMPARE_PARTS in mhc-shopify-sync).
+ */
+export const LOLA_QUARTERS = 4;
+
+/** Which slice of the provider's pages a run read. */
+function pagesOf(run: SyncRunRow): number {
+  const page = toCount(run.page);
+  if (page !== null) return page;
   const batch = toCount(run.batch_index);
   if (batch !== null) return batch + 1;
   return (toCount(run.offset) ?? 0) > 0 ? 2 : 1;
+}
+
+/** Which part of the biomarker comparison a run made. */
+const partOf = (run: SyncRunRow): number => toCount(run.part) ?? pagesOf(run);
+
+/** The newest finished run for each provider and slice of its pages. */
+export function newestRunPerPages<Run extends SyncRunRow>(
+  runs: readonly Run[],
+): Run[] {
+  const chosen = new Map<string, Run>();
+  for (const run of runs) {
+    const key = `${run.provider_id}:${pagesOf(run)}`;
+    if (run.finished_at && !chosen.has(key)) chosen.set(key, run);
+  }
+  return [...chosen.values()];
 }
 
 /**
@@ -217,7 +247,10 @@ export function summariseComparison(
       filled: 0,
     };
     let checkedAt: string | null = null;
-    let partsMissing = 0;
+    let partsMissing =
+      providerId === "lola-health"
+        ? Math.max(0, LOLA_QUARTERS - runs.length)
+        : 0;
     for (const run of runs) {
       const listed = Array.isArray(run.review_items)
         ? run.review_items

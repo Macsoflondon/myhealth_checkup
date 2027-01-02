@@ -1,8 +1,9 @@
-import { Fragment, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Loader2,
   MessageSquarePlus,
@@ -20,14 +21,19 @@ import {
   type SocReversibleAction,
 } from "@/api/supabase/socIncidents.api";
 import { SocIncidentHeatmap } from "@/components/admin/soc-incident-heatmap";
-import { playbookForSource } from "@/components/admin/soc-playbooks";
+import {
+  playbookActionLabel,
+  playbookForSource,
+} from "@/components/admin/soc-playbooks";
 import { ConfirmButton } from "@/components/control/confirm-button";
+import { ReadState } from "@/components/control/read-state";
 import { controlKeys } from "@/hooks/os/use-control-figures";
-import { errorText } from "@/lib/admin/read-error";
+import { incidentEventText } from "@/lib/admin/incident-history";
+import { errorText, toReadError } from "@/lib/admin/read-error";
 
 import { cn } from "@/lib/utils";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -38,7 +44,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -91,7 +96,14 @@ const statusClasses: Record<SocIncidentStatus, string> = {
   suppressed: "bg-muted text-muted-foreground",
 };
 
+/** Every read of this panel, so one refresh after an action covers them. */
+const INCIDENTS_KEY = ["control", "soc-incidents"] as const;
+
+/** A resolution or a reason shorter than this says nothing. */
+const MIN_REASON = 3;
+
 export function SocIncidentsPanel() {
+  const fieldId = useId();
   const queryClient = useQueryClient();
   const [statusFilter, setStatusFilter] = useState<
     SocIncidentStatus | "active" | "all"
@@ -114,7 +126,7 @@ export function SocIncidentsPanel() {
   } | null>(null);
 
   const listQuery = useQuery({
-    queryKey: ["soc-incidents", statusFilter, severityFilter],
+    queryKey: [...INCIDENTS_KEY, "list", statusFilter, severityFilter],
     queryFn: async () => {
       const statuses: SocIncidentStatus[] | undefined =
         statusFilter === "all"
@@ -127,7 +139,7 @@ export function SocIncidentsPanel() {
         severity: severityFilter === "all" ? undefined : [severityFilter],
         limit: 200,
       });
-      if (response.error) throw response.error;
+      if (response.error) throw toReadError(response.error);
       const rows = response.data ?? [];
       return { rows, total: response.count ?? rows.length };
     },
@@ -135,12 +147,20 @@ export function SocIncidentsPanel() {
     refetchInterval: 60_000,
   });
 
+  // Counted in the database: the list below stops at 200.
+  const countsQuery = useQuery({
+    queryKey: [...INCIDENTS_KEY, "counts"],
+    queryFn: () => socIncidentsApi.activeCounts(),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+
   const eventsQuery = useQuery({
-    queryKey: ["soc-incident-events", expandedId],
+    queryKey: [...INCIDENTS_KEY, "events", expandedId],
     queryFn: async () => {
       if (!expandedId) return [];
       const response = await socIncidentsApi.getEvents(expandedId);
-      if (response.error) throw response.error;
+      if (response.error) throw toReadError(response.error);
       return response.data ?? [];
     },
     enabled: !!expandedId,
@@ -149,12 +169,7 @@ export function SocIncidentsPanel() {
   // Neither table is in the realtime publication: every action reads the list,
   // the history and the totals again.
   const refresh = () => {
-    for (const queryKey of [
-      ["soc-incidents"],
-      ["soc-incident-events"],
-      controlKeys.soc,
-      controlKeys.health,
-    ])
+    for (const queryKey of [INCIDENTS_KEY, controlKeys.soc, controlKeys.health])
       void queryClient.invalidateQueries({ queryKey });
   };
   /** Shows the real reason a change was not saved. */
@@ -238,7 +253,7 @@ export function SocIncidentsPanel() {
     onSettled: refresh,
   });
 
-  const incidents = listQuery.data?.rows ?? [];
+  const listed = listQuery.data?.rows.length ?? 0;
   const total = listQuery.data?.total;
 
   return (
@@ -260,19 +275,21 @@ export function SocIncidentsPanel() {
             <p className="text-sm text-muted-foreground">
               Signals grouped by source and cause. Active means open or
               acknowledged.
-              {total !== undefined && total > incidents.length
-                ? ` The newest ${incidents.length} of ${total} are listed.`
+              {total !== undefined && total > listed
+                ? ` The newest ${listed} of ${total} are listed.`
                 : ""}
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-40">
-              <Label className="text-xs">Status</Label>
+              <Label className="text-xs" htmlFor={`${fieldId}-status`}>
+                Status
+              </Label>
               <Select
                 value={statusFilter}
                 onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}
               >
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-status`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -285,14 +302,16 @@ export function SocIncidentsPanel() {
               </Select>
             </div>
             <div className="w-40">
-              <Label className="text-xs">Severity</Label>
+              <Label className="text-xs" htmlFor={`${fieldId}-severity`}>
+                Severity
+              </Label>
               <Select
                 value={severityFilter}
                 onValueChange={(v) =>
                   setSeverityFilter(v as SocIncidentSeverity | "all")
                 }
               >
-                <SelectTrigger>
+                <SelectTrigger id={`${fieldId}-severity`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -317,352 +336,408 @@ export function SocIncidentsPanel() {
           </div>
         </div>
 
-        {listQuery.isLoading ? (
-          <div className="space-y-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-14" />
-            ))}
-          </div>
-        ) : listQuery.error ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              {(listQuery.error as Error).message}
-            </AlertDescription>
-          </Alert>
-        ) : incidents.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border/60 p-10 text-center text-sm text-muted-foreground">
-            {statusFilter === "active" && severityFilter === "all"
-              ? "No incident is open."
-              : "No incident matches these filters."}
-          </div>
-        ) : (
-          <div className="space-y-4">
-            <SocIncidentHeatmap incidents={incidents} />
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Severity</TableHead>
-                  <TableHead>Incident</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead className="text-right">Signals</TableHead>
-                  <TableHead>Last seen</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {incidents.map((inc) => {
-                  const isExpanded = expandedId === inc.id;
-                  const isActive =
-                    inc.status === "open" || inc.status === "acknowledged";
-                  return (
-                    <Fragment key={inc.id}>
-                      <TableRow
-                        onClick={() =>
-                          setExpandedId(isExpanded ? null : inc.id)
-                        }
-                        className="cursor-pointer"
-                      >
-                        <TableCell>
-                          <Badge
-                            className={cn(
-                              "capitalize",
-                              severityClasses[
-                                inc.severity as SocIncidentSeverity
-                              ],
-                            )}
-                          >
-                            {inc.severity}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="min-w-[280px]">
-                          <div className="font-medium text-foreground">
-                            {inc.title}
-                          </div>
-                          <div className="mt-1 text-xs text-muted-foreground">
-                            {inc.entity ?? "–"}
-                          </div>
-                        </TableCell>
-                        <TableCell className="capitalize">
-                          {inc.source.replace(/-/g, " ")}
-                        </TableCell>
-                        <TableCell className="text-right font-mono">
-                          {inc.signal_count}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-muted-foreground">
-                          {formatDateTimeYear(inc.last_seen_at)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            className={cn(
-                              "capitalize",
-                              statusClasses[inc.status as SocIncidentStatus],
-                            )}
-                          >
-                            {inc.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell
-                          className="text-right"
-                          onClick={(e) => e.stopPropagation()}
+        <div className="mb-4">
+          <h3 className="mb-2 text-sm font-semibold text-foreground">
+            Active incidents by source and severity
+          </h3>
+          <ReadState query={countsQuery} what="The incident counts" rows={2}>
+            {(counts) => <SocIncidentHeatmap counts={counts} />}
+          </ReadState>
+        </div>
+
+        <ReadState query={listQuery} what="The incident list">
+          {({ rows: incidents }) =>
+            incidents.length === 0 ? (
+              <div className="rounded-md border border-dashed border-border/60 p-10 text-center text-sm text-muted-foreground">
+                {statusFilter === "active" && severityFilter === "all"
+                  ? "No incident is open."
+                  : "No incident matches these filters."}
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Severity</TableHead>
+                    <TableHead>Incident</TableHead>
+                    <TableHead>Source</TableHead>
+                    <TableHead className="text-right">Signals</TableHead>
+                    <TableHead>Last seen</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {incidents.map((inc) => {
+                    const isExpanded = expandedId === inc.id;
+                    const isActive =
+                      inc.status === "open" || inc.status === "acknowledged";
+                    return (
+                      <Fragment key={inc.id}>
+                        <TableRow
+                          onClick={() =>
+                            setExpandedId(isExpanded ? null : inc.id)
+                          }
+                          className="cursor-pointer"
                         >
-                          <div className="flex flex-wrap justify-end gap-1">
-                            {isActive && inc.status === "open" && (
-                              <ConfirmButton
-                                size="sm"
-                                variant="outline"
-                                title="Acknowledge this incident?"
-                                description="It is marked as seen by you. It stays open until someone resolves it."
-                                confirmLabel="Acknowledge"
-                                pending={ackMutation.isPending}
-                                onConfirm={() => ackMutation.mutate(inc.id)}
-                              >
-                                Acknowledge
-                              </ConfirmButton>
-                            )}
-                            {isActive && !inc.assignee_id && (
+                          <TableCell>
+                            <div className="flex items-center gap-1">
+                              {/* The row opens on a click anywhere. This is the
+                                same switch for the keyboard. */}
                               <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => assignMutation.mutate(inc.id)}
-                                disabled={assignMutation.isPending}
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 shrink-0"
+                                aria-expanded={isExpanded}
+                                aria-controls={
+                                  isExpanded
+                                    ? `${fieldId}-${inc.id}`
+                                    : undefined
+                                }
+                                aria-label={`Details of ${inc.title}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setExpandedId(isExpanded ? null : inc.id);
+                                }}
                               >
-                                <UserPlus className="mr-1 h-3 w-3" />
-                                Assign to me
+                                <ChevronDown
+                                  aria-hidden
+                                  className={cn(
+                                    "h-4 w-4 transition-transform",
+                                    isExpanded && "rotate-180",
+                                  )}
+                                />
                               </Button>
-                            )}
-                            {isActive && inc.assignee_id && (
+                              <Badge
+                                className={cn(
+                                  "capitalize",
+                                  severityClasses[
+                                    inc.severity as SocIncidentSeverity
+                                  ],
+                                )}
+                              >
+                                {inc.severity}
+                              </Badge>
+                            </div>
+                          </TableCell>
+                          <TableCell className="min-w-[280px]">
+                            <div className="font-medium text-foreground">
+                              {inc.title}
+                            </div>
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {inc.entity ?? "–"}
+                            </div>
+                          </TableCell>
+                          <TableCell className="capitalize">
+                            {inc.source.replace(/-/g, " ")}
+                          </TableCell>
+                          <TableCell className="text-right font-mono">
+                            {inc.signal_count}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-muted-foreground">
+                            {formatDateTimeYear(inc.last_seen_at)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              className={cn(
+                                "capitalize",
+                                statusClasses[inc.status as SocIncidentStatus],
+                              )}
+                            >
+                              {inc.status}
+                            </Badge>
+                          </TableCell>
+                          <TableCell
+                            className="text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="flex flex-wrap justify-end gap-1">
+                              {isActive && inc.status === "open" && (
+                                <ConfirmButton
+                                  size="sm"
+                                  variant="outline"
+                                  title="Acknowledge this incident?"
+                                  description="It is marked as seen by you. It stays open until someone resolves it."
+                                  confirmLabel="Acknowledge"
+                                  pending={ackMutation.isPending}
+                                  onConfirm={() => ackMutation.mutate(inc.id)}
+                                >
+                                  Acknowledge
+                                </ConfirmButton>
+                              )}
+                              {isActive && !inc.assignee_id && (
+                                <ConfirmButton
+                                  size="sm"
+                                  variant="outline"
+                                  title="Assign this incident to you?"
+                                  description="Other admins see that you are working on it. You can unassign it again."
+                                  confirmLabel="Assign to me"
+                                  icon={<UserPlus className="mr-1 h-3 w-3" />}
+                                  pending={assignMutation.isPending}
+                                  onConfirm={() =>
+                                    assignMutation.mutate(inc.id)
+                                  }
+                                >
+                                  Assign to me
+                                </ConfirmButton>
+                              )}
+                              {isActive && inc.assignee_id && (
+                                <ConfirmButton
+                                  size="sm"
+                                  variant="ghost"
+                                  title="Unassign this incident?"
+                                  description="Nobody is named as working on it until someone assigns it again. It stays open."
+                                  confirmLabel="Unassign"
+                                  pending={unassignMutation.isPending}
+                                  onConfirm={() =>
+                                    unassignMutation.mutate(inc.id)
+                                  }
+                                >
+                                  Unassign
+                                </ConfirmButton>
+                              )}
+                              {isActive && (
+                                <Button
+                                  size="sm"
+                                  onClick={() =>
+                                    setResolveDialog({
+                                      incident: inc,
+                                      note: "",
+                                    })
+                                  }
+                                >
+                                  <CheckCircle2 className="mr-1 h-3 w-3" />
+                                  Resolve
+                                </Button>
+                              )}
+                              {inc.status === "resolved" && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setReopenDialog({
+                                      incident: inc,
+                                      reason: "",
+                                    })
+                                  }
+                                >
+                                  <Undo2 className="mr-1 h-3 w-3" />
+                                  Reopen
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                onClick={() => unassignMutation.mutate(inc.id)}
-                                disabled={unassignMutation.isPending}
-                              >
-                                Unassign
-                              </Button>
-                            )}
-                            {isActive && (
-                              <Button
-                                size="sm"
+                                aria-label={`Add a note to ${inc.title}`}
                                 onClick={() =>
-                                  setResolveDialog({ incident: inc, note: "" })
+                                  setNoteDialog({
+                                    incidentId: inc.id,
+                                    note: "",
+                                  })
                                 }
                               >
-                                <CheckCircle2 className="mr-1 h-3 w-3" />
-                                Resolve
+                                <MessageSquarePlus className="h-3 w-3" />
                               </Button>
-                            )}
-                            {inc.status === "resolved" && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() =>
-                                  setReopenDialog({ incident: inc, reason: "" })
-                                }
-                              >
-                                <Undo2 className="mr-1 h-3 w-3" />
-                                Reopen
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              aria-label="Add a note"
-                              onClick={() =>
-                                setNoteDialog({ incidentId: inc.id, note: "" })
-                              }
-                            >
-                              <MessageSquarePlus className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                      {isExpanded && (
-                        <TableRow>
-                          <TableCell colSpan={7} className="bg-muted/30 py-4">
-                            {(() => {
-                              const playbook = playbookForSource(inc.source);
-                              return (
-                                <div className="grid gap-4 lg:grid-cols-3">
-                                  <div>
-                                    <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
-                                      Summary
-                                    </h4>
-                                    <p className="text-sm text-foreground">
-                                      {inc.summary ?? "–"}
-                                    </p>
-                                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-                                      <div>
-                                        <span className="font-semibold">
-                                          First seen:
-                                        </span>{" "}
-                                        {formatDateTimeYear(inc.first_seen_at)}
-                                      </div>
-                                      <div>
-                                        <span className="font-semibold">
-                                          Cluster:
-                                        </span>{" "}
-                                        <code className="text-xs">
-                                          {inc.cluster_key}
-                                        </code>
-                                      </div>
-                                      {inc.acknowledged_at && (
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                        {isExpanded && (
+                          <TableRow id={`${fieldId}-${inc.id}`}>
+                            <TableCell colSpan={7} className="bg-muted/30 py-4">
+                              {(() => {
+                                const playbook = playbookForSource(inc.source);
+                                return (
+                                  <div className="grid gap-4 lg:grid-cols-3">
+                                    <div>
+                                      <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                                        Summary
+                                      </h4>
+                                      <p className="text-sm text-foreground">
+                                        {inc.summary ?? "–"}
+                                      </p>
+                                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
                                         <div>
                                           <span className="font-semibold">
-                                            Ack:
+                                            First seen:
                                           </span>{" "}
                                           {formatDateTimeYear(
-                                            inc.acknowledged_at,
+                                            inc.first_seen_at,
                                           )}
                                         </div>
-                                      )}
-                                      {inc.resolved_at && (
                                         <div>
                                           <span className="font-semibold">
-                                            Resolved:
+                                            Cluster:
                                           </span>{" "}
-                                          {formatDateTimeYear(inc.resolved_at)}
+                                          <code className="text-xs">
+                                            {inc.cluster_key}
+                                          </code>
                                         </div>
-                                      )}
-                                      {inc.resolution_note && (
-                                        <div className="col-span-2">
-                                          <span className="font-semibold">
-                                            Note:
-                                          </span>{" "}
-                                          {inc.resolution_note}
+                                        {inc.acknowledged_at && (
+                                          <div>
+                                            <span className="font-semibold">
+                                              Ack:
+                                            </span>{" "}
+                                            {formatDateTimeYear(
+                                              inc.acknowledged_at,
+                                            )}
+                                          </div>
+                                        )}
+                                        {inc.resolved_at && (
+                                          <div>
+                                            <span className="font-semibold">
+                                              Resolved:
+                                            </span>{" "}
+                                            {formatDateTimeYear(
+                                              inc.resolved_at,
+                                            )}
+                                          </div>
+                                        )}
+                                        {inc.resolution_note && (
+                                          <div className="col-span-2">
+                                            <span className="font-semibold">
+                                              Note:
+                                            </span>{" "}
+                                            {inc.resolution_note}
+                                          </div>
+                                        )}
+                                      </div>
+                                      {inc.sample_signal_ids?.length > 0 && (
+                                        <div className="mt-3">
+                                          <h4 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+                                            Sample signal IDs
+                                          </h4>
+                                          <div className="max-h-24 overflow-y-auto rounded bg-background/50 p-2 font-mono text-xs">
+                                            {inc.sample_signal_ids
+                                              .slice(0, 20)
+                                              .join(", ")}
+                                          </div>
                                         </div>
                                       )}
                                     </div>
-                                    {inc.sample_signal_ids?.length > 0 && (
-                                      <div className="mt-3">
-                                        <h4 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
-                                          Sample signal IDs
-                                        </h4>
-                                        <div className="max-h-24 overflow-y-auto rounded bg-background/50 p-2 font-mono text-xs">
-                                          {inc.sample_signal_ids
-                                            .slice(0, 20)
-                                            .join(", ")}
+                                    <div>
+                                      <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                                        <BookOpen className="h-3 w-3" />
+                                        {playbook.title}
+                                      </h4>
+                                      <ol className="list-decimal space-y-1 pl-4 text-xs text-foreground">
+                                        {playbook.steps.map((step, idx) => (
+                                          <li key={idx}>{step}</li>
+                                        ))}
+                                      </ol>
+                                      {playbook.actions.length > 0 && (
+                                        <div className="mt-3 space-y-2">
+                                          <h5 className="text-[11px] font-semibold uppercase text-muted-foreground">
+                                            Reversible actions
+                                          </h5>
+                                          {playbook.actions.map((act) => (
+                                            <ConfirmButton
+                                              key={act.key}
+                                              size="sm"
+                                              variant="outline"
+                                              className="h-auto w-full justify-start whitespace-normal py-2 text-left"
+                                              icon={<PlayCircle aria-hidden />}
+                                              pending={
+                                                actionMutation.isPending &&
+                                                actionMutation.variables
+                                                  ?.action === act.key
+                                              }
+                                              disabled={
+                                                actionMutation.isPending
+                                              }
+                                              title={`${act.label}?`}
+                                              description={act.description}
+                                              confirmLabel={act.label}
+                                              destructive={act.destructive}
+                                              onConfirm={() =>
+                                                actionMutation.mutate({
+                                                  id: inc.id,
+                                                  action: act.key,
+                                                })
+                                              }
+                                            >
+                                              {act.label}
+                                            </ConfirmButton>
+                                          ))}
                                         </div>
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div>
-                                    <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-                                      <BookOpen className="h-3 w-3" />
-                                      {playbook.title}
-                                    </h4>
-                                    <ol className="list-decimal space-y-1 pl-4 text-xs text-foreground">
-                                      {playbook.steps.map((step, idx) => (
-                                        <li key={idx}>{step}</li>
-                                      ))}
-                                    </ol>
-                                    {playbook.actions.length > 0 && (
-                                      <div className="mt-3 space-y-2">
-                                        <h5 className="text-[11px] font-semibold uppercase text-muted-foreground">
-                                          Reversible actions
-                                        </h5>
-                                        {playbook.actions.map((act) => (
-                                          <ConfirmButton
-                                            key={act.key}
-                                            size="sm"
-                                            variant="outline"
-                                            className="h-auto w-full justify-start whitespace-normal py-2 text-left"
-                                            icon={<PlayCircle aria-hidden />}
-                                            pending={
-                                              actionMutation.isPending &&
-                                              actionMutation.variables
-                                                ?.action === act.key
-                                            }
-                                            disabled={actionMutation.isPending}
-                                            title={`${act.label}?`}
-                                            description={act.description}
-                                            confirmLabel={act.label}
-                                            destructive={act.destructive}
-                                            onConfirm={() =>
-                                              actionMutation.mutate({
-                                                id: inc.id,
-                                                action: act.key,
-                                              })
-                                            }
-                                          >
-                                            {act.label}
-                                          </ConfirmButton>
-                                        ))}
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div>
-                                    <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
-                                      <ClipboardList className="h-3 w-3" />
-                                      Timeline
-                                    </h4>
-                                    {eventsQuery.isLoading ? (
-                                      <Loader2 className="h-4 w-4 animate-spin" />
-                                    ) : eventsQuery.isError ? (
-                                      <p
-                                        role="alert"
-                                        className="text-sm text-error"
-                                      >
-                                        The history could not be loaded.{" "}
-                                        {errorText(eventsQuery.error)}
-                                      </p>
-                                    ) : (eventsQuery.data ?? []).length ===
-                                      0 ? (
-                                      <p className="text-sm text-muted-foreground">
-                                        Nothing has been recorded yet.
-                                      </p>
-                                    ) : (
-                                      <ul className="space-y-1 text-xs">
-                                        {(eventsQuery.data ?? []).map((ev) => (
-                                          <li
-                                            key={ev.id}
-                                            className="border-l-2 border-primary/30 pl-2"
-                                          >
-                                            <div className="flex items-center gap-2">
-                                              <Badge
-                                                variant="outline"
-                                                className="capitalize"
+                                      )}
+                                    </div>
+                                    <div>
+                                      <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase text-muted-foreground">
+                                        <ClipboardList className="h-3 w-3" />
+                                        Timeline
+                                      </h4>
+                                      {eventsQuery.isLoading ? (
+                                        <p
+                                          role="status"
+                                          className="flex items-center gap-2 text-sm text-muted-foreground"
+                                        >
+                                          <Loader2
+                                            className="h-4 w-4 animate-spin"
+                                            aria-hidden
+                                          />
+                                          Loading the history
+                                        </p>
+                                      ) : eventsQuery.isError ? (
+                                        <p
+                                          role="alert"
+                                          className="text-sm text-error"
+                                        >
+                                          The history could not be loaded.{" "}
+                                          {errorText(eventsQuery.error)}
+                                        </p>
+                                      ) : (eventsQuery.data ?? []).length ===
+                                        0 ? (
+                                        <p className="text-sm text-muted-foreground">
+                                          Nothing has been recorded yet.
+                                        </p>
+                                      ) : (
+                                        <ul className="space-y-1 text-xs">
+                                          {(eventsQuery.data ?? []).map(
+                                            (ev) => (
+                                              <li
+                                                key={ev.id}
+                                                className="border-l-2 border-primary/30 pl-2"
                                               >
-                                                {ev.event_type.replace(
-                                                  /_/g,
-                                                  " ",
-                                                )}
-                                              </Badge>
-                                              <span className="text-muted-foreground">
-                                                {formatDateTimeYear(
-                                                  ev.created_at,
-                                                )}
-                                              </span>
-                                            </div>
-                                            {ev.detail &&
-                                              Object.keys(ev.detail as object)
-                                                .length > 0 && (
-                                                <pre className="mt-1 max-h-20 overflow-y-auto text-xs text-muted-foreground">
-                                                  {JSON.stringify(
-                                                    ev.detail,
-                                                    null,
-                                                    2,
-                                                  )}
-                                                </pre>
-                                              )}
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    )}
+                                                <div className="flex items-center gap-2">
+                                                  <Badge
+                                                    variant="outline"
+                                                    className="capitalize"
+                                                  >
+                                                    {ev.event_type.replace(
+                                                      /_/g,
+                                                      " ",
+                                                    )}
+                                                  </Badge>
+                                                  <span className="text-muted-foreground">
+                                                    {formatDateTimeYear(
+                                                      ev.created_at,
+                                                    )}
+                                                  </span>
+                                                </div>
+                                                <IncidentEventDetail
+                                                  kind={ev.event_type}
+                                                  detail={ev.detail}
+                                                />
+                                              </li>
+                                            ),
+                                          )}
+                                        </ul>
+                                      )}
+                                    </div>
                                   </div>
-                                </div>
-                              );
-                            })()}
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        )}
+                                );
+                              })()}
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            )
+          }
+        </ReadState>
       </Card>
 
       <Dialog
@@ -676,8 +751,11 @@ export function SocIncidentsPanel() {
               {resolveDialog?.incident.title}
             </DialogDescription>
           </DialogHeader>
+          <Label htmlFor={`${fieldId}-resolution`}>
+            What was the cause, and what was done? At least three characters.
+          </Label>
           <Textarea
-            placeholder="Resolution note (required, min 3 chars)"
+            id={`${fieldId}-resolution`}
             value={resolveDialog?.note ?? ""}
             onChange={(e) =>
               setResolveDialog((prev) =>
@@ -690,11 +768,11 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setResolveDialog(null)}>
               Cancel
             </Button>
-            <Button
+            <BusyButton
+              busy={resolveMutation.isPending}
+              busyText="Saving"
               disabled={
-                !resolveDialog ||
-                resolveDialog.note.trim().length < 3 ||
-                resolveMutation.isPending
+                !resolveDialog || resolveDialog.note.trim().length < MIN_REASON
               }
               onClick={() =>
                 resolveDialog &&
@@ -705,7 +783,7 @@ export function SocIncidentsPanel() {
               }
             >
               Resolve
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -721,8 +799,11 @@ export function SocIncidentsPanel() {
               {reopenDialog?.incident.title}
             </DialogDescription>
           </DialogHeader>
+          <Label htmlFor={`${fieldId}-reopen`}>
+            Why does it need another look? At least three characters.
+          </Label>
           <Textarea
-            placeholder="Reason for reopening"
+            id={`${fieldId}-reopen`}
             value={reopenDialog?.reason ?? ""}
             onChange={(e) =>
               setReopenDialog((prev) =>
@@ -735,8 +816,12 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setReopenDialog(null)}>
               Cancel
             </Button>
-            <Button
-              disabled={!reopenDialog || reopenMutation.isPending}
+            <BusyButton
+              busy={reopenMutation.isPending}
+              busyText="Saving"
+              disabled={
+                !reopenDialog || reopenDialog.reason.trim().length < MIN_REASON
+              }
               onClick={() =>
                 reopenDialog &&
                 reopenMutation.mutate({
@@ -746,7 +831,7 @@ export function SocIncidentsPanel() {
               }
             >
               Reopen
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -759,8 +844,11 @@ export function SocIncidentsPanel() {
           <DialogHeader>
             <DialogTitle>Add note</DialogTitle>
           </DialogHeader>
+          <Label htmlFor={`${fieldId}-note`}>
+            Note. Every admin can read it.
+          </Label>
           <Textarea
-            placeholder="Note (visible to all admins)"
+            id={`${fieldId}-note`}
             value={noteDialog?.note ?? ""}
             onChange={(e) =>
               setNoteDialog((prev) =>
@@ -773,12 +861,10 @@ export function SocIncidentsPanel() {
             <Button variant="outline" onClick={() => setNoteDialog(null)}>
               Cancel
             </Button>
-            <Button
-              disabled={
-                !noteDialog ||
-                noteDialog.note.trim().length === 0 ||
-                noteMutation.isPending
-              }
+            <BusyButton
+              busy={noteMutation.isPending}
+              busyText="Saving"
+              disabled={!noteDialog || noteDialog.note.trim().length === 0}
               onClick={() =>
                 noteDialog &&
                 noteMutation.mutate({
@@ -788,10 +874,25 @@ export function SocIncidentsPanel() {
               }
             >
               Save
-            </Button>
+            </BusyButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   );
+}
+
+function IncidentEventDetail({
+  kind,
+  detail,
+}: {
+  kind: string;
+  detail: unknown;
+}) {
+  const text = incidentEventText(kind, detail, playbookActionLabel);
+  return text ? (
+    <p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">
+      {text}
+    </p>
+  ) : null;
 }

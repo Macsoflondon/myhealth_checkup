@@ -17,10 +17,12 @@ export type {
 
 /**
  * sweep: 10+ clicks on one page within 120 seconds. headless and bot:
- * flagged at ingest from the user agent. burst: a label the database still
- * accepts and no code writes; the per-address limit replaced it.
+ * flagged at ingest from the user agent. burst: flagged at ingest because the
+ * address had passed AFFILIATE_CLICKS_PER_WINDOW. offsite: flagged at ingest
+ * because the click did not come from one of our pages.
  */
-export type ClickExclusionReason = "sweep" | "burst" | "headless" | "bot";
+export type ClickExclusionReason =
+  "sweep" | "burst" | "headless" | "bot" | "offsite";
 
 export type ClicksSummary = {
   from: string;
@@ -56,6 +58,18 @@ export type ClicksSummary = {
     clicks: number;
     providers: string[];
   }[];
+  /** Clicks a cap kept out of the record. Absent before 31 Dec 2026. */
+  not_recorded?: {
+    clicks: number;
+    times_total: number;
+    /** The newest five, newest first. */
+    times: {
+      cap: "address" | "hourly";
+      started_at: string;
+      ended_at: string;
+      clicks: number;
+    }[];
+  };
   last_click_at: string | null;
   last_qualified_click_at: string | null;
   /** The first recorded click. Absent from summaries before 9 Oct 2026. */
@@ -121,7 +135,8 @@ export type PluginSyncLogRow = {
   id: number;
   plugin_id: string;
   trigger: "cron" | "manual" | "test";
-  status: "ok" | "error" | "skipped";
+  /** running: begun and not ended yet. */
+  status: "running" | "ok" | "error" | "skipped";
   started_at: string;
   finished_at: string | null;
   records: number | null;

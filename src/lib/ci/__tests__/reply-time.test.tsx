@@ -42,6 +42,8 @@ vi.mock("@/components/sections/QuizCTABanner", () => ({ default: nothing }));
 
 const ROOT = process.cwd();
 const SOURCE = "supabase/functions/_shared/reply-time.ts";
+/** The guide for AI readers. A route serves it: src/routes/llms[.]txt.ts. */
+const LLMS = "src/discovery/llms.txt";
 
 const NUMBER =
   "(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|fourteen|fifteen|twenty|thirty)";
@@ -120,12 +122,12 @@ describe("our reply time", () => {
       ...files("src"),
       ...files("supabase/functions"),
       ...files("plugins"),
-      "public/llms.txt",
     ].flatMap((path) => {
       const text = words(readFileSync(join(ROOT, path), "utf8"));
-      // llms.txt is a static file the build writes the shared time into.
+      // llms.txt holds the shared time as text. The test below keeps it the
+      // same as the constant, and the /llms.txt route writes it in again.
       const match = (
-        path === "public/llms.txt" ? text.replaceAll(REPLY_TIME, "") : text
+        path === LLMS ? text.replaceAll(REPLY_TIME, "") : text
       ).match(TYPED_TIME);
       return match ? [`${path}: ${match[0]}`] : [];
     });
@@ -133,9 +135,17 @@ describe("our reply time", () => {
   });
 
   it("is what llms.txt says", () => {
-    const llms = readFileSync(join(ROOT, "public/llms.txt"), "utf8");
+    const llms = readFileSync(join(ROOT, LLMS), "utf8");
     expect(llms).toBe(withReplyTimeLine(llms));
     expect(llms).toContain(`We reply ${REPLY_TIME}.`);
+    // The route writes the line in again, so a file left behind by a new
+    // commitment still answers with the right one.
+    const stale = llms.replace(REPLY_TIME, "within 2 business days");
+    expect(stale).not.toBe(llms);
+    expect(withReplyTimeLine(stale)).toBe(llms);
+    expect(
+      readFileSync(join(ROOT, "src/routes/llms[.]txt.ts"), "utf8"),
+    ).toContain("withReplyTimeLine(withCommissionLine(file))");
   });
 
   it("is the only reply time on each page that promises one", () => {
@@ -203,7 +213,7 @@ describe("the About page", () => {
     const { container } = render(<AboutUsPage />);
     expect(container.textContent).not.toMatch(claim);
     expect(
-      [...files("src"), ...files("plugins"), "public/llms.txt"].filter((path) =>
+      [...files("src"), ...files("plugins")].filter((path) =>
         claim.test(words(readFileSync(join(ROOT, path), "utf8"))),
       ),
     ).toEqual([]);

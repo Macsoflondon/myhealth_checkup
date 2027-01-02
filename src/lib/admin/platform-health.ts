@@ -9,6 +9,7 @@ import type {
 } from "@/api/supabase/control-figures.api";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { formatAgo, formatDateTime, providerName } from "@/lib/os/format";
+import { getOsPlugin } from "../../../supabase/functions/_shared/os/catalog";
 
 interface HealthReason {
   id: string;
@@ -29,6 +30,8 @@ export interface PlatformHealth {
   watching: HealthCheck[];
   checksRun: number;
   lastCheckedAt: string | null;
+  /** The checks have stopped, so every stored "ok" is only the last one known. */
+  silent: boolean;
 }
 
 type Group = "site" | "page" | "provider" | "job" | "ai" | "other";
@@ -41,6 +44,25 @@ const COST: Record<Group, { each: number; most: number; to: string }> = {
   job: { each: 8, most: 40, to: "/control/automations" },
   ai: { each: 10, most: 20, to: "/control/clinical-safety" },
   other: { each: 8, most: 24, to: "/control/plugins" },
+};
+
+/**
+ * Checks whose page is not their group's. platform-health.test.ts fails for a
+ * new check that would send an admin to Plugins without being about a plugin.
+ */
+const PAGE: Readonly<Record<string, string>> = {
+  accreditation_flags: "/control/accreditation-record",
+  alert_delivery: "/control/alert-routing",
+  alert_routing: "/control/alert-routing",
+  catalogue_copy: "/control/automations",
+  catalogue_totals: "/control/test-dashboard",
+  complaints_unnotified: "/control/complaints",
+  email_sender: "/control/alert-routing",
+  price_sync_freeze: "/control/clinical-safety",
+  provider_blogs: "/control/automations",
+  result_times: "/control/scrapers",
+  sitemap: "/control/seo-status",
+  yearly_partitions: "/control/automations",
 };
 
 const INCIDENT_COST = {
@@ -72,7 +94,7 @@ const SILENT_CHECKS_COST = 30;
 function groupOf(checkId: string): Group {
   if (checkId.startsWith("site:")) return "site";
   if (checkId.startsWith("page:")) return "page";
-  if (checkId.startsWith("price_sync:")) return "provider";
+  if (/^(price_sync|listing_age):/.test(checkId)) return "provider";
   if (checkId.startsWith("cron:")) return "job";
   if (checkId.startsWith("ai")) return "ai";
   return "other";
@@ -80,9 +102,36 @@ function groupOf(checkId: string): Group {
 
 /** The page that shows more about one check. */
 function pageFor(checkId: string, group: Group): string {
-  if (checkId.startsWith("alert_")) return "/control/alert-routing";
-  if (checkId === "catalogue_copy") return "/control/automations";
-  return COST[group].to;
+  return PAGE[checkId.split(":")[0]!] ?? COST[group].to;
+}
+
+/**
+ * The database names a plugin by its id, and a provider too in a row written
+ * before migration 20270102174356. An admin reads the name.
+ */
+export function inWords(check: HealthCheck): HealthCheck {
+  const [kind, id] = check.check_id.split(/:(.*)/s);
+  // "lola-health (last read 07/12/2026), london-health-company (never read)".
+  if (kind === "provider_blogs")
+    return {
+      ...check,
+      detail:
+        check.detail?.replace(
+          /(?<![A-Za-z])[a-z][a-z-]*(?= \((?:last|never) read)/g,
+          providerName,
+        ) ?? null,
+    };
+  if (!id) return check;
+  const name = /^(price_sync|listing_age|result_times)$/.test(kind!)
+    ? providerName(id)
+    : kind === "plugin"
+      ? (getOsPlugin(id)?.name ?? id)
+      : id;
+  return {
+    ...check,
+    label: check.label.replaceAll(id, name),
+    detail: check.detail?.replaceAll(id, name) ?? null,
+  };
 }
 
 export interface SyncState {
@@ -157,7 +206,9 @@ export function platformHealth(
       });
   }
 
-  const problems = figures.checks.filter((check) => check.status !== "ok");
+  const problems = figures.checks
+    .filter((check) => check.status !== "ok")
+    .map(inWords);
   for (const check of problems) {
     const group = groupOf(check.check_id);
     reasons.push({
@@ -198,7 +249,10 @@ export function platformHealth(
         : latest,
     null,
   );
-  if (lastCheckedAt && now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS)
+  const silent =
+    lastCheckedAt !== null &&
+    now - Date.parse(lastCheckedAt) > SILENT_CHECKS_MS;
+  if (silent)
     reasons.push({
       id: "checks-silent",
       label: "The health checks have stopped",
@@ -221,10 +275,13 @@ export function platformHealth(
             ? "warn"
             : "bad",
     reasons: reasons.sort((a, b) => b.points - a.points),
-    watching: figures.checks.filter(
-      (check) => check.status === "ok" && check.consecutive_failures > 0,
-    ),
+    watching: figures.checks
+      .filter(
+        (check) => check.status === "ok" && check.consecutive_failures > 0,
+      )
+      .map(inWords),
     checksRun: figures.checks.length,
     lastCheckedAt,
+    silent,
   };
 }

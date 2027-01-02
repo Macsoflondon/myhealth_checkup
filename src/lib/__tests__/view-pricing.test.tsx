@@ -18,7 +18,6 @@ import {
 } from "@/components/cards/UniversalTestCard";
 import { TestProviderPriceTable } from "@/components/compare/TestProviderPriceTable";
 import { GroupedTestsTable } from "@/components/compare/GroupedTestsTable";
-import ProviderTestDetailModal from "@/components/providers/ProviderTestDetailModal";
 import ProviderTestDetailTemplate from "@/components/templates/ProviderTestDetailTemplate";
 import { getProviderConfig } from "@/constants/providerTestPageConfig";
 import fixture from "./fixtures/collection-routes.json";
@@ -209,16 +208,6 @@ describe("pop-ups", () => {
         onClose={() => {}}
       />,
     ],
-    [
-      "the homepage",
-      <ProviderTestDetailModal
-        key="home"
-        open
-        onOpenChange={() => {}}
-        providerName="Medichecks"
-        test={heroTest("mc")}
-      />,
-    ],
   ])("%s pop-up lists every route with its own price", (_name, modal) => {
     render(modal, { wrapper: TestProviders });
     const text = screen.getByRole("dialog").textContent ?? "";
@@ -304,7 +293,6 @@ describe("price tables", () => {
           collection_routes: t.collection_routes,
           homeKitAvailable: false,
           clinicVisitAvailable: true,
-          gpReviewIncluded: false,
         }))}
       />,
       { wrapper: TestProviders },

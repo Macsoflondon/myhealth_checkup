@@ -1,9 +1,13 @@
 /**
- * Build-time structured data validation.
+ * Structured data validation.
  *
  * Renders the JSON-LD that provider and test detail routes emit (via the
- * shared metadata helpers) for a live sample of Supabase rows, and fails the
- * build when a node is broken, duplicated, or points at the wrong path.
+ * shared metadata helpers) for the listed tests in Supabase, and fails when
+ * a node is broken, duplicated, or points at the wrong path. It also fails when
+ * the rows cannot be read: until 31/12/2026 it never read .env, so it checked
+ * one made-up test and said that it passed.
+ *
+ * Run by .github/workflows/nav-slug-audit.yml and `npm run seo:check`.
  *
  * Run:  npx tsx scripts/validate-structured-data.mjs
  */
@@ -11,15 +15,19 @@
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
+// `npx tsx` does not read .env. Real environment variables still win.
+try {
+  process.loadEnvFile(resolve(".env"));
+} catch {
+  // no .env file (CI sets the variables directly)
+}
+
 const SITE = "https://myhealthcheckup.co.uk";
-const SAMPLE_SIZE = Number(process.env["SEO_VALIDATION_SAMPLE"] ?? 40);
+const SAMPLE_SIZE = Number(process.env["SEO_VALIDATION_SAMPLE"] ?? 1000);
 const SUPABASE_URL =
   process.env["VITE_SUPABASE_URL"] ??
   "https://clvuioagsgfadynuvodj.supabase.co";
-const SUPABASE_KEY =
-  process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
-  process.env["VITE_SUPABASE_KEY"] ??
-  "";
+const SUPABASE_KEY = process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] ?? "";
 
 const headMod = await import(
   pathToFileURL(resolve("src/lib/seo/route-head.ts")).href
@@ -77,9 +85,7 @@ const checkHead = (label, head, expectedUrl) => {
 
 async function loadSample() {
   if (!SUPABASE_KEY) {
-    console.warn(
-      "structured data: no Supabase key — validating synthetic fixtures only",
-    );
+    failures.push("no Supabase key is set, so no listed test was read");
     return [];
   }
   const url =
@@ -90,10 +96,12 @@ async function loadSample() {
     headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
   });
   if (!res.ok) {
-    console.warn(`structured data: sample fetch failed (${res.status})`);
+    failures.push(`the listed tests could not be read (${res.status})`);
     return [];
   }
-  return res.json();
+  const rows = await res.json();
+  if (rows.length === 0) failures.push("the database listed no test");
+  return rows;
 }
 
 const rows = await loadSample();

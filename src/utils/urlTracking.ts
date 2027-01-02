@@ -74,8 +74,12 @@ function buildTrackedUrl(baseUrl: string, params?: UTMParams): string {
   }
 }
 
+/** The longest test name sent to a provider, in characters. */
+const CONTENT_LENGTH = 50;
+
 /**
- * Build provider booking URL with tracking
+ * Build provider booking URL with tracking. The name goes in as it is:
+ * buildTrackedUrl encodes every value, so the provider decodes it once.
  */
 export function buildProviderBookingUrl(
   providerUrl: string,
@@ -86,8 +90,9 @@ export function buildProviderBookingUrl(
     source: "myhealthcheckup",
     medium: "booking",
     campaign: "test-booking",
+    // Cut by character: substring can leave half of one.
     content: testName
-      ? encodeURIComponent(testName.substring(0, 50))
+      ? Array.from(testName).slice(0, CONTENT_LENGTH).join("")
       : undefined,
     providerId,
   });
@@ -107,11 +112,3 @@ export function buildProviderWebsiteUrl(
     providerId,
   });
 }
-
-/**
- * External link attributes for security and SEO
- */
-export const externalLinkProps = {
-  target: "_blank" as const,
-  rel: "noopener noreferrer" as const,
-};

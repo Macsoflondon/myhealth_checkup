@@ -14,25 +14,34 @@
 // is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
 import { collectionColumns } from "../_shared/scrape/collection-routes.ts";
 import {
   type ListingFacts,
   newListing,
   notStated,
+  REFRESHED_COLUMNS,
   refreshedColumns,
   type ShopSection,
 } from "../_shared/scrape/listing-row.ts";
 import {
-  LAB_COLUMNS,
+  productPicture,
+  sharedPictures,
+} from "../_shared/scrape/listing-image.ts";
+import { HeldPrices } from "../_shared/scrape/held-prices.ts";
+import {
   notATestTitle,
+  priceRefused,
+  type Rename,
   sameNameKey,
-  sharedFacts,
 } from "../_shared/scrape/listing-rules.ts";
 import {
   addListing,
   bringBackListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
+  followRename,
   keepListingImage,
   type ListingWriter,
   readRetired,
@@ -46,22 +55,30 @@ import {
   lmlSections,
   readLmlProduct,
 } from "../_shared/scrape/lml-product.ts";
-import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
+import { isGone, pageReader } from "../_shared/scrape/page-fetch.ts";
 import {
   BiomarkerComparison,
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
+import { Removals } from "../_shared/scrape/removals.ts";
 import {
   HIDDEN_LATER,
+  NO_PRICE,
   runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
+import {
+  changedColumns,
+  refusedWrite,
+  stampChecked,
+  writeRemovals,
+} from "../_shared/scrape/stored-changes.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 const FUNCTION_NAME = "mhc-lml-scrape";
 const PROVIDER = "london-medical-laboratory";
-const USER_AGENT = "myhealthcheckup-sync/1.0";
 const DEFAULT_LIMIT = 40;
 /** New product pages read in one run. */
 const MAX_NEW_PAGES = 15;
@@ -83,27 +100,22 @@ interface StoredTest {
   sample_type?: string | null;
   image_url?: string | null;
   source_section?: string | null;
-  clinical_review_type?: string | null;
-  clinical_review_fee?: number | string | null;
   [column: string]: unknown;
 }
 
 const STORED_COLUMNS = [
   "id",
   "test_name",
-  "url",
-  "price",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
   "measurement_type",
-  "sample_type",
   "image_url",
   "source_section",
-  "clinical_review_type",
-  "clinical_review_fee",
   "last_validated_at",
-  ...LAB_COLUMNS,
+  "url_verified",
+  ...REFRESHED_COLUMNS,
 ].join(", ");
 
 const json = (body: unknown, status = 200): Response =>
@@ -129,7 +141,6 @@ const factsOf = (
   handle: lmlHandle(url) ?? "",
   url,
   price,
-  measures: "biomarkers",
   sections,
 });
 
@@ -142,7 +153,8 @@ Deno.serve(
       return new Response("not configured", { status: 503 });
     const supabase = createClient(supabaseUrl, serviceRoleKey);
     const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
 
     // ?dry=1 reads everything, writes nothing and returns what a run would do.
     const dry = params.get("dry") === "1";
@@ -152,12 +164,13 @@ Deno.serve(
     const stamp = startedAt;
     const deadline = Date.now() + TIME_BUDGET_MS;
     const outcome = new RunOutcome();
+    const fetchPage = pageReader(SYNC_USER_AGENT);
     const review = new ReviewItems();
     const writer: ListingWriter = {
       db: supabase,
       providerId: PROVIDER,
       changedBy: FUNCTION_NAME,
-      userAgent: USER_AGENT,
+      userAgent: SYNC_USER_AGENT,
     };
 
     // Oldest check first, so every page gets its turn when the catalogue is
@@ -167,11 +180,15 @@ Deno.serve(
       .select(STORED_COLUMNS)
       .eq("provider_id", PROVIDER)
       .order("last_validated_at", { ascending: true, nullsFirst: true })
-      .limit(1000);
+      .limit(CATALOGUE_LIMIT);
     if (readError) outcome.noSource("the stored catalogue could not be read");
     const stored = (data ?? []) as unknown as StoredTest[];
+    const cut = stored.length >= CATALOGUE_LIMIT;
+    if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = stored.filter((row) => row.is_active !== false);
     const hidden = stored.filter((row) => row.is_active === false);
+    // An address many stored tests share is the shop's picture, not a test's.
+    const siteWidePictures = sharedPictures(stored.map((row) => row.image_url));
     const withPage = active.filter((row) => lmlHandle(row.url) !== null);
     const slice = withPage.slice(offset, offset + limit);
     for (const row of active) {
@@ -185,8 +202,41 @@ Deno.serve(
     const check = new BiomarkerComparison(review, names);
 
     let written = 0;
+    /** Read, and found exactly as stored. */
+    const unchanged: string[] = [];
+    const removals = new Removals<StoredTest>();
+    /** Tests where a removal was the only change: written, and still stamped. */
+    let onlyRemoved = 0;
+    let marked = 0;
+    /** Writes what the pages read since the last call no longer state. */
+    const finishRemovals = async (): Promise<void> => {
+      const removed = await writeRemovals(removals, {
+        db: supabase,
+        outcome,
+        review,
+        dry,
+      });
+      const only = removed.filter((id) => unchanged.includes(id)).length;
+      onlyRemoved += only;
+      written += only;
+    };
+    /** Marks the tests found as stored since the last call as checked. */
+    const markChecked = async (): Promise<void> => {
+      await finishRemovals();
+      const problem = await stampChecked(
+        supabase,
+        PROVIDER,
+        unchanged.slice(marked),
+        { last_validated_at: stamp },
+      );
+      marked = unchanged.length;
+      if (problem) outcome.problem({ message: problem });
+    };
     let filled = 0;
+    const renamed: Rename[] = [];
     let pictures = 0;
+    /** Listed tests whose page gives no description. */
+    let undescribed = 0;
     const seen: Array<Record<string, unknown>> = [];
     const gone: StoredTest[] = [];
     const moved: Array<{
@@ -200,83 +250,134 @@ Deno.serve(
       [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
 
-    /** Writes what the page states over a listed test. */
-    const refresh = async (
+    /** Every write waits until the shop's prices are known to be in pounds. */
+    const prices = new HeldPrices();
+
+    /** Reads what the page states over a listed test. Its write waits. */
+    const refresh = (
       row: StoredTest,
       product: LmlProduct,
       url: string,
-    ): Promise<void> => {
+    ): void => {
       if (product.price === null) {
-        outcome.unread({
+        // The product is there and is not for sale: an answer.
+        outcome.unpriced();
+        review.add({
+          kind: "listing",
+          message: NO_PRICE,
           url,
-          test: row.test_name,
-          message: "no price on the page",
+          test_id: row.id,
+          test_name: row.test_name,
         });
         check.notCompared({ ...row, url }, "the page shows no price");
         return;
       }
       outcome.read();
-      const facts = factsOf(product, url, product.price, []);
+      const { price } = product;
+      prices.take(row.price, price, {
+        write: () => store(row, product, price, url),
+        leave: (why) => {
+          check.notCompared(
+            { ...row, url },
+            "the price on the page is in doubt",
+          );
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+        },
+      });
+    };
+
+    /** Writes what the page states over a listed test. */
+    const store = async (
+      row: StoredTest,
+      product: LmlProduct,
+      price: number,
+      url: string,
+    ): Promise<void> => {
+      const facts = factsOf(product, url, price, []);
       const columns: Record<string, unknown> = {
         ...refreshedColumns(facts, row, stamp),
         url_verified: true,
       };
+      // A stored logo or site-wide picture is removed. The card has a fallback.
+      const kept = productPicture(row.image_url, siteWidePictures);
+      if (row.image_url && !kept) columns["image_url"] = null;
       const before = Number(row.price);
-      if (
-        before > 0 &&
-        Math.abs(product.price - before) / before > LARGE_PRICE_MOVE
-      )
+      if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
         review.add({
           kind: "price",
-          message: `The price moved from £${before} to £${product.price}.`,
+          message: `The price moved from £${before} to £${price}.`,
           url,
           test_id: row.id,
           test_name: row.test_name,
         });
+      if (!product.description) undescribed++;
       const listed = storedMarkers(row.biomarkers_list).length > 0;
-      if (listed && (row.measurement_type ?? "biomarkers") !== "biomarkers") {
+      if (
+        listed &&
+        (row.measurement_type ?? "biomarkers") !== product.measures
+      ) {
         check.notCompared(
           { ...row, url },
           `our list holds ${row.measurement_type}, the page names only the panel`,
         );
       } else {
+        if (!listed) columns["biomarkers_not_stated"] = true;
         const compared = check.compare(
           { ...row, biomarkers_list: row.biomarkers_list, url },
           product.markers,
         );
-        if (compared.outcome === "fill") {
-          columns["biomarkers_list"] = compared.list;
-          columns["biomarkers_not_stated"] = false;
-          if (row.biomarker_count === null)
-            columns["biomarker_count"] = compared.list.length;
-          filled++;
-        } else if (!listed) columns["biomarkers_not_stated"] = true;
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
+        if (!listed) columns["measurement_type"] = product.measures;
       }
       seen.push({
         test_name: row.test_name,
         url,
-        price: product.price,
+        price,
         turnaround: product.turnaround,
         ...collectionColumns(product.routes),
       });
-      if (dry) return;
-      const { error } = await supabase
-        .from("provider_tests")
-        .update(columns)
-        .eq("id", row.id);
-      if (error) {
-        outcome.problem({
-          test: row.test_name,
-          url,
-          message: `not written: ${error.message}`,
-        });
-        return;
+      // What the page no longer states is removed once the pages are read.
+      const changes = removals.take(row, changedColumns(row, columns));
+      if (!dry && changes) {
+        const { error } = await supabase
+          .from("provider_tests")
+          .update(changes)
+          .eq("id", row.id);
+        if (error) {
+          outcome.problem({
+            test: row.test_name,
+            url,
+            message: refusedWrite(row.test_name, error),
+          });
+          return;
+        }
+        written++;
       }
-      written++;
+      const rename = await followRename(supabase, row, product.name, {
+        review,
+        outcome,
+        url,
+        stamps: { last_validated_at: stamp },
+        dry,
+      });
+      if (rename) renamed.push(rename);
+      if (dry) return;
+      if (!changes) {
+        if (rename) written++;
+        else unchanged.push(row.id);
+      }
       if (
         product.imageUrl &&
         pictures < MAX_PICTURES &&
-        (!row.image_url || row.image_url === product.imageUrl)
+        (!kept || row.image_url === product.imageUrl)
       ) {
         pictures++;
         const problem = await keepListingImage(
@@ -292,7 +393,7 @@ Deno.serve(
     // out (three of 37 on 29/12/2026), so every section is read as well.
     const listPage = readError
       ? { status: 0, text: "", finalUrl: LML_LIST_URL }
-      : await fetchPage(LML_LIST_URL, USER_AGENT);
+      : await fetchPage(LML_LIST_URL);
     const onSaleByHandle = new Map<string, string>();
     for (const url of lmlProductUrls(listPage.text))
       onSaleByHandle.set(lmlHandle(url) ?? "", url);
@@ -312,7 +413,7 @@ Deno.serve(
       if (Date.now() >= deadline) break;
       reached++;
       const url = row.url ?? "";
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       const finalHandle = lmlHandle(page.finalUrl);
       const compared = { ...row, url };
       if (
@@ -353,7 +454,7 @@ Deno.serve(
           to: page.finalUrl,
         });
       }
-      await refresh(
+      refresh(
         row,
         product,
         finalHandle === lmlHandle(url) ? url : page.finalUrl,
@@ -364,11 +465,14 @@ Deno.serve(
         message: `${slice.length - reached} of ${slice.length} pages were not read in time`,
       });
 
+    await prices.settle(outcome);
+    await markChecked();
+
     // The sections are read after the listed tests, so a slow shop cannot
     // keep a listed price from being refreshed.
     const sectionsOf = new Map<string, ShopSection[]>();
     if (!readError) {
-      const sectionList = await fetchPage(LML_SECTIONS_URL, USER_AGENT);
+      const sectionList = await fetchPage(LML_SECTIONS_URL);
       const sections = lmlSections(sectionList.text);
       if (sections.length === 0)
         outcome.unread({
@@ -386,7 +490,7 @@ Deno.serve(
           });
           break;
         }
-        const page = await fetchPage(section.url, USER_AGENT);
+        const page = await fetchPage(section.url);
         // A section the shop has just removed is an answer, not a failure.
         if (isGone(page.status)) continue;
         if (page.status !== 200) {
@@ -416,7 +520,7 @@ Deno.serve(
     );
     for (const move of moved) listedHandles.add(lmlHandle(move.to));
     const unlisted = onSale.filter((url) => !listedHandles.has(lmlHandle(url)));
-    const canAdd = !readError && stored.length > 0;
+    const canAdd = !readError && !cut && !prices.doubt && stored.length > 0;
     if (!readError && stored.length === 0)
       outcome.problem({
         message: "the stored catalogue is empty, so nothing was added",
@@ -433,7 +537,6 @@ Deno.serve(
         message:
           "the change log could not be read, so no test was added or brought back",
       });
-    const labFacts = sharedFacts(active, LAB_COLUMNS);
 
     for (const [index, url] of (canAdd && retired ? unlisted : []).entries()) {
       const handle = lmlHandle(url) ?? "";
@@ -443,7 +546,7 @@ Deno.serve(
         skip("", "left for the next run");
         continue;
       }
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       const product = page.status === 200 ? readLmlProduct(page.text) : null;
       if (!product) {
         if (isGone(page.status)) skip("", "the page does not exist");
@@ -460,16 +563,17 @@ Deno.serve(
         continue;
       }
       const name = sameNameKey(product.name);
-      const renamed = gone.find((row) => sameNameKey(row.test_name) === name);
-      if (renamed) {
-        gone.splice(gone.indexOf(renamed), 1);
+      const relocated = gone.find((row) => sameNameKey(row.test_name) === name);
+      if (relocated) {
+        gone.splice(gone.indexOf(relocated), 1);
         moved.push({
-          id: renamed.id,
-          test_name: renamed.test_name,
-          from: renamed.url ?? "",
+          id: relocated.id,
+          test_name: relocated.test_name,
+          from: relocated.url ?? "",
           to: url,
         });
-        await refresh(renamed, product, url);
+        refresh(relocated, product, url);
+        await prices.release(1);
         continue;
       }
       const notATest =
@@ -503,8 +607,32 @@ Deno.serve(
         });
         continue;
       }
-      outcome.read();
+      const waits = prices.refusesNew(product.price, stored);
+      if (waits) {
+        skip(product.name, waits);
+        review.add({
+          kind: "price",
+          message: `Not added at £${product.price}: ${waits}.`,
+          url,
+          test_name: product.name,
+        });
+        continue;
+      }
       const [row] = before;
+      const refused =
+        row && priceRefused({ held: row.price, next: product.price });
+      if (refused) {
+        skip(product.name, "its price is too far from the one we hold");
+        review.add({
+          kind: "price",
+          message: refused,
+          url,
+          test_id: row.id,
+          test_name: row.test_name,
+        });
+        continue;
+      }
+      outcome.read();
       const needsSection = !row || !row.source_section;
       const facts = factsOf(
         product,
@@ -522,12 +650,8 @@ Deno.serve(
           { ...row, biomarkers_list: row.biomarkers_list, url },
           product.markers,
         );
-        if (compared.outcome === "fill") {
-          columns["biomarkers_list"] = compared.list;
-          columns["biomarkers_not_stated"] = false;
-          columns["biomarker_count"] = compared.list.length;
-          filled++;
-        }
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
         const result = dry
           ? null
           : await bringBackListing(
@@ -552,10 +676,7 @@ Deno.serve(
       }
       const result = dry
         ? null
-        : await addListing(
-            writer,
-            newListing(PROVIDER, facts, labFacts, stamp),
-          );
+        : await addListing(writer, newListing(PROVIDER, facts, stamp));
       if (result && !result.added) {
         const reason =
           result.reason === "exists"
@@ -602,6 +723,9 @@ Deno.serve(
           test_name: product.name,
         });
     }
+    // Tests found at a new address, held back when their prices are in doubt.
+    if (!prices.doubt) await prices.settle(outcome);
+    await markChecked();
     for (const move of moved)
       review.add({
         kind: "listing",
@@ -630,8 +754,10 @@ Deno.serve(
       moved,
       added,
       brought_back: broughtBack,
+      renamed,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
+      without_description: undescribed,
       ...outcome.metadata(),
       ...check.metadata(),
       ...review.metadata(),
@@ -648,7 +774,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written + broughtBack.length,
         tests_deactivated: 0,
-        tests_unchanged: Math.max(0, seen.length - written),
+        tests_unchanged: unchanged.length - onlyRemoved,
         errors: outcome.errors,
         metadata,
       });

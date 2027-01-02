@@ -8,9 +8,7 @@ import {
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const FertilityTestsPage = lazy(() => import("@/pages/FertilityTestsPage"));
+import FertilityTestsPage from "@/pages/FertilityTestsPage";
 
 export const Route = createFileRoute("/fertility-tests")({
   loaderDeps: ({ search }) => ({ subcategory: listingSubcategory(search) }),
@@ -27,7 +25,7 @@ export const Route = createFileRoute("/fertility-tests")({
     buildRouteHead({
       title: "Fertility blood tests UK | YourHealth Checkup",
       description:
-        "Compare private fertility tests including AMH, FSH, LH and progesterone from accredited UK providers, with clear pricing.",
+        "Compare private fertility tests including AMH, FSH, LH and progesterone from UK providers, with clear pricing.",
       path: "/fertility-tests",
     }),
   component: FertilityTestsPage,

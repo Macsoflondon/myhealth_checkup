@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
+import { allowedPicture } from "./hosts.ts";
 import {
   type Caller,
   SERVICE_KEY,
@@ -40,6 +41,7 @@ async function check(
   } = {},
 ) {
   const stored: Array<Record<string, unknown>> = [];
+  const opened: string[] = [];
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
     options.caller ?? {},
@@ -74,6 +76,14 @@ async function check(
         return options.insertFails
           ? Response.json({ message: "denied" }, { status: 403 })
           : new Response(null, { status: 201 });
+      if (url.hostname === "medichecks.com") {
+        opened.push(url.href);
+        const to = url.searchParams.get("to");
+        if (to)
+          return new Response(null, { status: 302, headers: { location: to } });
+        return new Response(null, { headers: { "content-type": "image/png" } });
+      }
+      if (url.hostname === "metadata.example") opened.push(url.href);
       if (url.pathname.endsWith("gone.png"))
         return new Response(null, { status: 404 });
       if (url.hostname === "clvuioagsgfadynuvodj.supabase.co")
@@ -87,7 +97,7 @@ async function check(
       return null;
     },
   );
-  return { ...result!, stored };
+  return { ...result!, stored, opened };
 }
 
 Deno.test(
@@ -140,3 +150,69 @@ Deno.test("a check that read or stored nothing is a failure", async () => {
     400,
   );
 });
+
+Deno.test("the host is read from the address, not found in its text", () => {
+  for (const [provider, address] of [
+    ["medichecks", "https://other.example/medichecks.com.png"],
+    ["medichecks", "https://medichecks.com.other.example/a.png"],
+    ["medichecks", "https://notmedichecks.com/a.png"],
+    ["medichecks", "https://medichecks.com@other.example/a.png"],
+    ["medichecks", "http://medichecks.com/a.png"],
+    ["medichecks", "https://medichecks.com:8443/a.png"],
+    [
+      "medichecks",
+      "https://127.0.0.1/clvuioagsgfadynuvodj.supabase.co/storage/a.png",
+    ],
+    ["medichecks", "https://clvuioagsgfadynuvodj.supabase.co/rest/v1/a.png"],
+    [
+      "london-medical-laboratory",
+      "https://s3.eu-west-2.amazonaws.com/other/a.png",
+    ],
+    ["a-new-provider", "https://other.example/a.png"],
+    ["toString", "https://other.example/a.png"],
+    ["medichecks", "not an address"],
+  ])
+    assertEquals(allowedPicture(provider!, address!), null, address);
+  for (const [provider, address] of [
+    ["medichecks", "https://www.medichecks.com/a.png"],
+    ["medichecks", "https://MEDICHECKS.com/a.png"],
+    ["a-new-provider", `${STORED}/a.png`],
+    ["medical-diagnosis", "https://www.medical-diagnosis.co.uk/a.png"],
+    [
+      "london-medical-laboratory",
+      "https://s3.eu-west-2.amazonaws.com/images.londonmedicallaboratory.co.uk/a.png",
+    ],
+  ])
+    assertEquals(allowedPicture(provider!, address!)?.protocol, "https:");
+});
+
+Deno.test(
+  "a redirect is followed only to the provider's own hosts",
+  async () => {
+    const at = (to: string) =>
+      `https://medichecks.com/a.png?to=${encodeURIComponent(to)}`;
+    const { stored, opened } = await check(SERVICE_KEY, {
+      tests: [
+        test("inside", at("/b.png"), "medichecks"),
+        test("outside", at("https://metadata.example/b.png"), "medichecks"),
+        test(
+          "loop",
+          at(
+            "https://medichecks.com/a.png?to=/a.png%3Fto%3D%252Fa.png%253Fto%253D%25252Fa.png%25253Fto%25253D%2525252Fb.png",
+          ),
+          "medichecks",
+        ),
+      ],
+    });
+    assertEquals(
+      Object.fromEntries(
+        stored.map((row) => [row["test_name"], row["status"]]),
+      ),
+      { inside: "ok", outside: "wrong_host", loop: "unreachable" },
+    );
+    assertEquals(
+      opened.some((url) => new URL(url).hostname === "metadata.example"),
+      false,
+    );
+  },
+);

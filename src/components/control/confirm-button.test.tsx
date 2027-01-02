@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { readdirSync, readFileSync } from "node:fs";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -80,10 +81,33 @@ describe("ConfirmButton", () => {
     expect(onConfirm).toHaveBeenCalledTimes(2);
   });
 
-  it("is switched off while the action runs", () => {
+  it("does nothing while the action runs, and says so", () => {
     setup(true);
-    expect(
-      screen.getByRole("button", { name: "Check links now" }),
-    ).toBeDisabled();
+    const button = screen.getByRole("button", { name: "Check links now" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(button);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
+});
+
+/**
+ * A dialog of its own has no guard against a second press while it closes. The
+ * category check had one: its second answer, "not changed", replaced the first.
+ */
+it("is the only question of its kind in Crux Control", () => {
+  const files = ["src/components", "src/pages"].flatMap((folder) =>
+    readdirSync(folder, { recursive: true, encoding: "utf8" })
+      .filter((name) =>
+        folder === "src/pages"
+          ? /^Admin[^/]*\.tsx$/.test(name)
+          : /^(?:admin|control|os)\/.*\.tsx$/.test(name),
+      )
+      .map((name) => `${folder}/${name}`),
+  );
+  expect(files.length).toBeGreaterThan(60);
+  expect(
+    files.filter((file) =>
+      /from\s+["'][^"']*\/alert-dialog["']/.test(readFileSync(file, "utf8")),
+    ),
+  ).toEqual(["src/components/control/confirm-button.tsx"]);
 });

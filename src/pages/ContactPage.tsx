@@ -1,7 +1,7 @@
 import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
-import { useSearchParams } from "@/lib/router-compat";
+import { Link, useSearchParams } from "@/lib/router-compat";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 
@@ -12,22 +12,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Phone,
-  Mail,
-  MapPin,
-  Globe,
-  Loader2,
-  MessageCircle,
-} from "lucide-react";
+import { Phone, Mail, MapPin, Globe, Loader2 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { toast } from "@/hooks/use-toast";
 import { logger } from "@/lib/logger";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { useServerFn } from "@tanstack/react-start";
 import { submitContactMessage } from "@/lib/contact/contact.functions";
+import {
+  CONTACT_NOT_SENT,
+  contactFormSchema,
+  type ContactFormData,
+} from "@/lib/contact/contact.shared";
+import {
+  getProviderName,
+  getProviderWebsite,
+  providers,
+} from "@/constants/providers";
+import { supabase } from "@/integrations/supabase/client";
+import { isUuid } from "@/lib/is-uuid";
+import { getProviderContact } from "@/constants/providerContacts";
 import { COMPANY } from "../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -40,74 +45,18 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 
-const contactSchema = z.object({
-  firstName: z
-    .string()
-    .trim()
-    .min(1, "First name is required")
-    .max(100, "First name must be less than 100 characters")
-    .regex(/^[a-zA-Z\s'-]+$/, "First name contains invalid characters"),
-  lastName: z
-    .string()
-    .trim()
-    .min(1, "Last name is required")
-    .max(100, "Last name must be less than 100 characters")
-    .regex(/^[a-zA-Z\s'-]+$/, "Last name contains invalid characters"),
-  email: z
-    .string()
-    .trim()
-    .email("Please enter a valid email address")
-    .max(255, "Email must be less than 255 characters"),
-  phone: z
-    .string()
-    .trim()
-    .max(20, "Phone number must be less than 20 characters")
-    .regex(/^[\d\s+()-]*$/, "Phone number contains invalid characters")
-    .optional()
-    .or(z.literal("")),
-  subject: z
-    .string()
-    .trim()
-    .min(1, "Subject is required")
-    .max(200, "Subject must be less than 200 characters"),
-  message: z
-    .string()
-    .trim()
-    .min(10, "Message must be at least 10 characters")
-    .max(2000, "Message must be less than 2000 characters"),
-});
-
-type ContactFormData = z.infer<typeof contactSchema>;
-
-const providerContacts: {
-  name: string;
-  phone: string | null;
-  liveChat?: string;
-  email?: string;
-}[] = [
-  { name: "Medichecks", phone: "0345 060 0600" },
-  { name: "Goodbody Clinic", phone: "01225 444 144" },
-  { name: "Randox Health", phone: "028 9442 2413" },
-  { name: "London Medical Laboratory", phone: "0207 183 6122" },
-  { name: "Clinilabs", phone: "020 4525 8805" },
-  { name: "London Health Company", phone: "020 8087 0017" },
-  { name: "Medical Diagnosis", phone: "020 8830 0503" },
-  {
-    name: "Lola Health",
-    phone: null,
-    liveChat: "https://lolahealth.com/pages/contact-us",
-  },
-];
-
 const ContactPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [searchParams] = useSearchParams();
   const formCardRef = useRef<HTMLDivElement>(null);
+  // A field no person can see or reach. A robot that fills every field is
+  // refused by the server.
+  const trapRef = useRef<HTMLInputElement>(null);
   const sendContact = useServerFn(submitContactMessage);
 
   const form = useForm<ContactFormData>({
-    resolver: zodResolver(contactSchema),
+    resolver: zodResolver(contactFormSchema),
     defaultValues: {
       firstName: "",
       lastName: "",
@@ -130,21 +79,49 @@ const ContactPage = () => {
     }
   }, [searchParams, form]);
 
+  // "Enquire" on a test card links here with the test's id. The message to
+  // support then names the test, and the visitor can change it.
+  const testId = searchParams.get("test");
+  useEffect(() => {
+    if (!isUuid(testId ?? "")) return;
+    let left = false;
+    void supabase
+      .from("unified_provider_tests")
+      .select("test_name, provider_id")
+      .eq("id", testId as string)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (left || !data?.test_name || form.getValues("subject")) return;
+        form.setValue(
+          "subject",
+          `${data.test_name} from ${getProviderName(data.provider_id ?? "")}`.slice(
+            0,
+            200,
+          ),
+        );
+      });
+    return () => {
+      left = true;
+    };
+  }, [testId, form]);
+
   const onSubmit = async (data: ContactFormData) => {
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await sendContact({ data: { ...data, hp: "" } });
+      const result = await sendContact({
+        data: { ...data, hp: trapRef.current?.value ?? "" },
+      });
       toast({
         title: "Message sent",
-        description: `Thank you — your reference is ${result.reference}. We reply ${REPLY_TIME}.`,
+        description: `Your reference is ${result.reference}. ${result.acknowledged ? "We have emailed it to you. " : ""}We reply ${REPLY_TIME}.`,
       });
       form.reset();
     } catch (error) {
       const description =
         error instanceof Error && error.message
           ? error.message
-          : "There was a problem sending your message. Please try again.";
+          : CONTACT_NOT_SENT;
       logger.error("[contact] submit failed", error);
       setSubmitError(description);
       toast({ title: "Message not sent", description, variant: "destructive" });
@@ -164,7 +141,7 @@ const ContactPage = () => {
             name: "YourHealth Checkup",
             url: "https://myhealthcheckup.co.uk/contact",
             description:
-              "Contact YourHealth Checkup, an independent UK comparison platform for private blood tests and cancer screening from accredited providers.",
+              "Contact YourHealth Checkup, an independent UK comparison platform for private blood tests and cancer screening.",
             mainEntity: {
               "@type": "Organization",
               name: "YourHealth Checkup",
@@ -185,7 +162,7 @@ const ContactPage = () => {
       <main className="flex-grow bg-[#081129] md:bg-white">
         <StandardPageHero
           title="Contact us"
-          strapline="Whether you're testing for the first time or proactively monitoring your health, we're here to support you every step of the way."
+          strapline="Send us a question about the site or a test we list. For a test you have booked, ask the provider."
         />
         <div className="container mx-auto px-4 py-12 bg-white">
           <div className="max-w-6xl mx-auto">
@@ -203,6 +180,15 @@ const ContactPage = () => {
                         onSubmit={form.handleSubmit(onSubmit)}
                         className="space-y-6"
                       >
+                        <input
+                          ref={trapRef}
+                          type="text"
+                          name="company"
+                          tabIndex={-1}
+                          autoComplete="off"
+                          aria-hidden="true"
+                          className="hidden"
+                        />
                         <div className="grid md:grid-cols-2 gap-4">
                           <FormField
                             control={form.control}
@@ -214,7 +200,7 @@ const ContactPage = () => {
                                   <Input
                                     placeholder="Enter your first name"
                                     maxLength={100}
-                                    className="placeholder:text-[#22c0d4]"
+                                    className="placeholder:text-brand-turquoise-text"
                                     {...field}
                                   />
                                 </FormControl>
@@ -232,7 +218,7 @@ const ContactPage = () => {
                                   <Input
                                     placeholder="Enter your last name"
                                     maxLength={100}
-                                    className="placeholder:text-[#22c0d4]"
+                                    className="placeholder:text-brand-turquoise-text"
                                     {...field}
                                   />
                                 </FormControl>
@@ -252,7 +238,7 @@ const ContactPage = () => {
                                   type="email"
                                   placeholder="Enter your email"
                                   maxLength={255}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -271,7 +257,7 @@ const ContactPage = () => {
                                   type="tel"
                                   placeholder="Enter your phone number"
                                   maxLength={20}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -289,7 +275,7 @@ const ContactPage = () => {
                                 <Input
                                   placeholder="What's this about?"
                                   maxLength={200}
-                                  className="placeholder:text-[#22c0d4]"
+                                  className="placeholder:text-brand-turquoise-text"
                                   {...field}
                                 />
                               </FormControl>
@@ -306,7 +292,7 @@ const ContactPage = () => {
                               <FormControl>
                                 <Textarea
                                   placeholder="Tell us how we can help you..."
-                                  className="min-h-[120px] text-base bg-white placeholder:text-[#22c0d4]"
+                                  className="min-h-[120px] text-base bg-white placeholder:text-brand-turquoise-text"
                                   maxLength={2000}
                                   {...field}
                                 />
@@ -315,6 +301,15 @@ const ContactPage = () => {
                             </FormItem>
                           )}
                         />
+                        <p className="text-sm text-muted-foreground">
+                          We email your details and message to our support
+                          mailbox, so that we can answer you. This website keeps
+                          no other copy. Our{" "}
+                          <Link to="/privacy-policy" className="underline">
+                            privacy policy
+                          </Link>{" "}
+                          says more.
+                        </p>
                         {submitError && (
                           <Alert variant="destructive">
                             <AlertDescription>{submitError}</AlertDescription>
@@ -345,56 +340,52 @@ const ContactPage = () => {
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
                     <Phone className="h-5 w-5" />
-                    Provider Contact Numbers
+                    Provider contact details
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
                   <p className="text-sm text-muted-foreground mb-4">
-                    Contact our trusted providers directly for test-specific
-                    enquiries.
+                    Ask the provider about a test you booked, a kit or a result.
                   </p>
                   <div className="space-y-3">
-                    {providerContacts.map((provider) => (
-                      <div
-                        key={provider.name}
-                        className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 border-b border-gray-100 last:border-0"
-                      >
-                        <span className="min-w-0 font-medium text-sm">
-                          {provider.name}
-                        </span>
-                        {provider.phone ? (
-                          <a
-                            href={`tel:${provider.phone.replace(/\s/g, "")}`}
-                            className="inline-flex min-h-11 min-w-6 items-center text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors"
-                          >
-                            {provider.phone}
-                          </a>
-                        ) : provider.liveChat ? (
-                          <a
-                            href={provider.liveChat}
-                            target="_blank"
-                            rel={providerUrlRel(provider.liveChat)}
-                            className="inline-flex min-h-11 min-w-6 items-center text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors flex items-center gap-1"
-                          >
-                            <MessageCircle className="h-3 w-3" />
-                            Live Support
-                          </a>
-                        ) : provider.email ? (
-                          <a
-                            href={`mailto:${provider.email}`}
-                            className="inline-flex min-h-11 min-w-6 items-center text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors flex items-center gap-1"
-                          >
-                            <Mail className="h-3 w-3" />
-                            {provider.email}
-                          </a>
-                        ) : (
-                          <span className="text-sm text-muted-foreground flex items-center gap-1">
-                            <Globe className="h-3 w-3" />
-                            Online support only
+                    {/* One record holds the details (providerContacts.ts). A
+                        provider without a confirmed number shows its website. */}
+                    {providers.map((provider) => {
+                      const { phone } = getProviderContact(provider.id);
+                      const website = getProviderWebsite(provider.id);
+                      return (
+                        <div
+                          key={provider.id}
+                          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-2 border-b border-gray-100 last:border-0"
+                        >
+                          <span className="min-w-0 font-medium text-sm">
+                            {provider.name}
                           </span>
-                        )}
-                      </div>
-                    ))}
+                          {phone ? (
+                            <a
+                              href={`tel:${phone.replace(/\s/g, "")}`}
+                              className="inline-flex min-h-11 min-w-6 items-center text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors"
+                            >
+                              {phone}
+                            </a>
+                          ) : website ? (
+                            <a
+                              href={website}
+                              target="_blank"
+                              rel={providerUrlRel(website)}
+                              className="inline-flex min-h-11 min-w-6 items-center gap-1 text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors"
+                            >
+                              <Globe className="h-3 w-3" aria-hidden="true" />
+                              Its website
+                              <span className="sr-only">
+                                {" "}
+                                ({provider.name}, opens in a new tab)
+                              </span>
+                            </a>
+                          ) : null}
+                        </div>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
@@ -454,11 +445,9 @@ const ContactPage = () => {
                   <CardTitle>Emergency medical situations</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className="border border-destructive/30 rounded-lg p-4 bg-red-700">
-                    <p className="font-medium mb-2 text-white">
-                      Important Notice
-                    </p>
-                    <p className="text-sm text-white">
+                  <div className="rounded-lg bg-error p-4 text-error-foreground">
+                    <p className="font-medium mb-2">Important Notice</p>
+                    <p className="text-sm">
                       If you have a medical emergency, please call 999 or visit
                       your nearest A&E department immediately. Our service is
                       not suitable for urgent medical situations.

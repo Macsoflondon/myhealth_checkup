@@ -1,31 +1,34 @@
 import { DbCategoryPage } from "@/components/category/DbCategoryPage";
-import { Shield, Heart, Users } from "lucide-react";
+import { ClipboardCheck, Shield, Heart } from "lucide-react";
 
 const CancerScreeningPage = () => (
   <DbCategoryPage
     canonicalCategory="cancer-screening"
     seoTitle="Cancer screening | YourHealth Checkup"
-    seoDescription="Compare cancer screening tests from accredited UK providers: prostate, bowel, breast and cervical cancer tests."
+    seoDescription="Compare cancer screening tests from UK providers: prostate, bowel, breast and cervical cancer tests."
     seoKeywords="cancer screening, prostate cancer test, bowel cancer screening, breast cancer markers, multi-cancer detection"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/cancer"
     headline="Cancer screening tests"
-    subtitle="Comprehensive cancer screening for early detection and peace of mind. Regular screening saves lives."
-    benefitsTitle="Why choose cancer screening?"
+    subtitle="Compare private cancer screening tests from UK providers by price, sample and result time."
+    benefitsTitle="What a screening test can show"
     benefits={[
       {
         icon: Shield,
-        title: "Early detection",
-        description: "Catch cancer early when treatment is most effective",
+        title: "What it can show",
+        description:
+          "A sign that needs checking, such as a raised PSA or blood in a stool sample",
       },
       {
         icon: Heart,
-        title: "Peace of mind",
-        description: "Regular screening provides reassurance about your health",
+        title: "What it cannot show",
+        description:
+          "That you do or do not have cancer. See your GP about any symptom, whatever the result",
       },
       {
-        icon: Users,
-        title: "Expert care",
-        description: "Results reviewed by qualified healthcare professionals",
+        icon: ClipboardCheck,
+        title: "Clinical review",
+        description:
+          "A test's page says so where the provider states that a clinician reviews the result",
       },
     ]}
     breadcrumbs={[

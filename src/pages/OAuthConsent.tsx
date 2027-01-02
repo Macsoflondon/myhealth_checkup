@@ -82,7 +82,8 @@ export default function OAuthConsent() {
       if (!authorizationId) {
         setFailure({
           kind: "missing_id",
-          message: "This link is missing an authorization_id.",
+          message:
+            "This link is not complete. Start again from the app that sent you here.",
         });
         return;
       }
@@ -107,8 +108,9 @@ export default function OAuthConsent() {
         if (!active) return;
 
         if (!sessionData.session) {
-          const next = window.location.pathname + window.location.search;
-          window.location.replace("/auth?next=" + encodeURIComponent(next));
+          // Only accounts that already exist can connect an assistant, and
+          // they sign in here. /auth is a page for visitors without one.
+          window.location.replace("/admin/login");
           return;
         }
 
@@ -127,7 +129,7 @@ export default function OAuthConsent() {
         if (!data) {
           setFailure({
             kind: "expired",
-            message: "This authorization request no longer exists.",
+            message: "This request to connect no longer exists.",
           });
           return;
         }
@@ -192,7 +194,7 @@ export default function OAuthConsent() {
           setBusy(false);
           setFailure({
             kind: "unexpected",
-            message: "No redirect was returned by the authorization server.",
+            message: "The sign-in server did not say where to send you next.",
           });
           return;
         }
@@ -219,7 +221,7 @@ export default function OAuthConsent() {
           ? "This link is incomplete"
           : failure.kind === "unsupported_sdk"
             ? "This page needs to be refreshed"
-            : "Could not load this authorization request";
+            : "We could not load this request to connect";
 
     const body =
       failure.kind === "expired"

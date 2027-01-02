@@ -3,12 +3,11 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { CompareTestData } from "@/types";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { PROVIDER_LOGOS } from "@/constants/providers";
-import {
-  COLLECTION_METHOD_LABELS,
-  formatClinicalReview,
-  formatFeeAmount,
-} from "@/lib/comparisonFormat";
+import { formatFeeAmount, formatPrice } from "@/lib/comparisonFormat";
 import {
   otherRoutes,
   priceHeadline,
@@ -20,13 +19,22 @@ import {
   TABLE_SORTS,
   type TableSort,
 } from "@/lib/listing-order";
-import { describeBiomarkers, parseCollection } from "@/lib/resolve-test-fields";
+import {
+  describeBiomarkers,
+  parseCollection,
+  turnaroundInDays,
+} from "@/lib/resolve-test-fields";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  clinicalReviewCell,
+  type ClinicalReviewFacts,
+} from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import { cn } from "@/lib/utils";
 
 const PROVIDER_NAME_TO_ID: Record<string, string> = {
@@ -60,10 +68,12 @@ const SORT_PHRASES: Record<TableSort, string> = {
   sample: "sample method",
 };
 
-const formatPrice = (price: number): string =>
-  price == null || Number.isNaN(price) ? "—" : `£${price.toFixed(2)}`;
-
-const Dash = () => <span className="text-[#94a3b8]">—</span>;
+const Dash = () => (
+  <span className="text-[#64748b]">
+    <span aria-hidden="true">—</span>
+    <span className="sr-only">Not stated</span>
+  </span>
+);
 
 /** The price of the cheapest collection route, which is the one shown first. */
 const lowestPrice = (t: CompareTestData): number =>
@@ -73,6 +83,7 @@ const biomarkerInfo = (t: CompareTestData) =>
   describeBiomarkers({
     biomarker_count: t.biomarkerCount,
     biomarkers_list: t.biomarkersList,
+    count_label: t.countLabel,
   });
 
 const biomarkerCount = (t: CompareTestData): number | null =>
@@ -82,21 +93,15 @@ const sampleLabel = (t: CompareTestData): string | null => {
   if (t.is_addon) return "Same sample as the main test";
   const routes = routeSummary(t.collection_routes);
   if (routes) return routes;
-  if (t.collectionMethod) return COLLECTION_METHOD_LABELS[t.collectionMethod];
   const parsed = parseCollection(t.features?.collection || "");
   return parsed.label && parsed.label !== "—" ? parsed.label : null;
 };
 
-/** Typical turnaround in days, from the stored figure or the first number in the listing text. */
-const turnaroundValue = (t: CompareTestData): number | null => {
-  if (typeof t.turnaroundDays === "number" && Number.isFinite(t.turnaroundDays))
-    return t.turnaroundDays;
-  const text = t.features?.turnaround ?? "";
-  const match = /\d+(?:\.\d+)?/.exec(text);
-  if (!match) return null;
-  const value = Number(match[0]);
-  return /hour|hr/i.test(text) ? value / 24 : value;
-};
+/** The longest time the listing states, in days, for the order alone. */
+const turnaroundValue = (t: CompareTestData): number | null =>
+  typeof t.turnaroundDays === "number" && Number.isFinite(t.turnaroundDays)
+    ? t.turnaroundDays
+    : turnaroundInDays(t.features?.turnaround);
 
 const missingLast = (
   a: number | null,
@@ -217,36 +222,55 @@ const RoutePrices = ({ test }: { test: CompareTestData }) => {
   );
 };
 
-const PaidReviewPill = ({ test }: { test: CompareTestData }) => {
-  const review = formatClinicalReview(
-    test.clinicalReviewType,
-    test.clinicalReviewFee,
-  );
-  if (!review.isAvailable || review.isIncluded) return null;
-  return (
+/** A line under the price, or nothing when the provider states no review. */
+const ReviewLine = ({
+  test,
+  facts,
+}: {
+  test: CompareTestData;
+  facts: ClinicalReviewFacts | null;
+}) => {
+  const review = clinicalReviewCell(facts);
+  if (!review) return null;
+  const label = `Clinical review: ${review.label}`;
+  return label.includes("Optional") ? (
     <div className="mt-1.5">
       <NotedPill
-        label={`Clinical review: ${review.label}`}
+        label={label}
         note={test.clinicalReviewNote}
         className="bg-[#fef3c7] text-[#92400e]"
       />
     </div>
+  ) : (
+    <span className="mt-1.5 block text-[13px]">{label}</span>
   );
 };
 
-const BookCell = ({ test }: { test: CompareTestData }) =>
-  canBookDirect(test.url, test.url_verified) ? (
+const BookCell = ({ test }: { test: CompareTestData }) => {
+  const soldOut = useSoldOutTests().isSoldOut(test.id);
+  if (soldOut) return <SoldOutNotice className="whitespace-nowrap" />;
+  const words = bookingWords(test, {
+    providerName: test.provider,
+    testName: test.name,
+    standalone: {
+      text: "Book now",
+      name: `Book now ${test.name} with ${test.provider} (opens in a new tab)`,
+    },
+  });
+  return canBookDirect(test.url, test.url_verified) ? (
     <a
       href={test.url}
       target="_blank"
       rel={providerUrlRel(test.url)}
-      className="inline-block whitespace-nowrap rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]"
+      data-affiliate-placement="comparison"
+      data-affiliate-test-id={test.id}
+      aria-label={words.name}
+      className={cn(
+        "inline-block rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]",
+        words.isAddon ? "min-w-36" : "whitespace-nowrap",
+      )}
     >
-      Book now
-      <span className="sr-only">
-        {" "}
-        with {test.provider} (opens in a new tab)
-      </span>
+      {words.text}
     </a>
   ) : (
     <button
@@ -257,6 +281,7 @@ const BookCell = ({ test }: { test: CompareTestData }) =>
       Unavailable
     </button>
   );
+};
 
 const ProviderCell = ({ test }: { test: CompareTestData }) => {
   const logo = resolveLogo(test);
@@ -297,28 +322,21 @@ export const ProviderComparisonTable = ({
   tests,
 }: ProviderComparisonTableProps) => {
   const [sortKey, setSortKey] = useState<TableSort>(DEFAULT_TABLE_SORT);
+  const { isSoldOut } = useSoldOutTests();
 
-  // One test per provider, first selected wins.
-  const rows = useMemo(() => {
-    const seen = new Set<string>();
-    const picked: CompareTestData[] = [];
-    for (const t of tests) {
-      if (seen.has(t.provider)) continue;
-      seen.add(t.provider);
-      picked.push(t);
-    }
-    return picked;
-  }, [tests]);
+  const { reviewOf } = useReviewFacts(tests.map((test) => test.id));
 
   const sorted = useMemo(
     () =>
-      [...rows].sort((a, b) => {
-        const aOff = a.available === false;
-        const bOff = b.available === false;
+      [...tests].sort((a, b) => {
+        // A test nobody can buy today, unavailable or sold out, comes last
+        // whatever the order asked for.
+        const aOff = a.available === false || isSoldOut(a.id);
+        const bOff = b.available === false || isSoldOut(b.id);
         if (aOff !== bOff) return aOff ? 1 : -1;
         return compareBy(sortKey, a, b) || lowestPrice(a) - lowestPrice(b);
       }),
-    [rows, sortKey],
+    [tests, sortKey, isSoldOut],
   );
 
   const cell = (test: CompareTestData, content: ReactNode, extra?: string) => (
@@ -391,7 +409,7 @@ export const ProviderComparisonTable = ({
                 scope="col"
                 className={cn(HEAD_CELL, "rounded-tr-[15px] sm:w-[9%]")}
               >
-                <span className="sr-only">Book</span>
+                <span className="sr-only">Link to the provider</span>
               </th>
             </tr>
           </thead>
@@ -433,7 +451,11 @@ export const ProviderComparisonTable = ({
                   {cell(
                     test,
                     <span className="font-data font-medium">
-                      {formatPrice(test.price)}
+                      {(test.price ?? 0) > 0 ? (
+                        formatPrice(test.price)
+                      ) : (
+                        <Dash />
+                      )}
                     </span>,
                   )}
                   {cell(test, <CollectionFeeCell test={test} />)}
@@ -443,7 +465,7 @@ export const ProviderComparisonTable = ({
                     ) : (
                       <>
                         <RoutePrices test={test} />
-                        <PaidReviewPill test={test} />
+                        <ReviewLine test={test} facts={reviewOf(test.id)} />
                       </>
                     )}
                   </td>

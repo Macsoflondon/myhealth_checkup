@@ -5,7 +5,11 @@
  * src/data/goodbodyTestDetails.ts — this scraper does NOT overwrite them.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import {
   firecrawlScrape,
   firecrawlMap,
@@ -18,6 +22,8 @@ import {
   finishScrapeRun,
   newCounters,
 } from "../_shared/scrape/index.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,9 +48,11 @@ interface BiomarkerFeedEntry {
 async function loadBiomarkerFeed(): Promise<Map<string, string[]>> {
   const map = new Map<string, string[]>();
   try {
-    const res = await fetch(BIOMARKER_FEED_URL);
+    const res = await fetch(BIOMARKER_FEED_URL, {
+      signal: AbortSignal.timeout(20_000),
+    });
     if (!res.ok) return map;
-    const feed = (await res.json()) as BiomarkerFeedEntry[];
+    const feed = JSON.parse(await limitedText(res)) as BiomarkerFeedEntry[];
     for (const entry of feed) {
       const markers: string[] = [];
       for (const cat of entry.biomarker_categories ?? []) {
@@ -208,6 +216,9 @@ async function mapGoodbody(apiKey: string): Promise<string[]> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -457,8 +468,8 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
-    const msg = getErrorMessage(err);
-    console.error("[goodbody] fatal:", msg);
+    console.error("[goodbody] fatal:", getErrorMessage(err));
+    const msg = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scraping_jobs")
       .update({ status: "failed", error_message: msg })

@@ -16,15 +16,27 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import type { ComparisonResult, EnhancedTestData } from "@/types/comparison";
+import { formatPrice } from "@/lib/comparisonFormat";
+import { measuredLabel } from "@/lib/measured-label";
+import { clinicalReviewCell } from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
 import {
-  COLLECTION_METHOD_LABELS,
-  formatPrice,
-  formatClinicalReview,
-} from "@/lib/comparisonFormat";
-import { priceHeadline, type PricedTest } from "@/lib/collection-routes";
+  priceHeadline,
+  routeSummary,
+  type PricedTest,
+} from "@/lib/collection-routes";
 import { RoutePrices } from "./route-prices";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { TestCardImage } from "@/components/tests/test-card-image";
+import {
+  AccreditationChips,
+  NoAccreditationShown,
+} from "@/components/providers/AccreditationBadges";
+import { useProviderAccreditations } from "@/hooks/queries/useProviderAccreditations";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
 
 interface EnhancedComparisonTableProps {
   result: ComparisonResult;
@@ -38,7 +50,25 @@ const priced = (test: EnhancedTestData): PricedTest => ({
   collection_routes: test.collection_routes,
 });
 
-const Dash = () => <span className="text-muted-foreground">—</span>;
+/** Says no more than the provider does: nothing. */
+const NotStated = () => (
+  <>
+    <span aria-hidden="true" className="text-muted-foreground">
+      —
+    </span>
+    <span className="sr-only">Not stated</span>
+  </>
+);
+
+/**
+ * How the sample is given, from the routes the row's prices come from. Null
+ * when none is stated. The table once looked the provider's own words up in a
+ * list of codes, found nothing, and drew a tick with no words beside it.
+ */
+const sampleRoutes = (test: EnhancedTestData): string | null =>
+  test.is_addon
+    ? "Same sample as the main test"
+    : routeSummary(test.collection_routes);
 
 export function EnhancedComparisonTable({
   result,
@@ -46,6 +76,9 @@ export function EnhancedComparisonTable({
   onBookTest,
 }: EnhancedComparisonTableProps) {
   const { tests, bestValue, fastestResults, mostComprehensive } = result;
+  const { badgesFor } = useProviderAccreditations();
+  const { isSoldOut } = useSoldOutTests();
+  const { reviewOf, unread } = useReviewFacts(tests.map((test) => test.id));
 
   const getBadges = (test: EnhancedTestData) => {
     const badges = [];
@@ -101,6 +134,7 @@ export function EnhancedComparisonTable({
                 size="icon"
                 className="absolute top-2 right-2 h-6 w-6"
                 onClick={() => onRemoveTest(test.id)}
+                aria-label={`Remove ${test.testName}`}
               >
                 <X className="h-4 w-4" />
               </Button>
@@ -151,7 +185,11 @@ export function EnhancedComparisonTable({
                 key={test.id}
                 className={`p-4 text-center text-lg font-semibold ${test.id === mostComprehensive ? "text-purple-600" : ""}`}
               >
-                {test.biomarkerCount || <Dash />}
+                {measuredLabel({
+                  count_label: test.countLabel,
+                  biomarker_count: test.biomarkerCount,
+                  biomarkers_list: test.biomarkersList,
+                }) ?? <NotStated />}
               </div>
             ))}
           </div>
@@ -167,7 +205,7 @@ export function EnhancedComparisonTable({
                 key={test.id}
                 className={`p-4 text-center ${test.id === fastestResults ? "text-blue-600 font-semibold" : ""}`}
               >
-                {test.turnaround || <Dash />}
+                {test.turnaround || <NotStated />}
               </div>
             ))}
           </div>
@@ -180,14 +218,7 @@ export function EnhancedComparisonTable({
             </div>
             {tests.map((test) => (
               <div key={test.id} className="p-4 text-center text-sm">
-                {test.collectionMethod ? (
-                  <span className="inline-flex items-center gap-1.5 text-green-700">
-                    <Check className="w-4 h-4" />
-                    {COLLECTION_METHOD_LABELS[test.collectionMethod]}
-                  </span>
-                ) : (
-                  <Dash />
-                )}
+                {sampleRoutes(test) ?? <NotStated />}
               </div>
             ))}
           </div>
@@ -200,7 +231,11 @@ export function EnhancedComparisonTable({
             </div>
             {tests.map((test) => (
               <div key={test.id} className="p-4 text-center">
-                {formatPrice(test.basePrice)}
+                {(test.basePrice ?? 0) > 0 ? (
+                  formatPrice(test.basePrice)
+                ) : (
+                  <NotStated />
+                )}
               </div>
             ))}
           </div>
@@ -233,54 +268,49 @@ export function EnhancedComparisonTable({
               Clinical review
             </div>
             {tests.map((test) => {
-              const r = formatClinicalReview(
-                test.clinicalReviewType,
-                test.clinicalReviewFee,
-              );
-              if (!r.isAvailable)
-                return (
-                  <div key={test.id} className="p-4 text-center">
-                    <Dash />
-                  </div>
-                );
+              const review = clinicalReviewCell(reviewOf(test.id));
               return (
                 <div key={test.id} className="p-4 text-center text-sm">
-                  {r.isIncluded ? (
+                  {unread ? (
+                    // Not "not stated": the provider may have stated it.
+                    <span className="text-muted-foreground">
+                      {unread === "failed" ? "Not loaded" : "Checking"}
+                    </span>
+                  ) : !review ? (
+                    <NotStated />
+                  ) : review.included ? (
                     <span className="text-green-700 inline-flex items-center gap-1">
-                      <Check className="w-4 h-4" /> {r.label}
+                      <Check className="w-4 h-4" aria-hidden="true" />{" "}
+                      {review.label}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-medium">
-                      {r.label}
-                    </span>
+                    review.label
                   )}
                 </div>
               );
             })}
           </div>
 
-          {/* Accreditations (kept) */}
-          <div className="grid gap-4 items-center" style={gridCols}>
-            <div className="p-4 text-sm font-medium flex items-center gap-2">
-              <Award className="w-4 h-4 text-muted-foreground" />
-              Accreditations
-            </div>
-            {tests.map((test) => (
-              <div key={test.id} className="p-4 text-center">
-                <div className="flex flex-wrap gap-1 justify-center">
-                  {test.accreditations?.length ? (
-                    test.accreditations.map((acc) => (
-                      <Badge key={acc} variant="outline" className="text-xs">
-                        {acc}
-                      </Badge>
-                    ))
-                  ) : (
-                    <Dash />
-                  )}
-                </div>
+          {/* From the accreditation record, by provider. The row is left out
+              when the record shows nothing for any test compared. */}
+          {tests.some((test) => badgesFor(test.providerId).length > 0) && (
+            <div className="grid gap-4 items-center" style={gridCols}>
+              <div className="p-4 text-sm font-medium flex items-center gap-2">
+                <Award className="w-4 h-4 text-muted-foreground" />
+                Accreditation and registration
               </div>
-            ))}
-          </div>
+              {tests.map((test) => (
+                <div key={test.id} className="p-4 text-center">
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 justify-center text-xs">
+                    <AccreditationChips
+                      providerId={test.providerId}
+                      fallback={<NoAccreditationShown />}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <Separator className="my-4" />
@@ -288,16 +318,41 @@ export function EnhancedComparisonTable({
         {/* Action Buttons */}
         <div className="grid gap-4" style={gridCols}>
           <div className="p-4" />
-          {tests.map((test) => (
-            <div key={test.id} className="p-4 text-center">
-              <Button
-                className="w-full bg-[#e70d69] hover:bg-[#e70d69]/90"
-                onClick={() => onBookTest(test)}
-              >
-                Book this test
-              </Button>
-            </div>
-          ))}
+          {tests.map((test) => {
+            const words = bookingWords(
+              { is_addon: test.is_addon, provider_id: test.providerId },
+              {
+                providerName: test.provider,
+                testName: test.testName,
+                standalone: {
+                  text: "Book this test",
+                  name: `Book this test: ${test.testName}`,
+                },
+              },
+            );
+            return (
+              <div key={test.id} className="p-4 text-center">
+                {isSoldOut(test.id) ? (
+                  <SoldOutNotice className="w-full h-10" />
+                ) : !canBookDirect(test.url, test.urlVerified) ? (
+                  // No working link, so no button: pressing one did nothing.
+                  <Button variant="outline" className="w-full" asChild>
+                    <Link to={getTestDetailUrl(test.providerId, test.id)}>
+                      View details
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    className="h-auto min-h-10 w-full whitespace-normal bg-[#e70d69] hover:bg-[#e70d69]/90"
+                    onClick={() => onBookTest(test)}
+                    aria-label={words.name}
+                  >
+                    {words.text}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

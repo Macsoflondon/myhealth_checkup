@@ -6,9 +6,11 @@ import { isClientAbort } from "./lib/is-client-abort";
 import { applySecurityHeadersForRequest } from "./lib/security-headers";
 import {
   CACHE_STATUS_HEADER,
+  platformWaitUntil,
   serveWithHtmlCache,
   type HtmlCacheStatus,
   type HtmlCacheStore,
+  type HtmlStoreOutcome,
 } from "./lib/server/public-html-cache";
 import { catalogueReadStats } from "./services/public-catalogue-memo";
 import {
@@ -93,6 +95,9 @@ async function openHtmlStore(): Promise<HtmlCacheStore | null> {
   }
 }
 
+/** What became of the last page this instance rendered for the cache. */
+let lastStore: HtmlStoreOutcome | undefined;
+
 /** Requests this server instance has answered; 1 means it has just started. */
 let requestsServed = 0;
 
@@ -100,7 +105,11 @@ let requestsServed = 0;
  * Server-Timing shows where a response's time went, in DevTools or
  * `curl -D -`: whether the page came from the edge cache, whether this
  * instance had just started, how long loading the app and rendering took, and
- * how many catalogue reads reached the database. Durations and counts only.
+ * how many catalogue reads reached the database. `store` says what became of the
+ * last page this instance rendered. This response is written before its own
+ * page is stored, so read it on a later request to the same instance: "none"
+ * there means the work was dropped. Durations, counts and
+ * fixed words only.
  */
 function serverTiming(input: {
   status: HtmlCacheStatus;
@@ -121,6 +130,7 @@ function serverTiming(input: {
         ? ""
         : ` age=${Math.round(input.ageSeconds)}s`
     }"`,
+    `store;desc="${lastStore ?? "none"}"`,
     `instance;desc="${input.instanceRequest === 1 ? "new" : "warm"} request=${input.instanceRequest}"`,
     `server;dur=${input.totalMs}`,
   ];
@@ -175,8 +185,6 @@ export default {
     const instanceRequest = ++requestsServed;
     const appLoadedBefore = appLoadMs !== undefined;
     const before = catalogueReadStats();
-    const background = (ctx as { waitUntil?: (p: Promise<unknown>) => void })
-      ?.waitUntil;
     const { response, status, ageSeconds } = await serveWithHtmlCache(
       request,
       (toRender) => handle(toRender, env, ctx),
@@ -184,9 +192,9 @@ export default {
         store: await openHtmlStore(),
         buildId: BUILD_ID,
         now: Date.now,
-        waitUntil: (work) => {
-          if (typeof background === "function") background.call(ctx, work);
-          else void work.catch(() => undefined);
+        waitUntil: platformWaitUntil(request, ctx),
+        onStore: (outcome) => {
+          lastStore = outcome;
         },
         allowPreviewHosts: import.meta.env.DEV,
       },

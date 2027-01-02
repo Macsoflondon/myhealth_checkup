@@ -24,7 +24,7 @@ const HowItWorks = () => {
             {
               step: "2",
               title: "Choose provider",
-              description: "Select a trusted provider that fits your needs",
+              description: "Pick the provider that suits you",
               icon: Shield,
             },
             {
@@ -50,7 +50,7 @@ const HowItWorks = () => {
                   <item.icon className="h-6 w-6 text-white" />
                 </div>
                 <div className="absolute -top-2 -right-2 w-8 h-8 bg-[hsl(var(--primary))] rounded-full flex items-center justify-center">
-                  <span className="text-white font-bold text-sm">
+                  <span className="text-brand-navy font-bold text-sm">
                     {item.step}
                   </span>
                 </div>

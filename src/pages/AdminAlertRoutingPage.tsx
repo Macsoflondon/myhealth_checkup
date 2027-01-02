@@ -3,8 +3,12 @@
  * CRUD over security_alert_recipients, a warning for alert types nobody
  * receives, a test alert per recipient sent through an admin server function,
  * and the outcome of the latest alert emails.
+ *
+ * A recipient's address is chosen from the allowed addresses the database
+ * holds (private.alert_recipient_allowlist). The database refuses any other
+ * address and any alert type that is not sent, so the form offers neither.
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,9 +22,14 @@ import {
   type AlertRecipient,
 } from "@/api/supabase/alertRecipients.api";
 import { AlertDeliveriesCard } from "@/components/admin/alert-deliveries-card";
-import { alertTypeLabel, unroutedAlertTypes } from "@/lib/admin/alert-types";
+import {
+  alertTypeLabel,
+  isSentAlertType,
+  unroutedAlertTypes,
+} from "@/lib/admin/alert-types";
 import { sendRecipientTestAlert } from "@/lib/admin/alert-test.functions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -36,16 +45,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   Table,
   TableBody,
   TableCell,
@@ -54,10 +53,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Pencil, Plus, Send, Trash2, TriangleAlert } from "lucide-react";
 import { formatDateTimeYear } from "@/lib/os/format";
 import { ConfirmButton } from "@/components/control/confirm-button";
+import { ReadState } from "@/components/control/read-state";
+import { actionErrorText, errorText } from "@/lib/admin/read-error";
 
 const formSchema = z.object({
   email: z.string().trim().email().max(255),
@@ -67,17 +68,47 @@ const formSchema = z.object({
 });
 type FormValues = z.infer<typeof formSchema>;
 
+// Under "control", so an action elsewhere in Crux Control reads them again.
+const RECIPIENTS_KEY = ["control", "alert-recipients"] as const;
+
+/** The answer of a data file that returns its error instead of throwing it. */
+const answered = async <T,>(
+  reply: Promise<{ data: T | null; error: Error | null }>,
+): Promise<T | null> => {
+  const { data, error } = await reply;
+  if (error) throw error;
+  return data;
+};
+
+/** What turning this recipient off, or removing it, leaves unsent. */
+const silenced = (
+  row: AlertRecipient,
+  all: readonly AlertRecipient[],
+): string => {
+  const types = unroutedAlertTypes(all.filter((other) => other.id !== row.id));
+  if (!row.enabled || types.length === 0) return "";
+  return types.length === ALERT_TYPE_OPTIONS.length
+    ? " No one else receives alerts, so nobody is told when something fails."
+    : ` No one else receives these: ${types.map(alertTypeLabel).join(", ")}.`;
+};
+
 const AdminAlertRoutingPage = () => {
-  const [rows, setRows] = useState<AlertRecipient[]>([]);
-  const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<AlertRecipient | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [pendingDelete, setPendingDelete] = useState<AlertRecipient | null>(
-    null,
-  );
   const [testingId, setTestingId] = useState<string | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
   const queryClient = useQueryClient();
+  const recipients = useQuery({
+    queryKey: [...RECIPIENTS_KEY, "list"],
+    queryFn: async () => (await answered(alertRecipientsApi.list())) ?? [],
+  });
+  const addresses = useQuery({
+    queryKey: [...RECIPIENTS_KEY, "allowed"],
+    queryFn: async () =>
+      (await answered(alertRecipientsApi.allowedAddresses())) ?? [],
+  });
+  const allowed = addresses.data ?? [];
+  const load = () =>
+    queryClient.invalidateQueries({ queryKey: RECIPIENTS_KEY });
   const sendTest = useServerFn(sendRecipientTestAlert);
 
   const form = useForm<FormValues>({
@@ -89,19 +120,6 @@ const AdminAlertRoutingPage = () => {
       enabled: true,
     },
   });
-
-  const load = async () => {
-    setLoading(true);
-    const { data, error } = await alertRecipientsApi.list();
-    if (error) toast.error(error.message ?? "Failed to load recipients");
-    setLoadFailed(Boolean(error));
-    setRows(data ?? []);
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    load();
-  }, []);
 
   const openCreate = () => {
     setEditing(null);
@@ -119,7 +137,8 @@ const AdminAlertRoutingPage = () => {
     form.reset({
       email: row.email,
       label: row.label ?? "",
-      alert_types: row.alert_types ?? [],
+      // The database refuses a type that is no longer sent, so it is not kept.
+      alert_types: (row.alert_types ?? []).filter(isSentAlertType),
       enabled: row.enabled,
     });
     setDialogOpen(true);
@@ -136,39 +155,39 @@ const AdminAlertRoutingPage = () => {
       ? await alertRecipientsApi.update(editing.id, payload)
       : await alertRecipientsApi.create(payload);
     if (error) {
-      toast.error(error.message ?? "Save failed");
+      toast.error("The recipient was not saved", {
+        description: errorText(error),
+      });
       return;
     }
     toast.success(editing ? "Recipient updated" : "Recipient added");
     setDialogOpen(false);
-    load();
+    void load();
   };
 
-  const onToggle = async (row: AlertRecipient, enabled: boolean) => {
-    const { error } = await alertRecipientsApi.toggle(row.id, enabled);
-    if (error) {
-      toast.error(error.message ?? "Toggle failed");
-      return;
-    }
-    setRows((prev) =>
-      prev.map((r) => (r.id === row.id ? { ...r, enabled } : r)),
-    );
-  };
-
-  const confirmDelete = async () => {
-    if (!pendingDelete) return;
-    const { error } = await alertRecipientsApi.remove(
-      pendingDelete.id,
-      pendingDelete.email,
-    );
-    if (error) {
-      toast.error(error.message ?? "Delete failed");
-      return;
-    }
-    toast.success("Recipient removed");
-    setPendingDelete(null);
-    load();
-  };
+  const toggle = useMutation({
+    mutationFn: ({ row, enabled }: { row: AlertRecipient; enabled: boolean }) =>
+      answered(alertRecipientsApi.toggle(row.id, enabled)),
+    onSuccess: (_, { row, enabled }) =>
+      toast.success(
+        `${row.email} ${enabled ? "receives alerts again" : "no longer receives alerts"}`,
+      ),
+    onError: (error) =>
+      toast.error("The recipient was not changed", {
+        description: errorText(error),
+      }),
+    onSettled: load,
+  });
+  const remove = useMutation({
+    mutationFn: (row: AlertRecipient) =>
+      answered(alertRecipientsApi.remove(row.id, row.email)),
+    onSuccess: () => toast.success("Recipient removed"),
+    onError: (error) =>
+      toast.error("The recipient was not removed", {
+        description: errorText(error),
+      }),
+    onSettled: load,
+  });
 
   const sendTestAlert = async (row: AlertRecipient) => {
     setTestingId(row.id);
@@ -176,10 +195,10 @@ const AdminAlertRoutingPage = () => {
       const result = await sendTest({ data: { recipientId: row.id } });
       if (result.ok) toast.success(result.message);
       else toast.error(result.message);
-    } catch {
-      toast.error(
-        "The test alert was not sent. Sign in again with two-step sign-in and retry.",
-      );
+    } catch (error) {
+      toast.error("The test alert was not confirmed", {
+        description: actionErrorText(error),
+      });
     } finally {
       setTestingId(null);
       await queryClient.invalidateQueries({
@@ -188,8 +207,17 @@ const AdminAlertRoutingPage = () => {
     }
   };
 
-  // Stored types that are no longer offered stay ticked until removed.
+  // Stored types that are no longer sent leave the recipient on the next save.
   const retiredInForm = retiredAlertTypes([...(editing?.alert_types ?? [])]);
+  // The addresses this form may offer: allowed, and not another recipient's.
+  const addressOptions = allowed
+    .filter((address) => !address.in_use || address.email === editing?.email)
+    .map((address) => address.email);
+  const addressHelp = addresses.isError
+    ? "The allowed addresses could not be loaded. Reload the page to try again."
+    : addressOptions.length === 0
+      ? "Each allowed address is a recipient already. Another address needs a database change before it can receive alerts."
+      : "An address that is not listed here needs a database change before it can receive alerts.";
   const toggleType = (value: string, checked: boolean) => {
     const cur = form.getValues("alert_types");
     form.setValue(
@@ -199,7 +227,20 @@ const AdminAlertRoutingPage = () => {
     );
   };
 
-  const unrouted = loading || loadFailed ? [] : unroutedAlertTypes(rows);
+  // Nothing is said of a list that has not been read.
+  const unrouted = recipients.data ? unroutedAlertTypes(recipients.data) : [];
+
+  // What saving the open form would leave unsent that someone receives now.
+  const silencedBySaving =
+    editing && recipients.data
+      ? unroutedAlertTypes([
+          ...recipients.data.filter((row) => row.id !== editing.id),
+          {
+            enabled: form.watch("enabled"),
+            alert_types: form.watch("alert_types"),
+          },
+        ]).filter((type) => !unrouted.includes(type))
+      : [];
 
   return (
     <div className="space-y-6">
@@ -219,15 +260,35 @@ const AdminAlertRoutingPage = () => {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="space-y-1">
                 <Label htmlFor="email">Email</Label>
-                <Input
+                <select
                   id="email"
-                  type="email"
                   {...form.register("email")}
-                  placeholder="ops@example.com"
-                />
+                  aria-invalid={form.formState.errors.email ? true : undefined}
+                  aria-describedby={
+                    form.formState.errors.email
+                      ? "email-help email-error"
+                      : "email-help"
+                  }
+                  disabled={addressOptions.length === 0}
+                  className="block h-10 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50"
+                >
+                  <option value="">Choose an address</option>
+                  {addressOptions.map((address) => (
+                    <option key={address} value={address}>
+                      {address}
+                    </option>
+                  ))}
+                </select>
+                <p id="email-help" className="text-xs text-muted-foreground">
+                  {addressHelp}
+                </p>
                 {form.formState.errors.email && (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.email.message}
+                  <p
+                    id="email-error"
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
+                    Choose an address from the list.
                   </p>
                 )}
               </div>
@@ -239,8 +300,19 @@ const AdminAlertRoutingPage = () => {
                   placeholder="On-call rotation"
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Alert types</Label>
+              <div
+                role="group"
+                aria-labelledby="alert-types-label"
+                aria-describedby={
+                  form.formState.errors.alert_types
+                    ? "alert-types-error"
+                    : undefined
+                }
+                className="space-y-2"
+              >
+                <p id="alert-types-label" className="text-sm font-medium">
+                  Alert types
+                </p>
                 <div className="grid max-h-72 gap-2 overflow-y-auto rounded border p-3">
                   {ALERT_TYPE_OPTIONS.map((opt) => (
                     <label
@@ -265,30 +337,22 @@ const AdminAlertRoutingPage = () => {
                       </span>
                     </label>
                   ))}
-                  {retiredInForm.map((type) => (
-                    <label
-                      key={type}
-                      className="grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-sm"
-                    >
-                      <Checkbox
-                        className="mt-0.5"
-                        checked={form.watch("alert_types").includes(type)}
-                        onCheckedChange={(v) => toggleType(type, v === true)}
-                      />
-                      <span className="min-w-0">
-                        <span className="font-mono text-xs">{type}</span>{" "}
-                        <Badge variant="outline" className="text-[10px]">
-                          {RETIRED_ALERT_LABEL}
-                        </Badge>
-                        <span className="block text-xs text-muted-foreground">
-                          Kept on save. Untick to remove it.
-                        </span>
-                      </span>
-                    </label>
-                  ))}
                 </div>
+                {retiredInForm.length > 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    {retiredInForm.join(", ")}{" "}
+                    {retiredInForm.length === 1 ? "is" : "are"}{" "}
+                    {RETIRED_ALERT_LABEL}. Saving removes{" "}
+                    {retiredInForm.length === 1 ? "it" : "them"} from this
+                    recipient.
+                  </p>
+                )}
                 {form.formState.errors.alert_types && (
-                  <p className="text-xs text-destructive">
+                  <p
+                    id="alert-types-error"
+                    role="alert"
+                    className="text-xs text-destructive"
+                  >
                     {form.formState.errors.alert_types.message}
                   </p>
                 )}
@@ -301,6 +365,12 @@ const AdminAlertRoutingPage = () => {
                 />
                 <Label htmlFor="enabled">Enabled</Label>
               </div>
+              {silencedBySaving.length > 0 && (
+                <p role="status" className="text-sm text-destructive">
+                  After this, no one receives{" "}
+                  {silencedBySaving.map(alertTypeLabel).join(", ")}.
+                </p>
+              )}
               <DialogFooter>
                 <Button
                   type="button"
@@ -309,9 +379,14 @@ const AdminAlertRoutingPage = () => {
                 >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
+                <BusyButton
+                  type="submit"
+                  busy={form.formState.isSubmitting}
+                  busyText="Saving"
+                  disabled={addressOptions.length === 0}
+                >
                   {editing ? "Save" : "Add"}
-                </Button>
+                </BusyButton>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -350,135 +425,151 @@ const AdminAlertRoutingPage = () => {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Bell className="h-4 w-4" /> Recipients ({rows.length})
+            <Bell className="h-4 w-4" /> Recipients
+            {recipients.data ? ` (${recipients.data.length})` : ""}
           </CardTitle>
         </CardHeader>
         <CardContent>
-          {loading ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Loading…
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              {loadFailed
-                ? "The recipients could not be loaded."
-                : "No recipients yet. Add one so alerts are delivered."}
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-24">Enabled</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Label</TableHead>
-                  <TableHead>Alert types</TableHead>
-                  <TableHead>Updated</TableHead>
-                  <TableHead className="w-56 text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => (
-                  <TableRow key={r.id}>
-                    <TableCell>
-                      <Switch
-                        checked={r.enabled}
-                        onCheckedChange={(v) => onToggle(r, v)}
-                      />
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">
-                      {r.email}
-                    </TableCell>
-                    <TableCell className="text-sm">{r.label ?? "—"}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1 max-w-md">
-                        {(r.alert_types ?? []).map((t) => {
-                          const retired = retiredAlertTypes([t]).length > 0;
-                          return (
-                            <Badge
-                              key={t}
-                              variant={retired ? "outline" : "secondary"}
-                              className="text-[10px] font-mono"
-                            >
-                              {t}
-                              {retired && (
-                                <span className="ml-1 font-sans text-muted-foreground">
-                                  ({RETIRED_ALERT_LABEL})
-                                </span>
-                              )}
-                            </Badge>
-                          );
-                        })}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      {formatDateTimeYear(r.updated_at)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right">
-                      <ConfirmButton
-                        variant="outline"
-                        size="sm"
-                        className="mr-1"
-                        title={`Send a test alert to ${r.email}?`}
-                        description={
-                          r.enabled
-                            ? "One real email goes to this address now. It says that it is a test."
-                            : "Enable this recipient to send a test."
-                        }
-                        confirmLabel="Send the test email"
-                        pending={testingId === r.id}
-                        disabled={!r.enabled || testingId !== null}
-                        icon={<Send className="mr-1 h-4 w-4" />}
-                        onConfirm={() => void sendTestAlert(r)}
-                      >
-                        {testingId === r.id ? "Sending" : "Send test"}
-                      </ConfirmButton>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Edit ${r.email}`}
-                        onClick={() => openEdit(r)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove ${r.email}`}
-                        onClick={() => setPendingDelete(r)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
+          <ReadState query={recipients} what="The recipients" rows={3}>
+            {(rows) =>
+              rows.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  No recipients yet. Add one so alerts are delivered.
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-40">Alerts</TableHead>
+                      <TableHead>Email</TableHead>
+                      <TableHead>Label</TableHead>
+                      <TableHead>Alert types</TableHead>
+                      <TableHead>Updated</TableHead>
+                      <TableHead className="w-56 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {rows.map((r) => (
+                      <TableRow key={r.id}>
+                        <TableCell>
+                          <span className="mr-2 text-sm">
+                            {r.enabled ? "On" : "Off"}
+                          </span>
+                          <ConfirmButton
+                            size="sm"
+                            variant="outline"
+                            aria-label={`${r.enabled ? "Turn off" : "Turn on"} alerts to ${r.email}`}
+                            title={
+                              r.enabled
+                                ? `Stop alerts to ${r.email}?`
+                                : `Send alerts to ${r.email} again?`
+                            }
+                            description={
+                              r.enabled
+                                ? `No alert email goes to this address until you turn it on again.${silenced(r, rows)}`
+                                : "This address receives the alert types listed beside it from now on."
+                            }
+                            confirmLabel={r.enabled ? "Turn off" : "Turn on"}
+                            destructive={r.enabled}
+                            pending={
+                              toggle.isPending &&
+                              toggle.variables?.row.id === r.id
+                            }
+                            onConfirm={() =>
+                              toggle.mutate({ row: r, enabled: !r.enabled })
+                            }
+                          >
+                            {r.enabled ? "Turn off" : "Turn on"}
+                          </ConfirmButton>
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {r.email}
+                        </TableCell>
+                        <TableCell className="text-sm">
+                          {r.label ?? "–"}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap gap-1 max-w-md">
+                            {(r.alert_types ?? []).map((t) => {
+                              const retired = retiredAlertTypes([t]).length > 0;
+                              return (
+                                <Badge
+                                  key={t}
+                                  variant={retired ? "outline" : "secondary"}
+                                  className="text-[10px]"
+                                >
+                                  {alertTypeLabel(t)}
+                                  {retired && (
+                                    <span className="ml-1 font-sans text-muted-foreground">
+                                      ({RETIRED_ALERT_LABEL})
+                                    </span>
+                                  )}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {formatDateTimeYear(r.updated_at)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right">
+                          <ConfirmButton
+                            variant="outline"
+                            size="sm"
+                            className="mr-1"
+                            title={`Send a test alert to ${r.email}?`}
+                            description={
+                              r.enabled
+                                ? "One real email goes to this address now. It says that it is a test."
+                                : "Enable this recipient to send a test."
+                            }
+                            confirmLabel="Send the test email"
+                            pending={testingId === r.id}
+                            disabled={
+                              !r.enabled ||
+                              (testingId !== null && testingId !== r.id)
+                            }
+                            icon={<Send className="mr-1 h-4 w-4" />}
+                            onConfirm={() => void sendTestAlert(r)}
+                          >
+                            {testingId === r.id ? "Sending" : "Send test"}
+                          </ConfirmButton>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Edit ${r.email}`}
+                            onClick={() => openEdit(r)}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <ConfirmButton
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Remove ${r.email}`}
+                            icon={
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            }
+                            title={`Remove ${r.email}?`}
+                            description={`This address stops receiving every alert. You can add it again.${silenced(r, rows)}`}
+                            confirmLabel="Remove"
+                            destructive
+                            pending={
+                              remove.isPending && remove.variables?.id === r.id
+                            }
+                            onConfirm={() => remove.mutate(r)}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )
+            }
+          </ReadState>
         </CardContent>
       </Card>
 
       <AlertDeliveriesCard />
-
-      <AlertDialog
-        open={!!pendingDelete}
-        onOpenChange={(o) => !o && setPendingDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove recipient?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingDelete?.email} will stop receiving all security alerts.
-              This can be reversed by adding them again.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete}>
-              Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

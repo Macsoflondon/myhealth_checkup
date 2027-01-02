@@ -4,6 +4,7 @@
  * "Compare all providers" CTA can rebuild the same set on /compare/results.
  * No new data — this only narrows the existing catalogue.
  */
+import { ownEntry } from "@/lib/own-entry";
 
 export interface ComparePanelConfig {
   /** Human label used in copy. */
@@ -33,6 +34,9 @@ export const COMPARE_PANELS: Record<string, ComparePanelConfig> = {
     label: "Thyroid Function",
     canonicals: ["thyroid"],
     includeNames: ["thyroid"],
+    // As in the blood tests hub's table. Until 01/01/2027 Medichecks' test for
+    // people on levothyroxine stood for its thyroid function test.
+    excludeNames: ["levothyroxine", "antibod"],
   },
   "male-hormones": {
     label: "Male Hormone Panel",
@@ -48,4 +52,5 @@ export const COMPARE_PANELS: Record<string, ComparePanelConfig> = {
 
 export const getComparePanel = (
   slug: string | null | undefined,
-): ComparePanelConfig | null => (slug ? (COMPARE_PANELS[slug] ?? null) : null);
+): ComparePanelConfig | null =>
+  slug ? (ownEntry(COMPARE_PANELS, slug) ?? null) : null;

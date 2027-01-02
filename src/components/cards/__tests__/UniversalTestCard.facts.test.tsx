@@ -76,7 +76,6 @@ describe("the facts on a test card", () => {
       collection_routes: null,
       homeKitAvailable: false,
       clinicVisitAvailable: true,
-      gpReviewIncluded: false,
     };
     const { getByRole, container } = render(
       <GroupedTestsTable

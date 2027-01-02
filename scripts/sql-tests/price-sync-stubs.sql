@@ -4,6 +4,11 @@ do $$ begin create role anon nologin; exception when duplicate_object then null;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 grant usage on schema public to anon, authenticated, service_role;
+-- What a table or function of production starts with (pg_default_acl, 01/01/2027).
+-- Without it, a migration that forgets to close a new one passes here.
+alter default privileges in schema public grant select, references, trigger, truncate on tables to anon;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
 
 create schema auth;
 grant usage on schema auth to anon, authenticated, service_role;
@@ -65,9 +70,22 @@ create table public.scrape_runs (
   tests_updated int not null default 0,
   tests_new int not null default 0,
   tests_deactivated int not null default 0,
-  errors jsonb not null default '[]'
+  errors jsonb not null default '[]',
+  metadata jsonb
+);
+create table public.provider_price_changes (
+  id bigint generated always as identity primary key,
+  provider_id text not null,
+  changed_at timestamptz not null default now()
 );
 create table public.provider_tests (id serial primary key, provider_id text, is_active boolean);
 insert into public.provider_tests (provider_id, is_active)
 select p, a from unnest(array['randox','randox','randox','medichecks']) p, unnest(array[true]) a;
 insert into public.provider_tests (provider_id, is_active) values ('randox', false);
+create table public.provider_metadata (slug text, provider_name text not null);
+insert into public.provider_metadata values ('randox', 'Randox Health');
+create table public.admin_activity_log (
+  id uuid primary key default gen_random_uuid(), admin_user_id uuid, action text not null,
+  resource_type text not null, resource_id text, resource_name text, old_value jsonb,
+  new_value jsonb, success boolean, error_message text, created_at timestamptz not null default now()
+);

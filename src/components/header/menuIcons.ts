@@ -1,3 +1,4 @@
+import { ownEntry } from "@/lib/own-entry";
 import {
   Star,
   Heart,
@@ -14,6 +15,7 @@ import {
   BarChart2,
   BookOpen,
   Library,
+  FlaskConical,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -56,8 +58,11 @@ const CATEGORY_PARENT_ALIASES: Record<string, CanonicalCategoryName> = {
   "liver-health": "General Wellness",
   kidney: "General Wellness",
   "kidney-health": "General Wellness",
+  "liver-function": "General Wellness",
+  "kidney-function": "General Wellness",
   vitamins: "General Wellness",
   "vitamins-minerals": "General Wellness",
+  "vitamins-and-minerals": "General Wellness",
   allergy: "General Wellness",
   "allergy-testing": "General Wellness",
   gut: "General Wellness",
@@ -120,21 +125,37 @@ const categoryKey = (value: string): string =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+/**
+ * The menu entry a category sits under, for its colour and icon. Null when no
+ * menu entry holds it (sexual health, genetic testing, a value nobody knows):
+ * never a guess. This is not a test's category: a page words that with
+ * categoryLabel() in src/lib/category-label.ts.
+ */
 export const resolveCategoryMenuName = (
   category?: string | null,
-): CanonicalCategoryName => {
-  if (!category) return "General Wellness";
+): CanonicalCategoryName | null => {
+  if (!category) return null;
 
   const exact = Object.keys(CATEGORY_MENU_ICONS).find(
     (name) => categoryKey(name) === categoryKey(category),
   );
   if (exact) return exact;
 
-  return CATEGORY_PARENT_ALIASES[categoryKey(category)] ?? "General Wellness";
+  return ownEntry(CATEGORY_PARENT_ALIASES, categoryKey(category)) ?? null;
 };
 
-export const categoryMenuIconFor = (category?: string | null): MenuIconEntry =>
-  CATEGORY_MENU_ICONS[resolveCategoryMenuName(category)];
+/** The mark of a category no menu entry holds. */
+const NO_MENU_ENTRY: MenuIconEntry = {
+  Icon: FlaskConical,
+  color: MENU_TURQUOISE,
+};
+
+export const categoryMenuIconFor = (
+  category?: string | null,
+): MenuIconEntry => {
+  const name = resolveCategoryMenuName(category);
+  return name ? CATEGORY_MENU_ICONS[name] : NO_MENU_ENTRY;
+};
 
 /**
  * Text-safe (≥4.5:1 on white) variants for accents too light to use as text.

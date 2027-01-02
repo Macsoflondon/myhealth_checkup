@@ -1,78 +1,99 @@
 import {
-  CONTACT_FROM,
-  SUPPORT_INBOX,
-  escapeHtml,
-  type ContactInput,
-} from "./contact.shared";
+  BRAND_SENDER_NAME,
+  sendEmail,
+  SUPPORT_ADDRESS,
+  type OutboundEmail,
+  type SendOptions,
+  type SendResult,
+} from "../../../supabase/functions/_shared/email";
+import { escapeHtml, type ContactInput } from "./contact.shared";
 import { COMPANY_LINE } from "../../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 
-async function sendEmail(
-  apiKey: string,
-  payload: Record<string, unknown>,
-): Promise<void> {
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(
-      `Email delivery failed (${response.status}): ${detail.slice(0, 200)}`,
-    );
-  }
+export interface ContactOutcome {
+  /** The support mailbox's email was accepted. */
+  delivered: boolean;
+  /** So was the acknowledgement to the visitor. */
+  acknowledged: boolean;
+}
+
+/** One line: a line break in a name or subject must not reach a header. */
+const line = (value: string) => value.replace(/\s+/g, " ").trim();
+
+function supportEmail(data: ContactInput, reference: string): OutboundEmail {
+  const row = (label: string, value: string) =>
+    `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`;
+  return {
+    to: [SUPPORT_ADDRESS],
+    subject: `[${reference}] Contact form: ${line(data.subject)}`,
+    replyTo: data.email,
+    html: [
+      "<h2>New contact form message</h2>",
+      row("Reference", reference),
+      row("Received", new Date().toISOString()),
+      row("Name", line(`${data.firstName} ${data.lastName}`)),
+      row("Email", data.email),
+      ...(data.phone ? [row("Phone", data.phone)] : []),
+      row("Subject", line(data.subject)),
+      `<p style="white-space:pre-wrap">${escapeHtml(data.message)}</p>`,
+    ].join("\n"),
+  };
 }
 
 /**
- * Delivers the support notification and, when allowed, the acknowledgement.
- * The acknowledgement carries no text the visitor typed, because it is sent
- * from our address to whatever address the form was given.
+ * Carries no text the visitor typed, because it leaves from our address for
+ * whatever address the form was given.
+ */
+const acknowledgement = (to: string, reference: string): OutboundEmail => ({
+  to: [to],
+  subject: `We have your message (reference ${reference})`,
+  html: [
+    "<p>Hello,</p>",
+    `<p>Thank you for contacting YourHealth Checkup. Your reference is <strong>${reference}</strong>.</p>`,
+    `<p>We reply ${REPLY_TIME}. YourHealth Checkup compares tests. It does not provide medical care or clinical advice.</p>`,
+    `<p>${COMPANY_LINE}</p>`,
+  ].join("\n"),
+});
+
+/**
+ * Sends the message to the support mailbox, then the acknowledgement when it
+ * is allowed. Nothing is stored, so "delivered" is true only when the email
+ * service accepted the message. An acknowledgement that did not go never
+ * turns a message we hold into a failure.
  */
 export async function deliverContactMessage(
   apiKey: string,
   data: ContactInput,
   reference: string,
   acknowledge: boolean,
-): Promise<void> {
-  const fullName = `${data.firstName} ${data.lastName}`;
-
-  await sendEmail(apiKey, {
-    from: CONTACT_FROM,
-    to: [SUPPORT_INBOX],
-    reply_to: data.email,
-    subject: `[${reference}] Contact form: ${data.subject}`,
-    html: `
-      <h2>New contact form submission</h2>
-      <p><strong>Reference:</strong> ${reference}</p>
-      <p><strong>Received:</strong> ${new Date().toISOString()}</p>
-      <hr/>
-      <p><strong>Name:</strong> ${escapeHtml(fullName)}</p>
-      <p><strong>Email:</strong> ${escapeHtml(data.email)}</p>
-      ${data.phone ? `<p><strong>Phone:</strong> ${escapeHtml(data.phone)}</p>` : ""}
-      <p><strong>Subject:</strong> ${escapeHtml(data.subject)}</p>
-      <hr/>
-      <p style="white-space:pre-wrap">${escapeHtml(data.message)}</p>
-    `,
-  });
-
-  if (!acknowledge) return;
-
-  await sendEmail(apiKey, {
-    from: CONTACT_FROM,
-    to: [data.email],
-    subject: `We've received your message (ref ${reference})`,
-    html: `
-      <p>Hello,</p>
-      <p>Thank you for contacting YourHealth Checkup. Your reference is
-         <strong>${reference}</strong>.</p>
-      <p>We reply ${REPLY_TIME}. YourHealth Checkup is an
-         independent comparison platform and does not provide medical care or
-         clinical advice.</p>
-      <p>${COMPANY_LINE}</p>
-    `,
-  });
+  deps: Pick<SendOptions, "fetchFn" | "wait"> = {},
+): Promise<ContactOutcome> {
+  const options: SendOptions = {
+    apiKey,
+    from: SUPPORT_ADDRESS,
+    fromName: BRAND_SENDER_NAME,
+    ...deps,
+  };
+  const report = (what: string, { outcome, error }: SendResult) => {
+    if (outcome !== "sent")
+      console.error(`[contact] ${what} ${outcome}: ${error}`);
+  };
+  const email = supportEmail(data, reference);
+  let result = await sendEmail(email, options);
+  // The visitor's address must not decide whether support gets the message.
+  if (
+    result.outcome === "refused" &&
+    (result.status === 400 || result.status === 422)
+  )
+    result = await sendEmail({ ...email, replyTo: undefined }, options);
+  report("message", result);
+  if (result.outcome !== "sent")
+    return { delivered: false, acknowledged: false };
+  if (!acknowledge) return { delivered: true, acknowledged: false };
+  const reply = await sendEmail(
+    acknowledgement(data.email, reference),
+    options,
+  );
+  report("acknowledgement", reply);
+  return { delivered: true, acknowledged: reply.outcome === "sent" };
 }

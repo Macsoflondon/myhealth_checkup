@@ -5,27 +5,30 @@ const MensHealthPage = () => (
   <DbCategoryPage
     canonicalCategory="mens-health"
     seoTitle="Men's health tests | YourHealth Checkup"
-    seoDescription="Comprehensive men's health testing including testosterone, prostate PSA, erectile dysfunction, and complete male wellness screening."
+    seoDescription="Compare men's health tests from UK providers: testosterone, PSA, erectile dysfunction and wider health checks."
     seoKeywords="men's health tests, testosterone test, prostate PSA test, male hormones, erectile dysfunction test, well man test"
     canonicalUrl="https://myhealthcheckup.co.uk/tests/mens-health"
     headline="Men's health tests"
-    subtitle="Comprehensive male health screening including testosterone, prostate health, erectile dysfunction, and complete wellness testing tailored for men's unique health needs."
-    benefitsTitle="Why choose men's health testing?"
+    subtitle="Compare men's health tests from UK providers: testosterone, PSA, erectile dysfunction and wider health checks."
+    benefitsTitle="What men's health tests tell you"
     benefits={[
       {
         icon: Shield,
-        title: "Early detection",
-        description: "Identify health issues before symptoms develop",
+        title: "What they measure",
+        description:
+          "Testosterone, PSA, cholesterol and other markers, by test",
       },
       {
         icon: Activity,
-        title: "Optimise performance",
-        description: "Maximise energy, strength, and overall male vitality",
+        title: "Compare like for like",
+        description:
+          "See the price with its sample, the biomarkers and the result time",
       },
       {
         icon: Users,
-        title: "Preventive care",
-        description: "Take control of your health with proactive screening",
+        title: "After your result",
+        description:
+          "Take a result outside the range, or any symptom, to your GP",
       },
     ]}
     breadcrumbs={[{ label: "Home", href: "/" }, { label: "Men's Health" }]}

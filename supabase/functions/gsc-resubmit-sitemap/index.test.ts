@@ -22,6 +22,8 @@ const RESOURCE = {
 // The audit log keeps one database client, and with it the first fake fetch, so
 // what it writes is collected here for every call.
 const audit: string[] = [];
+/** Whether the limiter counts this network's refusal as its first in the hour. */
+let firstRefusal = true;
 
 async function submit(
   token: string,
@@ -30,9 +32,12 @@ async function submit(
     put?: () => Response;
     get?: () => Response;
     keys?: Record<string, string | null>;
+    /** This network's refusal was already logged in the last hour. */
+    alreadyRefused?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
+  firstRefusal = !options.alreadyRefused;
   const auditedBefore = audit.length;
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
@@ -58,6 +63,8 @@ async function submit(
       GOOGLE_SEARCH_CONSOLE_API_KEY: "b",
     },
     (url, method) => {
+      if (url.pathname.endsWith("/rpc/rate_limit_hit"))
+        return Response.json(firstRefusal);
       if (url.pathname.endsWith("/auth/v1/admin/users"))
         return Response.json({}, { status: 401 });
       if (url.hostname !== "connector-gateway.lovable.dev") return null;
@@ -109,6 +116,17 @@ Deno.test("nobody else may, and the refusal is logged", async () => {
     );
   }
 });
+
+Deno.test(
+  "a second refusal in the hour is answered and not logged",
+  async () => {
+    const result = await submit("", { alreadyRefused: true });
+    assertEquals([result.status, result.audited], [401, []]);
+    // An accepted call is always logged.
+    const accepted = await submit(SERVICE_KEY, { alreadyRefused: true });
+    assertEquals([accepted.status, accepted.audited], [200, ["allowed"]]);
+  },
+);
 
 Deno.test(
   "a refusal by Google is an error with Google's own sentence",

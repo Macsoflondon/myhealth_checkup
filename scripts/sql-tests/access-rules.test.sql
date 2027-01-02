@@ -1,4 +1,5 @@
--- Stand-ins plus scenario checks for docs/access-rules-review-2026-12-28.sql.
+-- Stand-ins plus scenario checks for docs/access-rules-review-2026-12-28.sql,
+-- and for migration 20270102174310, which changes has_role() once more.
 -- Run through run-access-rules.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -76,6 +77,11 @@ create event trigger biomarker_ddl_guard_end on ddl_command_end execute function
 create event trigger biomarker_ddl_guard_drop on sql_drop execute function public.biomarker_ddl_guard();
 
 \i docs/access-rules-review-2026-12-28.sql
+-- Twice, to prove it re-runs cleanly. Every check below runs on its has_role().
+\set file `ls supabase/migrations/*_has_role_answers_for_the_caller.sql`
+\i :file
+\set file `ls supabase/migrations/*_has_role_answers_for_the_caller.sql`
+\i :file
 
 create function public.counts() returns text language sql as $$
   select concat_ws(',', (select count(*) from provider_tests), (select count(*) from biomarker_hub),
@@ -123,4 +129,42 @@ reset role;
 update user_profiles set account_status = 'active' where first_name = 'A';
 set role authenticated;
 select check_is(has_role(auth.uid(), 'admin'), 'reinstated admin regains the role');
+
+-- A signed-in caller is answered about their own account only (20270102174310).
+reset role;
+insert into user_roles values ('00000000-0000-0000-0000-00000000000b', 'user'),
+  ('00000000-0000-0000-0000-00000000000c', 'admin'), ('00000000-0000-0000-0000-00000000000c', 'moderator');
+set role authenticated;
+select sign_in('a', 'aal2');
+select check_is(has_role(auth.uid(), 'admin'), 'an admin with two-step sign-in is still an admin');
+select check_is(not has_role('00000000-0000-0000-0000-00000000000c', 'admin'),
+  'an admin cannot ask whether another account is an admin');
+select check_is(not has_role('00000000-0000-0000-0000-00000000000c', 'moderator')
+  and not has_role('00000000-0000-0000-0000-00000000000b', 'user'), 'nor which other roles another account holds');
+select sign_in('b', 'aal2');
+select check_is(has_role(auth.uid(), 'user') and not has_role(auth.uid(), 'admin'), 'a member is answered about their own roles');
+select check_is(not has_role('00000000-0000-0000-0000-00000000000a', 'admin')
+  and not has_role('00000000-0000-0000-0000-00000000000c', 'moderator'), 'a member cannot ask about another account');
+select check_is(not has_role(null, 'admin') and not has_role(null, 'user'), 'a question about no account is answered no');
+select sign_in('c', 'aal1');
+select check_is(has_role(auth.uid(), 'moderator') and not has_role(auth.uid(), 'admin'),
+  'a role other than admin needs no two-step session, as before');
+-- No signed-in user: a server function or a database session. Unchanged.
+reset role;
+select set_config('request.jwt.claims', '', false);
+select check_is(has_role('00000000-0000-0000-0000-00000000000b', 'user')
+  and has_role('00000000-0000-0000-0000-00000000000c', 'moderator'),
+  'with no signed-in user a role is still answered for any account');
+select check_is(not has_role('00000000-0000-0000-0000-00000000000a', 'admin'),
+  'and admin is still answered no, because there is no two-step session');
+-- This database lets a visitor reach the private schema, which production
+-- does not: the function itself must answer no.
+select set_config('request.jwt.claims', '{"role":"anon"}', false);
+set role anon;
+select check_is(not has_role('00000000-0000-0000-0000-00000000000b', 'user')
+  and not has_role('00000000-0000-0000-0000-00000000000c', 'moderator')
+  and not has_role('00000000-0000-0000-0000-00000000000a', 'admin'), 'a visitor is answered no about any account');
+reset role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', false);
+select check_is(has_role('00000000-0000-0000-0000-00000000000b', 'user'), 'a server function is still answered for any account');
 \echo ALL PASSED

@@ -1,5 +1,5 @@
 // A small stand-in for the project's REST and storage endpoints, so a sync's
-// whole entry point can run in a test: reads honour eq, gte and in filters, writes
+// whole entry point can run in a test: reads honour eq, neq, gte and in filters, writes
 // change the rows and are recorded.
 
 export type FakeRow = Record<string, unknown>;
@@ -37,6 +37,7 @@ function matches(row: FakeRow, params: URLSearchParams): boolean {
       condition.slice(condition.indexOf(".") + 1),
     ];
     if (operator === "eq" && value !== operand) return false;
+    if (operator === "neq" && value === operand) return false;
     // Dates only, which sort as text.
     if (operator === "gte" && value < operand) return false;
     if (operator === "in") {
@@ -57,6 +58,10 @@ export function fakeDatabase(
     failing?: string[];
     /** Called on insert: return false to act like the exclusion trigger. */
     accept?: (table: string, row: FakeRow) => boolean;
+    /** Called on update: the database's error code for a change it refuses. */
+    refuse?: (table: string, patch: FakeRow) => string | null;
+    /** An admin has frozen the price syncs. */
+    frozen?: boolean;
   } = {},
 ): FakeDatabase {
   let created = 0;
@@ -70,6 +75,8 @@ export function fakeDatabase(
       const path = url.pathname;
       if (path.endsWith("/rpc/mhc_sync_secret"))
         return Response.json(SYNC_SECRET);
+      if (path.endsWith("/rpc/price_syncs_frozen"))
+        return Response.json(options.frozen ?? false);
       if (path.includes("/rpc/")) return Response.json(null);
       if (path.includes("/storage/v1/object/")) {
         await request.arrayBuffer();
@@ -109,8 +116,26 @@ export function fakeDatabase(
       if (request.method === "POST") {
         const added: FakeRow[] = [];
         for (const body of bodies) {
-          database.writes.push({ table, method: "POST", body, ids: [] });
+          // The call log is written after the answer: not a write of the work.
+          // Its rows are in tables["edge_function_logs"].
+          if (table !== "edge_function_logs")
+            database.writes.push({ table, method: "POST", body, ids: [] });
           if (options.accept && !options.accept(table, body)) continue;
+          // An upsert sets every column the request names, and to null where
+          // this row does not state it, as the real endpoint does.
+          const keys = url.searchParams.get("on_conflict")?.split(",");
+          const held = keys
+            ? rows.find((row) => keys.every((key) => row[key] === body[key]))
+            : undefined;
+          if (held) {
+            const named = url.searchParams.get("columns")?.split(",");
+            for (const column of named ?? Object.keys(body)) {
+              const name = column.replace(/^"|"$/g, "");
+              held[name] = body[name] ?? null;
+            }
+            added.push(held);
+            continue;
+          }
           created++;
           const row = {
             id: `00000000-0000-4000-8000-${String(created).padStart(12, "0")}`,
@@ -122,6 +147,9 @@ export function fakeDatabase(
         return give(added);
       }
       const [patch] = bodies;
+      const code = options.refuse?.(table, patch ?? {});
+      if (code)
+        return Response.json({ code, message: "refused" }, { status: 409 });
       const changed = rows.filter((row) => matches(row, url.searchParams));
       for (const row of changed) Object.assign(row, patch);
       database.writes.push({

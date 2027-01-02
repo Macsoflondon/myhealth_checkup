@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import {
   prefetchPublicListing,
   listingSubcategory,
@@ -7,10 +7,8 @@ import {
   CatalogueRouteError,
   CatalogueRouteNotFound,
 } from "@/components/common/catalogue-route-status";
-import { buildRouteHead, notFoundHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const CategoryLandingPage = lazy(() => import("@/pages/CategoryLandingPage"));
+import { buildCollectionHead, notFoundHead } from "@/lib/seo/route-head";
+import CategoryLandingPage from "@/pages/CategoryLandingPage";
 
 // Sentence case: capitalise only the first word of the slug.
 const toLabel = (slug: string): string => {
@@ -30,19 +28,23 @@ export const Route = createFileRoute("/tests/$category")({
       ]);
     const content = getCategoryContent(params.category);
     if (!content) throw notFound();
+    // An alias such as /tests/men or /tests/cardiac, and /tests/heart-health
+    // beside the /tests/heart page, moves to the category's one address.
+    const canonicalPath = categoryCanonicalPath(content.slug);
+    if (location.pathname.replace(/\/+$/, "") !== canonicalPath)
+      throw redirect({
+        to: canonicalPath,
+        search: true,
+        statusCode: 301,
+        replace: true,
+      });
     await prefetchPublicListing(
       context.queryClient,
       location.pathname,
       deps.subcategory,
       content.slug,
     );
-    // Aliases such as /tests/men or /tests/cardiac, and /tests/heart-health
-    // beside the /tests/heart page, render a category that lives at another
-    // address. They name that address as canonical so one page is indexed.
-    return {
-      slug: content.slug,
-      canonicalPath: categoryCanonicalPath(content.slug),
-    };
+    return { slug: content.slug, canonicalPath };
   },
   errorComponent: CatalogueRouteError,
   notFoundComponent: CatalogueRouteNotFound,
@@ -50,7 +52,7 @@ export const Route = createFileRoute("/tests/$category")({
   head: ({ loaderData }) => {
     if (!loaderData) return notFoundHead();
     const label = toLabel(loaderData.slug);
-    return buildRouteHead({
+    return buildCollectionHead({
       title: `${label} blood tests compared | YourHealth Checkup`,
       description: `Compare ${label.toLowerCase()} blood tests from UK providers: biomarkers included, sample methods, turnaround times and prices in GBP.`,
       path: loaderData.canonicalPath,

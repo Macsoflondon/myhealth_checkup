@@ -6,9 +6,13 @@ on:
   pull_request:
     paths:
       - "supabase/migrations/**"
+      - "scripts/checks.sh"
       - "scripts/check-migration-parity.mjs"
       - "scripts/check-remote-migration-parity.mjs"
       - "scripts/lib/migration-parity-core.mjs"
+      - "scripts/check-types-match-live.mjs"
+      - "scripts/lib/schema-types.mjs"
+      - "scripts/lib/read-database.mjs"
       - ".github/workflows/migration-parity.yml"
   # Historical drift can be introduced by applying a migration through the
   # Lovable/Supabase tooling without committing a file. That touches no path and
@@ -26,35 +30,61 @@ jobs:
     # On main the remote check waits up to 15 minutes for Supabase to apply.
     timeout-minutes: 25
     env:
-      # Job-level env: `secrets` is not available to step-level `if` expressions,
-      # so the previous `if: ${{ secrets.SUPABASE_DB_URL != '' }}` guard could
-      # never evaluate truthy and the remote half silently never ran.
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      # `secrets` is not available to a step's `if`, so the job says whether the
+      # address is set. The address itself goes to the two steps that connect.
+      # Packages are installed after them: a package can change what a later
+      # step of its job runs.
+      HAS_DB_URL: ${{ secrets.SUPABASE_DB_URL != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: "20" }
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: "1.4.4" }
+        with: { node-version: "22" }
 
       - name: Local filesystem parity
-        run: node scripts/check-migration-parity.mjs
-
-      - name: Self-test the comparison logic against fixtures
-        run: |
-          bun install --frozen-lockfile
-          npx vitest run src/lib/ci/__tests__/migration-parity.test.ts
+        run: bash scripts/checks.sh migrations
 
       - name: Install psql
-        if: ${{ env.SUPABASE_DB_URL != '' }}
+        if: ${{ env.HAS_DB_URL == 'true' }}
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
       - name: Remote parity (repo ↔ supabase_migrations.schema_migrations)
-        if: ${{ env.SUPABASE_DB_URL != '' }}
+        if: ${{ env.HAS_DB_URL == 'true' }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: node scripts/check-remote-migration-parity.mjs
 
-      - name: Warn when the remote check could not run
-        if: ${{ env.SUPABASE_DB_URL == '' }}
+      # The code guards trust the generated types, so the types are held to the
+      # database: each day, and on main once the step above has seen every
+      # migration applied. A pull request's own columns are not there yet.
+      - name: Generated types match the database
+        if: ${{ env.HAS_DB_URL == 'true' && github.event_name != 'pull_request' }}
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/check-types-match-live.mjs
+
+      # GitHub withholds secrets from Dependabot and from forks, so there a
+      # warning is all that can be said. Anywhere else a missing address means
+      # that nothing was checked, which is a failure and not a pass.
+      - name: Say so when the remote check could not run
+        if: ${{ env.HAS_DB_URL != 'true' }}
+        env:
+          SECRETS_WITHHELD: ${{ github.event_name == 'pull_request' && (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) }}
         run: |
-          echo "::warning::SUPABASE_DB_URL is not configured — remote migration parity was NOT verified."
-          echo "Set the repository secret to enable it. See docs/MIGRATION_RECONCILIATION.md."
+          if [ "$SECRETS_WITHHELD" = "true" ]; then
+            echo "::warning::GitHub withholds secrets from this pull request, so remote migration parity was not checked. It runs on main."
+            exit 0
+          fi
+          echo "::error::Repository secret SUPABASE_DB_URL is not set, so remote migration parity was not checked. See docs/MIGRATION_RECONCILIATION.md."
+          exit 1
+
+      # Another owner's action can change what a later step runs, as a package
+      # can, so this one too comes after the steps that hold the address.
+      - uses: oven-sh/setup-bun@v2
+        if: ${{ !cancelled() }}
+        with: { bun-version: "1.4.4" }
+
+      - name: Self-test the comparison logic against fixtures
+        if: ${{ !cancelled() }}
+        run: |
+          bun install --frozen-lockfile
+          npx vitest run src/lib/ci/__tests__/migration-parity.test.ts

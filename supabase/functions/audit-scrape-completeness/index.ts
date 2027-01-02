@@ -1,8 +1,9 @@
-// Retired 2026-12-31. It was meant to report each provider's data gaps daily.
-// No schedule, page or function called it, and it called a database
-// function that does not exist. Platform health and the system health check
-// report sync gaps.
-// It answers 410, calls no AI service and reads or writes nothing.
+// Retired 2026-12-30. This function counted listed tests with gaps and wrote
+// an alert for each provider on every call. No cron job, screen or database
+// function called it, it never wrote an alert, and it relied on a database
+// function that does not exist (audit_backstop_data_status). The nightly check
+// is scraper-health-check, and Biomarker validation lists the gaps.
+// It answers 410 and reads and writes nothing.
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -15,7 +16,8 @@ Deno.serve((req) => {
     return new Response("ok", { headers: corsHeaders });
   return new Response(
     JSON.stringify({
-      error: "Retired 2026-12-31. Platform health reports sync gaps now.",
+      error:
+        "Retired 2026-12-30. The nightly test count check is scraper-health-check.",
     }),
     {
       status: 410,

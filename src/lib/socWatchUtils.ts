@@ -64,6 +64,17 @@ export function maskSensitiveIdentifier(
   return `${trimmed.slice(0, 6)}…${trimmed.slice(-4)}`;
 }
 
+/**
+ * What the network column of a log holds, in an admin's words. The refused
+ * call log keeps a keyed hash of the caller's network, not an address: its
+ * first twelve characters tell two networks apart, and are what SOC watch
+ * and the alert emails use too. Other logs still hold an address.
+ */
+export function networkLabel(value: string | null | undefined): string {
+  if (!value) return "–";
+  return /^[0-9a-f]{64}$/.test(value) ? `Network ${value.slice(0, 12)}` : value;
+}
+
 export function humaniseToken(value: string | null | undefined): string {
   if (!value) return "—";
   return value

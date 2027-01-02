@@ -9,6 +9,9 @@ import {
   decodeEntities,
   decodeProviderText,
   htmlToText,
+  JSON_LD_SCRIPT,
+  NG_STATE_SCRIPT,
+  scriptBodies,
   stripTags,
 } from "./html.ts";
 
@@ -90,4 +93,43 @@ Deno.test("decodeProviderText never turns encoded markup into markup", () => {
     decodeProviderText("&amp;lt;script&amp;gt; and &amp;#60;b&amp;#62;"),
     "&lt;script&gt; and &#60;b&#62;",
   );
+});
+
+const JSON_LD = '<script type="application/ld+json">';
+
+Deno.test("scriptBodies ends a script where a browser does", () => {
+  for (const end of [
+    "</script>",
+    "</script >",
+    "</script\t\n bar>",
+    "</SCRIPT>",
+    "</script/>",
+  ])
+    assertEquals(
+      scriptBodies(`${JSON_LD}{"a":1}${end}<p>x</p>`, JSON_LD_SCRIPT),
+      ['{"a":1}'],
+      end,
+    );
+  assertEquals(
+    scriptBodies(`${JSON_LD}a</scripty>b</script>`, JSON_LD_SCRIPT),
+    ["a</scripty>b"],
+  );
+});
+
+Deno.test("scriptBodies reads only the scripts asked for, in order", () => {
+  const page =
+    `<script>one()</script >${JSON_LD}1</script\n>` +
+    `<scripted type="application/ld+json">no</scripted>` +
+    `<SCRIPT data-note="a > b" type='application/ld+json' class="x">2</SCRIPT>` +
+    `<script type=application/ld+json>3</script>` +
+    `<script data-type="application/ld+json">no</script>` +
+    `<script id="ng-state" type="application/json">{}</script >`;
+  assertEquals(scriptBodies(page, JSON_LD_SCRIPT), ["1", "2", "3"]);
+  assertEquals(scriptBodies(page, NG_STATE_SCRIPT), ["{}"]);
+});
+
+Deno.test("scriptBodies leaves out a script that was cut off", () => {
+  assertEquals(scriptBodies("", JSON_LD_SCRIPT), []);
+  assertEquals(scriptBodies(`${JSON_LD}{"a":`, JSON_LD_SCRIPT), []);
+  assertEquals(scriptBodies("<script", JSON_LD_SCRIPT), []);
 });

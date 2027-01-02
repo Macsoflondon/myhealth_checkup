@@ -1,24 +1,25 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
 // Manual runs of the live mhc-* price sync (migration 20261018130000). The
 // RPCs check admin + MFA themselves and queue the same requests pg_cron
 // sends; the browser never handles the sync secret.
-
-// Not in the generated types until the migration is applied.
-const db = supabase as unknown as SupabaseClient;
 
 interface PriceSyncCycle {
   status: string;
   started_at: string;
   finished_at: string | null;
   tests_seen: number;
+  /** Rows written, changed or not. Lola Health counts changed rows only. */
   tests_updated: number;
   tests_new: number;
   tests_deactivated: number;
   errors: number;
   runs: number;
+  /** Listed prices that moved in this sync. Absent until migration 20270102174331 has run. */
+  prices_changed?: number;
+  /** What went wrong, the gravest first. Absent until the same migration has run. */
+  problem?: string | null;
 }
 
 export interface PriceSyncStatusRow {
@@ -45,18 +46,18 @@ export interface PriceSyncRequestResult {
 }
 
 export async function fetchPriceSyncStatus(): Promise<PriceSyncStatusRow[]> {
-  const { data, error } = await db.rpc("admin_price_sync_status");
+  const { data, error } = await supabase.rpc("admin_price_sync_status");
   if (error) throw toReadError(error);
-  return (data ?? []) as PriceSyncStatusRow[];
+  return (data ?? []) as unknown as PriceSyncStatusRow[];
 }
 
 /** Queues one provider's sync, or every provider's when `providerId` is omitted. */
 export async function requestPriceSync(
   providerId?: string,
 ): Promise<PriceSyncRequestResult> {
-  const { data, error } = await db.rpc("admin_request_price_sync", {
-    p_provider: providerId ?? null,
+  const { data, error } = await supabase.rpc("admin_request_price_sync", {
+    ...(providerId ? { p_provider: providerId } : {}),
   });
-  if (error) throw new Error(error.message);
-  return data as PriceSyncRequestResult;
+  if (error) throw toWriteError(error);
+  return data as unknown as PriceSyncRequestResult;
 }

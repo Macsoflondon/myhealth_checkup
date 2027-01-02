@@ -31,7 +31,8 @@ export function categoryTestsQueryOptions(
     queryFn: (): Promise<CategoryTestItem[]> =>
       publicCatalogueRead(
         JSON.stringify([
-          "category-routes",
+          // The number goes up when the shape of a card changes.
+          "category-routes-2",
           canonicalCategory,
           sub?.slug ?? null,
           ROOT_CATEGORY_ALIASES[canonicalCategory] ?? null,
@@ -102,8 +103,6 @@ export function categoryTestsQueryOptions(
             .map((row) => ({
               ...row,
               is_addon: row.is_addon || evidence[row.id]?.isAddon || false,
-              biomarker_count:
-                evidence[row.id]?.biomarkerCount ?? row.biomarker_count,
             }));
           return mergeActiveRows(
             matched,

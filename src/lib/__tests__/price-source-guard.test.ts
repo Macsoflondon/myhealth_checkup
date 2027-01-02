@@ -26,6 +26,13 @@ function files(dir: string): string[] {
   });
 }
 
+/** What stands between two amounts that are added: "?? 0", brackets, "row.". */
+const ADDED = "[\\s)?0]{0,8}\\+\\s*\\(?(?:Number\\()?\\(?(?:\\w+\\??\\.)?";
+const FEE = "(?:clinic|collection|phlebotomy|review|clinical_?review)_?fee";
+const FEE_ADDED = new RegExp(
+  `price${ADDED}${FEE}|${FEE}${ADDED}\\w*price`,
+  "i",
+);
 const FORBIDDEN: Array<[string, RegExp]> = [
   [
     "raw route cost",
@@ -37,13 +44,22 @@ const FORBIDDEN: Array<[string, RegExp]> = [
     "second price column",
     /\bbase_price\b/,
   ],
-  [
-    "clinic fee arithmetic",
-    /price\s*\+\s*(clinicFee|clinic_fee)|(clinicFee|clinic_fee)\s*\+\s*\w*price/i,
-  ],
+  ["fee arithmetic", FEE_ADDED],
 ];
 
 describe("price source guard", () => {
+  it("knows a fee added to a price, by either name and in either order", () => {
+    for (const sum of [
+      "price + clinicFee",
+      "test.price + test.collection_fee",
+      "(row.price ?? 0) + (row.collection_fee ?? 0)",
+      "clinical_review_fee + base.price",
+      "Number(price) + Number(collectionFee)",
+    ])
+      expect(FEE_ADDED.test(sum), sum).toBe(true);
+    expect(FEE_ADDED.test("price, collection_fee")).toBe(false);
+  });
+
   it("no raw route costs, second price column or clinic fee arithmetic outside the two helpers", () => {
     const hits: string[] = [];
     for (const f of files(ROOT)) {
@@ -82,16 +98,36 @@ describe("price source guard", () => {
     "lib/os/format.ts": "dashboard revenue",
     "components/compare/GroupedTestsTable.tsx":
       "price range of a group of headline prices",
-    "components/compare/ProviderComparisonTable.tsx":
-      "the test price column, beside the price by route",
     "components/templates/ProviderTestDetailTemplate.tsx":
       "the test price before and after a discount, and the review fee",
     "components/providers/ProviderRatingBadge.tsx": "a rating, not a price",
     "components/ai/RecommendationEngine.tsx": "lowest headline price",
+    "services/educational-test-catalogue.ts":
+      "the test price, which the guide labels as such",
     "components/dashboard/TestResultUploader.tsx": "a file size",
     "pages/ProviderComparisonPage.tsx":
       "range and average, labelled as each test with its cheapest collection",
   };
+
+  // `£${price}`, £{price}, a pound sign joined to a value or in a tag of its
+  // own, and the browser's own money format.
+  const printsAnAmount = (src: string): boolean =>
+    /(?:£|&pound;|\\u00a3)(?:\$\{|\{|<)|["'`]£["'`] ?\+/.test(src) ||
+    /\bprice\w*\.toFixed\(/.test(src) ||
+    /\bcurrency:\s*["']GBP["']/.test(src);
+
+  it("knows an amount however it is printed", () => {
+    for (const src of [
+      "`£${price}`",
+      "<b>£{price}</b>",
+      "<b>£<span>{price}</span></b>",
+      "&pound;{price}",
+      "price.toFixed(2)",
+      'new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" })',
+    ])
+      expect(printsAnAmount(src), src).toBe(true);
+    expect(printsAnAmount("priceHeadline(test).text")).toBe(false);
+  });
 
   it("no other file prints a price without its collection route", () => {
     const hits = files(ROOT)
@@ -102,8 +138,7 @@ describe("price source guard", () => {
           !/^(components\/(control|admin)|pages\/Admin|lib\/(admin|mcp|testFinder)|data\/)/.test(
             rel,
           ) &&
-          // `£${price}`, £{price} or a pound sign joined to a value.
-          (/£\$\{|£\{|"£" ?\+/.test(src) || /\bprice\w*\.toFixed\(/.test(src)),
+          printsAnAmount(src),
       )
       .map(([rel]) => rel);
     expect(hits).toEqual([]);
@@ -113,7 +148,8 @@ describe("price source guard", () => {
     const stale = Object.keys(OWN_AMOUNTS).filter((rel) => {
       const path = join(ROOT, rel);
       return (
-        !existsSync(path) || !/£|toFixed\(/.test(readFileSync(path, "utf8"))
+        !existsSync(path) ||
+        !/£|toFixed\(|"GBP"/.test(readFileSync(path, "utf8"))
       );
     });
     expect(stale).toEqual([]);

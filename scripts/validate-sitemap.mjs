@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Sitemap validator — fails CI/build if any public static route is missing from public/sitemap.xml.
+ * Sitemap validator — fails CI/build if any public static route is missing from the sitemap.
  *
  * Reads every route file under src/routes (TanStack file routes, each with
  * createFileRoute("/path")), leaves out private and dynamic paths, server
  * routes, redirects and pages marked indexable: false, and requires the rest
- * to be a <loc> in public/sitemap.xml.
+ * to be a <loc> in .cache/sitemap.xml, which scripts/generate-sitemap.ts writes
+ * from the same list the site serves.
  *
  * Until 30/12/2026 it looked for the old <Route path="..."> syntax, found no
  * route at all and passed with "covers all 0 public static routes".
@@ -17,26 +18,22 @@ import { resolve, join } from "node:path";
 
 const ROOT = resolve(process.cwd());
 const ROUTES_DIR = join(ROOT, "src", "routes");
-const SITEMAP_PATH = join(ROOT, "public", "sitemap.xml");
+const SITEMAP_PATH = join(ROOT, ".cache", "sitemap.xml");
 const BASE_URL = "https://myhealthcheckup.co.uk";
 
-// Mirror scripts/generate-sitemap.ts PRIVATE_PREFIXES.
+// Pages the sitemap leaves out: PRIVATE_PREFIXES in the list the site serves.
+const SITEMAP_SOURCE = join(ROOT, "src", "lib", "seo", "sitemap.ts");
 const PRIVATE_PREFIXES = [
-  "/admin",
-  "/auth",
-  "/reset-password",
-  "/dashboard",
-  "/health-dashboard",
-  "/client-portal",
-  "/portal",
-  "/notifications",
-  "/notification-history",
-  "/feedback",
-  "/typography-showcase",
-  "/control",
-  "/.lovable",
-  "/hidden-gap-detector",
-];
+  ...(
+    /PRIVATE_PREFIXES[^=]*=\s*\[([^\]]*)\]/.exec(
+      readFileSync(SITEMAP_SOURCE, "utf8"),
+    )?.[1] ?? ""
+  ).matchAll(/"([^"]+)"/g),
+].map((match) => match[1]);
+if (PRIVATE_PREFIXES.length === 0) {
+  console.error(`\n✗ No PRIVATE_PREFIXES were found in ${SITEMAP_SOURCE}.`);
+  process.exit(1);
+}
 
 // Static routes intentionally excluded from the sitemap (redirect shells, wildcards).
 const EXPLICIT_EXCLUDES = new Set([
@@ -177,7 +174,7 @@ if (failed) {
     `\nRoutes checked: ${publicStaticRoutes.length} · sitemap <loc>s: ${sitemapPaths.size} · missing: ${missing.length}`,
   );
   console.error(
-    "Add the missing paths to scripts/generate-sitemap.ts (rawEntries) and rerun `npm run prebuild`.\n",
+    "Add the missing paths to listedPages in src/lib/seo/sitemap.ts and rerun `npm run sitemap`.\n",
   );
   process.exit(1);
 }

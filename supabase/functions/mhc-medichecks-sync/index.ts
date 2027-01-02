@@ -15,12 +15,19 @@
 // is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { STORES } from "../_shared/scrape/store-products.ts";
 import { runStoreSync } from "../_shared/scrape/store-sync.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 const FUNCTION_NAME = "mhc-medichecks-sync";
 const PROVIDER = "medichecks";
+/**
+ * The last page a scheduled job reads, and the database copies: see
+ * mhc_shopify_feed_urls(). src/lib/ci/__tests__/price-sync-rules.test.ts
+ * holds the three together.
+ */
+const LAST_PAGE = 3;
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
@@ -36,7 +43,8 @@ Deno.serve(
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const auth = await checkMhcSyncSecret(req, db, FUNCTION_NAME);
-    if (!auth.ok) return json({ error: "unauthorised" }, 401);
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
     const page = Number(params.get("page") ?? "1");
     const store = STORES[PROVIDER];
     if (!store || !Number.isSafeInteger(page) || page < 1)
@@ -46,9 +54,9 @@ Deno.serve(
       providerId: PROVIDER,
       store,
       functionName: FUNCTION_NAME,
-      userAgent:
-        "myhealthcheckup-comparison-bot/1.0 (+https://myhealthcheckup.co.uk)",
+      userAgent: SYNC_USER_AGENT,
       page,
+      lastPage: LAST_PAGE,
       // ?dry=1 writes nothing and returns what a run would do.
       dry: params.get("dry") === "1",
     });

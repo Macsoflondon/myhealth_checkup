@@ -22,8 +22,8 @@ const socPlaybooks: Record<string, SocPlaybook> = {
     steps: [
       "Confirm the caller is not a legitimate admin whose token expired.",
       "Check the function referenced — a spike on a single function usually means a client bug or automated probe.",
-      "If the caller_id is a UUID, look up the user in role_audit_log to check recent role changes.",
-      "If the ip_address is external and volume is high, add a Cloudflare rule or WAF block outside this app.",
+      "If the caller has an account, open the Audit console and look for recent changes to their role.",
+      "An entity that starts with network: is a keyed reference, not an address. To block the caller, find its address in the Supabase edge logs for the same minute and add a Cloudflare rule.",
       "Resolve the incident with a note describing the caller, likely intent, and any external action taken.",
     ],
     actions: [],
@@ -32,17 +32,17 @@ const socPlaybooks: Record<string, SocPlaybook> = {
     source: "scraper-alert",
     title: "Scraper alert playbook",
     steps: [
-      "Open Crux Control > Scrapers (/control/scrapers) and check the provider's last successful run.",
-      "Look at the alert_type — count regressions usually indicate a template change on the provider site.",
-      "Trigger a manual re-scrape if the change is transient; open a ticket to update selectors if not.",
-      "Use the action below to acknowledge every open alert for this (provider, alert_type) pair in one go.",
+      "Open Price sync and scrapers and check the provider's last successful run.",
+      "Read what kind of alert it is. A fall in the number of tests usually means the provider changed its site.",
+      "Start a price sync by hand if the fault has passed. If not, the code that reads the provider's pages needs a change.",
+      "Use the action below to acknowledge every open alert of this kind for this provider.",
     ],
     actions: [
       {
         key: "acknowledge_scraper_alerts_for_entity",
         label: "Acknowledge all matching scraper alerts",
         description:
-          "Sets acknowledged=true on every scraper_alerts row for this provider + alert_type.",
+          "Marks every open alert of this kind for this provider as acknowledged. You can undo it.",
       },
       {
         key: "reverse_acknowledge_scraper_alerts_for_entity",
@@ -57,8 +57,8 @@ const socPlaybooks: Record<string, SocPlaybook> = {
     source: "operational-alert",
     title: "Operational alert playbook",
     steps: [
-      "Check the source module in the alert entity (e.g. 'ingest:provider:foo').",
-      "Look at operational_alerts.occurrence_count — small counts are often self-healing; large counts warrant investigation.",
+      "Check which part of the platform raised the alert. The incident names it.",
+      "Check how many times it happened. A few often clear by themselves. Many need a closer look.",
       "If the underlying issue is fixed, mark all matching alerts resolved with the action below.",
     ],
     actions: [
@@ -66,7 +66,7 @@ const socPlaybooks: Record<string, SocPlaybook> = {
         key: "resolve_operational_alerts_for_entity",
         label: "Resolve all matching operational alerts",
         description:
-          "Sets is_resolved=true on every operational_alerts row for this (source, entity_type, entity_name).",
+          "Marks every open alert about this same thing as resolved. You can undo it.",
       },
       {
         key: "reverse_resolve_operational_alerts_for_entity",
@@ -81,7 +81,7 @@ const socPlaybooks: Record<string, SocPlaybook> = {
     source: "edge-function",
     title: "Edge function failure playbook",
     steps: [
-      "Open the Supabase Edge Functions logs for this function (link on the ops dashboard).",
+      "Open System logs, or this function's log in Supabase, and find the failed calls.",
       "Look for a stack trace or 5xx response body — most failures cluster around a single cause.",
       "If it's a deploy regression, roll back the function; if it's a downstream dependency, mitigate at that layer.",
       "Resolve with a link to the fix commit or a note describing the mitigation.",
@@ -92,7 +92,7 @@ const socPlaybooks: Record<string, SocPlaybook> = {
     source: "cron",
     title: "Cron failure playbook",
     steps: [
-      "Open cron_run_log for this job on the ops dashboard.",
+      "Open the Automation centre and read this job's last runs.",
       "Repeated failures on a single job usually mean the target function or SQL changed shape.",
       "Manually run the underlying function once to confirm the fix, then resolve.",
     ],
@@ -102,7 +102,7 @@ const socPlaybooks: Record<string, SocPlaybook> = {
     source: "csp",
     title: "CSP violation playbook",
     steps: [
-      "Group by violated_directive — a burst on one directive is usually a script/asset URL change.",
+      "See which rule of the page security policy was broken. Many reports on one rule usually mean a script or a picture moved to another address.",
       "Compare against the current CSP header baseline in the security memory.",
       "Either whitelist the legitimate origin in CSP, or remove the offending third-party asset.",
       "Resolve with the diff to the CSP header if changed.",
@@ -127,11 +127,17 @@ export function playbookForSource(source: string): SocPlaybook {
       source,
       title: "Generic incident playbook",
       steps: [
-        "Inspect the sample signal IDs and the entity value.",
-        "Check the corresponding source table for recent activity.",
+        "Read what the incident is about and the signals behind it.",
+        "Look for other recent signals from the same source.",
         "Resolve with a note describing the root cause and any mitigation.",
       ],
       actions: [],
     }
   );
 }
+
+/** The words of an action kept in an incident's history, or null. */
+export const playbookActionLabel = (key: string): string | null =>
+  Object.values(socPlaybooks)
+    .flatMap((playbook) => playbook.actions)
+    .find((action) => action.key === key)?.label ?? null;

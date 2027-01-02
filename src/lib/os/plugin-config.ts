@@ -213,7 +213,15 @@ export function formToConfig(
     const text = values[field.key] ?? "";
     let parsed: unknown;
     if (field.type === "list") {
-      parsed = parseList(text);
+      const items = parseList(text);
+      const problem = items
+        .map((item) => field.checkItem?.(item) ?? null)
+        .find((p) => p !== null);
+      if (problem) {
+        errors[field.key] = problem;
+        continue;
+      }
+      parsed = items;
     } else if (field.type === "map") {
       const result = parseMap(text);
       if (!result.ok) {
@@ -396,11 +404,6 @@ export const TRIGGER_LABEL: Record<PluginSyncLogRow["trigger"], string> = {
   manual: "Manual",
   test: "Connection test",
 };
-
-/** A thrown value as one line of text for a toast or an inline note. */
-export function errorText(e: unknown): string {
-  return e instanceof Error && e.message ? e.message : "Something went wrong.";
-}
 
 /** "3 synced, 4 skipped, 1 failed" (zero counts left out). */
 export function summariseSync(

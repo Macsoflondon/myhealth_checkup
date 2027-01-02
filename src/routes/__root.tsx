@@ -27,24 +27,23 @@ import { AuthProvider } from "@/context/AuthContext";
 import { SessionSecurityProvider } from "@/components/security/SessionSecurityProvider";
 import { ScrollToTop } from "@/components/common/ScrollToTop";
 import FloatingNavDock from "@/components/common/FloatingNavDock";
-import { GlobalHreflang } from "@/components/seo/GlobalHreflang";
-import TestPageViewTracker from "@/components/analytics/TestPageViewTracker";
 import GlobalPageBackground from "@/components/layout/GlobalPageBackground";
 import { GlobalComparisonBar } from "@/components/compare/GlobalComparisonBar";
-import {
-  SiteAssistant,
-  LAUNCHER_PAGE_CLEARANCE,
-} from "@/components/assistant/site-assistant";
+import { PageBody } from "@/components/assistant/page-body";
+import { SiteAssistant } from "@/components/assistant/site-assistant";
+import { useShowsAssistant } from "@/hooks/use-shows-assistant";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { rootIndexingMeta } from "@/lib/seo/route-head";
 import { reportLovableError } from "@/lib/lovable-error-reporting";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import {
   CONSENT_DEFAULTS_SCRIPT,
   COOKIEBOT_SCRIPT_ID,
+  leaveThirdPartyScriptsOnSignIn,
   loadCookiebotWhenIdle,
 } from "@/lib/consent";
 import { COMPANY } from "../../supabase/functions/_shared/company";
-import { isTrackingFreePath } from "@/lib/security-headers";
+import { isAdminSurfacePath, isTrackingFreePath } from "@/lib/security-headers";
 import { AutoReveal } from "@/components/common/AutoReveal";
 
 // Code that is only needed after the page is interactive loads once the
@@ -150,7 +149,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         throw redirect({ href: location.href, reloadDocument: true });
       }
     },
-    head: () => ({
+    // Cards, tables and test pages across the public site show a provider's
+    // accreditation and mark a sold-out test. Both are read once here, so the
+    // server HTML carries what the hydrated page shows.
+    loader: async ({ context, location }) => {
+      const { prefetchPublicPageFacts } =
+        await import("@/lib/public-page-facts");
+      await prefetchPublicPageFacts(context.queryClient, location.pathname);
+    },
+    head: ({ matches }) => ({
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1.0" },
@@ -160,7 +167,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         // page. Each route supplies its own via buildRouteHead().
 
         { name: "author", content: "YOURHEALTH CHECKUP LTD" },
-        { name: "robots", content: "index, follow" },
+        ...rootIndexingMeta(matches),
         {
           name: "google-site-verification",
           content: "d-S0SbPF-GVT1OxyYdzTj45dGI9dV0W5jRY76zau1GY",
@@ -184,9 +191,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       ],
       links: [
         // Warm the Cookiebot connections so the banner script, loaded after
-        // hydration, does not pay DNS and TLS set-up on top.
-        { rel: "preconnect", href: "https://consent.cookiebot.com" },
-        { rel: "preconnect", href: "https://consentcdn.cookiebot.com" },
+        // hydration, does not pay DNS and TLS set-up on top. Admin and
+        // account pages never load it, so they open no connection to it.
+        ...(isTrackingFreePath(matches.at(-1)?.pathname ?? "/")
+          ? []
+          : [
+              { rel: "preconnect", href: "https://consent.cookiebot.com" },
+              { rel: "preconnect", href: "https://consentcdn.cookiebot.com" },
+            ]),
         {
           rel: "preload",
           as: "font",
@@ -198,16 +210,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { rel: "icon", type: "image/png", href: "/favicon.png" },
         { rel: "apple-touch-icon", href: "/favicon.png" },
         { rel: "manifest", href: "/manifest.json" },
-        {
-          rel: "alternate",
-          hrefLang: "en-gb",
-          href: "https://myhealthcheckup.co.uk/",
-        },
-        {
-          rel: "alternate",
-          hrefLang: "x-default",
-          href: "https://myhealthcheckup.co.uk/",
-        },
       ],
       scripts: [
         // Before anything else: every optional signal starts as refused.
@@ -229,10 +231,15 @@ function RootShell({ children }: { children: React.ReactNode }) {
   // dialog into <body> ahead of React's markup. The shell renders for every
   // route, including the not-found and error pages. It waits for the first
   // idle moment (at most 2 s) so it does not compete with hydration on
-  // mobile, and admin surfaces never load it (see beforeLoad above).
+  // mobile. Admin and account pages never load it (see beforeLoad above), and
+  // no page does while a session is in storage (mayLoadThirdPartyScript).
   useEffect(() => {
-    if (isTrackingFreePath(window.location.pathname)) return;
-    return loadCookiebotWhenIdle();
+    const stopLoading = loadCookiebotWhenIdle();
+    const stopWatching = leaveThirdPartyScriptsOnSignIn();
+    return () => {
+      stopLoading();
+      stopWatching();
+    };
   }, []);
 
   return (
@@ -240,7 +247,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className={LAUNCHER_PAGE_CLEARANCE}>
+      <PageBody>
         {/* React's own container. Cookiebot's uc.js appends a hidden
             __uspapiLocator iframe to <body> while the page is still
             streaming; without this wrapper it can land inside a Suspense
@@ -250,15 +257,8 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <div id="app-root" style={{ display: "contents" }}>
           {children}
         </div>
-        {/* Static, crawlable medical disclaimer + reviewer attribution (E-E-A-T). */}
-        <p hidden id="static-medical-disclaimer" data-purpose="seo-eeat">
-          <strong>Medical disclaimer:</strong> This site provides comparison
-          information only and does not constitute medical advice. Consult your
-          GP for medical guidance. Clinical content reviewed by Nathanial Smith,
-          Registered Healthcare Professional (HCPC reg. PA43353).
-        </p>
         <Scripts />
-      </body>
+      </PageBody>
     </html>
   );
 }
@@ -274,8 +274,9 @@ function RootComponent() {
   // Crux Control and the admin sign-in pages are a separate app: no public
   // backdrop, floating nav or comparison bar over them.
   const isAdminArea = useRouterState({
-    select: (s) => /^\/(control|admin)(\/|$)/.test(s.location.pathname),
+    select: (s) => isAdminSurfacePath(s.location.pathname),
   });
+  const showsAssistant = useShowsAssistant();
 
   // ported from main.tsx — Web Vitals RUM reporter (no-op in dev)
   useEffect(() => {
@@ -300,10 +301,8 @@ function RootComponent() {
               <DeferredAfterInteractive />
               <ScrollToTop />
               {!isAdminArea && <GlobalPageBackground />}
-              <GlobalHreflang />
-              <TestPageViewTracker />
               {!isAdminArea && <FloatingNavDock />}
-              <SiteAssistant />
+              {showsAssistant && <SiteAssistant />}
               {!isAdminArea && <AutoReveal />}
               {!isAdminArea && <GlobalComparisonBar />}
               <div

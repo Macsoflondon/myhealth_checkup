@@ -74,7 +74,7 @@ export const HUB_SECTIONS: readonly HubSection[] = [
     id: "sample",
     heading: "Finger-prick or blood draw",
     paragraphs: [
-      "A finger-prick kit lets you collect a few drops of blood at home and post them to the lab. Some kits use a small device on your upper arm instead; labs call both capillary samples. A venous sample comes from a vein in your arm and needs a phlebotomist at a clinic or a home visit. Some biomarkers need more blood than a home kit gives, so providers ask for a venous sample.",
+      "A finger-prick kit lets you collect a few drops of blood at home and post them to the lab. Some kits use a small device on your upper arm instead. Labs call both capillary samples. A venous sample comes from a vein in your arm and needs a phlebotomist at a clinic or a home visit. Some biomarkers need more blood than a home kit gives, so providers ask for a venous sample.",
       "A home sample can fail if the blood clots or the tube arrives underfilled. Our [finger-prick blood test guide](/guides/finger-prick-blood-test) explains how to collect a good sample.",
     ],
   },
@@ -82,7 +82,7 @@ export const HUB_SECTIONS: readonly HubSection[] = [
     id: "choose",
     heading: "How to choose a blood test",
     paragraphs: [
-      "Start with your reason for testing. If you have symptoms, see your GP: the NHS tests you free of charge when a doctor decides you need it. Adults aged 40 to 74 in England can also have a free NHS Health Check every five years, which includes a cholesterol test.",
+      "Start with your reason for testing. If you have symptoms, see your GP: the NHS tests you free of charge when a doctor decides you need it. Adults aged 40 to 74 in England can also have a free NHS Health Check every five years, with a cholesterol test, unless they take statins or already have certain conditions.",
       "For any other reason, choose the panel that answers your question and check four things:",
     ],
     bullets: [
@@ -162,7 +162,7 @@ export function bloodTestFaqs(hub: BloodTestsHub): HubFaq[] {
     {
       question: "Do I need to fast before a blood test?",
       answer:
-        "Some tests ask you to fast, often for 8 to 12 hours, and some, such as testosterone, need a morning sample. Follow the instructions your provider sends, and drink water as normal unless they say otherwise.",
+        "Some tests ask you to fast, and some, such as testosterone, need a morning sample. Follow the instructions your provider sends, and drink water as normal unless they say otherwise.",
     },
     {
       question: "How long do results take?",

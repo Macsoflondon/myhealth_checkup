@@ -5,8 +5,8 @@ import {
   resolveTurnaround,
   turnaroundInDays,
   resolveCollection,
-  resolveAccreditationsFromRow,
 } from "@/lib/resolve-test-fields";
+import type { SearchMatch } from "@/lib/search-match";
 import { formatFeeAmount } from "@/lib/comparisonFormat";
 import { routeSummary, type RouteOffer } from "@/lib/collection-routes";
 
@@ -30,10 +30,10 @@ export interface LiveTestRow {
   url_verified?: boolean | null;
   /** Authoritative stored biomarker total (provider_tests.biomarker_count). */
   biomarker_count?: number | null;
+  count_label?: string | null;
   biomarkers_list?: unknown;
   /** Real scraped turnaround, when the provider stated one. */
   turnaround_days_text?: string | null;
-  turnaround_raw?: string | null;
   /** Real scraped collection info. */
   sample_type?: string | null;
   collection_method?: string | null;
@@ -47,13 +47,11 @@ export interface LiveTestRow {
   /** Real recorded clinical review position for this test. */
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
-  /** Real accreditation flags recorded against the row's lab. */
-  lab_ukas_accredited?: boolean | null;
-  lab_cqc_regulated?: boolean | null;
-  lab_iso15189?: boolean | null;
   /** Provider product-packaging image (or on-brand stock photo). */
   image_url?: string | null;
   image_is_stock?: boolean | null;
+  /** Why a search found it. Absent outside a search. */
+  search_match?: SearchMatch;
 }
 
 const COLLECTION_FEE_TYPES = [
@@ -110,48 +108,53 @@ const toBiomarkerNames = (raw: unknown): string[] => {
 };
 
 /**
- * Transform raw test data from database into CompareTestData format
+ * Transform raw test data from database into CompareTestData format.
+ *
+ * Every field comes from the listed row. Until 31/12/2026 this class also
+ * typed an accreditation list per provider, scored "popularity" from words
+ * in the test's name and guessed biomarkers from the description. Nothing
+ * read the three, and all are gone: accreditation is read from the record
+ * by provider (useProviderAccreditations), and the other two have no source.
  */
 export class TestDataTransformer {
   /**
-   * Transform a single test record
+   * Transform a single test record. Null for a test with no price: the
+   * comparison lists order and total by price, so it has no place in them,
+   * and it must never show as £0.00.
    */
-  static transformSingle(test: LiveTestRow): CompareTestData {
+  static transformSingle(test: LiveTestRow): CompareTestData | null {
+    if (typeof test.price !== "number" || !Number.isFinite(test.price))
+      return null;
     const biomarkersList = toBiomarkerNames(test.biomarkers_list);
-    // The stored count is the source of truth; never estimate it from copy.
+    // The stored count is the source of truth; never estimate it from copy, or
+    // from the number of names we hold.
     const biomarkerCount =
       typeof test.biomarker_count === "number" && test.biomarker_count > 0
         ? test.biomarker_count
-        : biomarkersList.length;
-    const category = test.category ?? "General";
-
+        : 0;
     return {
       id: test.id,
       name: test.test_name,
       provider: PROVIDER_NAMES[test.provider_id] || test.provider_id,
-      price: test.price || 0,
+      providerId: test.provider_id,
+      searchMatch: test.search_match,
+      price: test.price,
       collection_routes: test.collection_routes,
       is_addon: test.is_addon ?? null,
-      category,
+      // No label is made up for a test without one.
+      category: test.category ?? "",
       description: test.description || "",
       features: {
         turnaround: resolveTurnaround(test),
         collection:
-          routeSummary(test.collection_routes) ??
-          resolveCollection(test, test.provider_id),
-        bioMarkers:
-          biomarkersList.slice(0, 3).join(", ") ||
-          this.extractBioMarkers(test.description || ""),
+          routeSummary(test.collection_routes) ?? resolveCollection(test),
       },
       providerLogo: PROVIDER_LOGOS[test.provider_id] || "/placeholder.svg",
       available: test.is_active ?? true,
-      accreditations: this.getAccreditations(test),
       biomarkerCount,
+      countLabel: test.count_label ?? null,
       biomarkersList,
-      turnaroundDays:
-        turnaroundInDays(test.turnaround_days_text) ??
-        turnaroundInDays(test.turnaround_raw) ??
-        undefined,
+      turnaroundDays: turnaroundInDays(test.turnaround_days_text) ?? undefined,
       userRating: undefined,
       url: test.url || undefined,
       url_verified: test.url_verified ?? null,
@@ -177,61 +180,7 @@ export class TestDataTransformer {
    * Transform multiple test records
    */
   static transformMultiple(tests: LiveTestRow[]): CompareTestData[] {
-    return tests.map((test) => this.transformSingle(test));
-  }
-
-  /**
-   * Extract biomarker information from description
-   */
-  private static extractBioMarkers(description: string): string {
-    if (!description) return "";
-
-    const commonMarkers = [
-      "cholesterol",
-      "hdl",
-      "ldl",
-      "triglycerides",
-      "glucose",
-      "hba1c",
-      "insulin",
-      "tsh",
-      "t3",
-      "t4",
-      "vitamin d",
-      "b12",
-      "folate",
-      "iron",
-      "testosterone",
-      "estrogen",
-      "progesterone",
-      "cortisol",
-      "dhea",
-    ];
-
-    const found = commonMarkers.filter((marker) =>
-      description.toLowerCase().includes(marker),
-    );
-
-    return found.length > 0 ? found.slice(0, 3).join(", ") : "";
-  }
-
-  /**
-   * Accreditations: the row's real flags win; the provider-level map is only
-   * used when the row states none of them.
-   */
-  private static getAccreditations(test: LiveTestRow): string[] {
-    const fromRow = resolveAccreditationsFromRow(test);
-    if (fromRow) return fromRow;
-
-    const accreditationMap: Record<string, string[]> = {
-      medichecks: ["UKAS", "CQC"],
-      "goodbody-clinic": ["UKAS", "ISO 15189"],
-      randox: ["UKAS", "ISO 15189"],
-      "london-medical-laboratory": ["CQC", "ISO 15189"],
-      "lola-health": ["CQC"],
-    };
-
-    return accreditationMap[test.provider_id] || [];
+    return tests.flatMap((test) => this.transformSingle(test) ?? []);
   }
 
   /**
@@ -247,7 +196,7 @@ export class TestDataTransformer {
       typeof test.clinical_review_fee === "number"
         ? test.clinical_review_fee
         : null;
-    if (fee == null) return null;
+    if (fee === null || !(fee > 0)) return null;
     return `Medical Diagnosis offer a Premium Report service for an extra ${formatFeeAmount(fee)}.`;
   }
 }

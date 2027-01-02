@@ -13,6 +13,7 @@ import {
   describePopularRefresh,
   type PopularRefreshResponse,
 } from "@/lib/admin/popular-refresh";
+import { errorText } from "@/lib/admin/read-error";
 import { useToast } from "@/hooks/use-toast";
 import { LeakedPasswordProtectionStatus } from "@/components/admin/LeakedPasswordProtectionStatus";
 import { ScraperAlertsPanel } from "@/components/admin/ScraperAlertsPanel";
@@ -41,7 +42,7 @@ const AdminScraperDashboardPage: React.FC = () => {
       setPopularResult(summary);
       toast({ title: "Popular tests refreshed", description: summary });
     } catch (error) {
-      const msg = error instanceof Error ? error.message : "Unknown error";
+      const msg = errorText(error);
       setPopularResult(`Failed: ${msg}`);
       toast({
         title: "Refresh failed",

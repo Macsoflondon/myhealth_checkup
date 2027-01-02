@@ -1,19 +1,19 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  LOLA_PANEL_BIOMARKERS,
-  LOLA_VARIANT_SNAPSHOT,
   lolaPriceModel,
   lolaSampleType,
   lolaCollectionFields,
-  buildLolaCatalogueSql,
   isLolaTestProduct,
-  lolaTurnaround,
 } from "../../../supabase/functions/_shared/scrape/lola-catalogue";
+import {
+  LOLA_PANEL_BIOMARKERS,
+  lolaTurnaround,
+} from "../../../supabase/functions/lola-health-scraper/typed-facts";
+import { LOLA_VARIANT_SNAPSHOT } from "./fixtures/lola-variants";
 import { collectionRoutes } from "@/lib/collection-routes";
-import { displayBiomarkerCount } from "@/lib/resolve-test-fields";
-import { detailedProviders } from "@/data/compare/detailedProviders";
+import { getAllProviders } from "@/constants/providers";
 
 const EXPECTED_COUNTS: Record<string, number> = {
   "Vital Check 56": 55,
@@ -24,6 +24,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   Urinalysis: 18,
 };
 
+// Only the switched-off lola-health-scraper reads these typed facts.
 describe("Lola panel biomarker lists", () => {
   it.each(Object.entries(EXPECTED_COUNTS))(
     "%s lists %i markers with no duplicates",
@@ -31,15 +32,6 @@ describe("Lola panel biomarker lists", () => {
       const list = LOLA_PANEL_BIOMARKERS[name];
       expect(list).toHaveLength(count);
       expect(new Set(list).size).toBe(list.length);
-    },
-  );
-
-  it.each(Object.entries(LOLA_PANEL_BIOMARKERS))(
-    "%s displayed count equals its list length, whatever number is stored",
-    (_name, list) => {
-      expect(
-        displayBiomarkerCount({ biomarker_count: 999, biomarkers_list: list }),
-      ).toBe(list.length);
     },
   );
 
@@ -78,7 +70,10 @@ describe("Lola turnaround", () => {
   it("types no result time for a provider as a whole", () => {
     // The profile page used to print one typed sentence per provider. Each
     // test row carries its own result time, and that is what the site shows.
-    for (const provider of detailedProviders)
+    // The typed table itself went on 31/12/2026: what is left says who a
+    // provider is and nothing else.
+    expect(existsSync("src/data/compare/detailedProviders.ts")).toBe(false);
+    for (const provider of getAllProviders())
       expect(provider, provider.id).not.toHaveProperty("turnaroundTime");
   });
 });
@@ -101,11 +96,27 @@ describe("Lola accreditation wording", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("Lola is described with UKAS-accredited laboratories (ISO 15189)", () => {
-    const lola = detailedProviders.find((p) => p.id === "lola-health");
-    expect(lola?.accreditation).toBe(
-      "UKAS-accredited laboratories (ISO 15189)",
-    );
+  it("no file under src types an accreditation for Lola", () => {
+    // This test used to require the typed sentence "UKAS-accredited
+    // laboratories (ISO 15189)". Lola names no laboratory, so the record
+    // holds that as a claim and the site shows nothing. Whatever the record
+    // shows later, it is the record that shows it.
+    const offenders = walk("src")
+      .filter((f) => /\.(ts|tsx|json)$/.test(f))
+      // A test, and the sentences a test feeds the chat's word rules to see
+      // them refused ("Lola Health is CQC registered, so you are in safe
+      // hands"), are not the site's copy.
+      .filter((f) => !/\.test\.tsx?$/.test(f) && !f.includes("/__tests__/"))
+      .filter((f) =>
+        readFileSync(f, "utf8")
+          .split("\n")
+          .some(
+            (line) =>
+              /lola/i.test(line) &&
+              /UKAS|ISO[ -]?15189|accredited|CQC/i.test(line),
+          ),
+      );
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -180,8 +191,9 @@ describe("Lola price model", () => {
       home_kit_available: true,
       clinic_visit_available: true,
       home_phlebotomy_option: true,
-      total_expected_cost: 72.5,
     });
+    // The database works the total out.
+    expect(m).not.toHaveProperty("total_expected_cost");
   });
 
   it("single-variant products keep their price with no fees and carry no flags", () => {
@@ -191,7 +203,6 @@ describe("Lola price model", () => {
       base_price: 39,
       clinic_phlebotomy_cost: 0,
       home_phlebotomy_cost: 0,
-      total_expected_cost: 39,
     });
     expect("clinic_visit_available" in m).toBe(false);
     expect("home_kit_available" in m).toBe(false);
@@ -230,15 +241,6 @@ describe("Lola price model", () => {
       home_phlebotomy_option: true,
       sample_type: "Finger-prick or venous",
     });
-  });
-
-  it("migration step 4 base statement touches no flag columns", () => {
-    const base = buildLolaCatalogueSql()
-      .split("\n")
-      .find((l) => l.includes("set base_price = price"))!;
-    expect(base).not.toMatch(
-      /clinic_visit_available|home_kit_available|home_phlebotomy_option/,
-    );
   });
 });
 

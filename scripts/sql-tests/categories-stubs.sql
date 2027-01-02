@@ -4,6 +4,10 @@ do $$ begin create role anon nologin; exception when duplicate_object then null;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
 grant usage on schema public to anon, authenticated, service_role;
+-- What a table or function of production starts with (pg_default_acl, 01/01/2027).
+-- Without it, a migration that forgets to close a new one passes here.
+alter default privileges in schema public grant select, references, trigger, truncate on tables to anon;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
 alter default privileges in schema public grant execute on functions to authenticated, service_role;
 alter default privileges in schema public revoke execute on functions from public;
 
@@ -43,6 +47,8 @@ create table public.provider_tests (
   unique (provider_id, provider_test_id)
 );
 create unique index provider_tests_unique_active on public.provider_tests (provider_id, test_name) where is_active;
+create table public.provider_metadata (slug text unique, provider_name text not null);
+insert into public.provider_metadata values ('randox', 'Randox Health'), ('clinilabs', 'Clinilabs');
 create table public.provider_section_category_map (
   id uuid primary key default gen_random_uuid(),
   provider_id text not null,

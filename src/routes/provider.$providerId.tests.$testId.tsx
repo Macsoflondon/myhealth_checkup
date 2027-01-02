@@ -1,32 +1,25 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { CatalogueRouteNotFound } from "@/components/common/catalogue-route-status";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
+import ProviderTestDetailPage from "@/pages/ProviderTestDetailPage";
 import {
   getProviderName,
   normalizeProviderId,
   PROVIDER_NAMES,
 } from "@/constants/providers";
-import { buildTestHead, notFoundHead } from "@/lib/seo/route-head";
+import {
+  buildRouteHead,
+  buildTestHead,
+  notFoundHead,
+} from "@/lib/seo/route-head";
 import { priceHeadline } from "@/lib/collection-routes";
-import { fetchTestSeoSummary } from "@/lib/seo/test-seo.functions";
+import { markRenderDegraded } from "@/lib/render-degraded";
+import { statedBiomarkerCount } from "@/lib/resolve-test-fields";
+import { isTestAddon } from "@/lib/test-addon-status";
+import type { QueryClient } from "@tanstack/react-query";
 import type { PricedTestData } from "@/utils/testSlugLookup";
 
-const ProviderTestDetailPage = lazy(
-  () => import("@/pages/ProviderTestDetailPage"),
-);
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const humanise = (slug: string) =>
-  UUID_PATTERN.test(slug)
-    ? "Test details"
-    : decodeURIComponent(slug)
-        .replace(/-/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase());
-
 /**
- * Loads the test itself alongside the SEO summary, so the server-rendered
+ * Loads the test itself, so the server-rendered
  * HTML carries the full page (name, price, biomarkers, booking details)
  * instead of a loading skeleton that only fills in after the scripts run.
  * The lookup module is imported on demand to keep it out of the startup
@@ -35,7 +28,8 @@ const humanise = (slug: string) =>
  * "missing" means every query ran and none matched, so the route answers
  * 404. A lookup that failed is not a miss: it returns no test and the page
  * fetches it in the browser, as it did before, so an outage never turns
- * real test pages into 404s.
+ * real test pages into 404s. That render is marked, so the page cache
+ * does not keep it for the next visitor.
  */
 const loadTest = async (
   providerId: string,
@@ -51,13 +45,46 @@ const loadTest = async (
     return test ? { status: "found", test } : { status: "missing" };
   } catch (error) {
     console.error("[provider-test] loader lookup failed", error);
+    markRenderDegraded();
     return { status: "failed" };
   }
 };
 
+/**
+ * Whether the listing marks the test sold out, for the page's structured
+ * data. The root route reads the same list, so this makes no second request.
+ * A failed read says nothing: stock that is not known changes nothing.
+ */
+const loadSoldOut = async (
+  queryClient: QueryClient,
+  testId: string,
+): Promise<boolean> => {
+  try {
+    const { soldOutTestsQuery } =
+      await import("@/hooks/queries/useSoldOutTests");
+    const ids = await queryClient.ensureQueryData(soldOutTestsQuery);
+    return ids.includes(testId);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The test's biomarkers with their library links. Read here so the server's
+ * HTML names them: a query a component starts never finishes on the server. A
+ * failed read leaves the row's own list on the page.
+ */
+const loadBiomarkers = async (
+  queryClient: QueryClient,
+  testId: string,
+): Promise<void> => {
+  const { testBiomarkerChipsQuery } =
+    await import("@/services/BiomarkerLibraryService");
+  await queryClient.prefetchQuery(testBiomarkerChipsQuery(testId));
+};
+
 /** The offer in the page's structured data is the price the page shows. */
-const shownPrice = (test: PricedTestData | null) => {
-  if (!test) return { priceGbp: null, priceRoute: null };
+const shownPrice = (test: PricedTestData) => {
   const { amount, label, note } = priceHeadline(test);
   return {
     priceGbp: amount,
@@ -75,6 +102,7 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
       throw redirect({
         to: "/provider/$providerId/tests/$testId",
         params: { providerId, testId: params.testId },
+        search: true,
         statusCode: 301,
         replace: true,
       });
@@ -83,38 +111,44 @@ export const Route = createFileRoute("/provider/$providerId/tests/$testId")({
       throw notFound();
     }
   },
-  loader: async ({ params }) => {
+  loader: async ({ context, params }) => {
     const providerId = normalizeProviderId(params.providerId);
-    const [seo, lookup] = await Promise.all([
-      fetchTestSeoSummary({ data: { testId: params.testId } }).catch(
-        () => null,
-      ),
-      loadTest(providerId, params.testId),
-    ]);
+    const lookup = await loadTest(providerId, params.testId);
     if (lookup.status === "missing") throw notFound();
-    return { seo, test: lookup.status === "found" ? lookup.test : null };
+    if (lookup.status === "failed") return { test: null, soldOut: false };
+    const { test } = lookup;
+    const [soldOut] = await Promise.all([
+      loadSoldOut(context.queryClient, test.id),
+      loadBiomarkers(context.queryClient, test.id),
+    ]);
+    return { test, soldOut };
   },
-  head: ({ params, loaderData }) =>
-    !loaderData
-      ? notFoundHead()
-      : buildTestHead({
-          providerId: params.providerId,
-          providerName:
-            loaderData.seo?.providerName || getProviderName(params.providerId),
-          // A test reached by its slug names the id address (the one in the
-          // sitemap and in internal links) as canonical, so the two
-          // addresses never compete as duplicates.
-          testId: loaderData.test?.id ?? params.testId,
-          testName:
-            loaderData.seo?.testName ??
-            loaderData.test?.test_name ??
-            humanise(params.testId),
-          ...shownPrice(loaderData.test),
-          biomarkerCount:
-            loaderData.seo?.biomarkerCount ??
-            loaderData.test?.biomarker_count ??
-            null,
-        }),
+  head: ({ params, loaderData }) => {
+    if (!loaderData) return notFoundHead();
+    const { test, soldOut } = loaderData;
+    const providerName = getProviderName(params.providerId);
+    // The read failed: we cannot name the test, so we describe none.
+    if (!test)
+      return buildRouteHead({
+        title: `${providerName} test`,
+        description: `A private health test from ${providerName}.`,
+        path: `/provider/${params.providerId}/tests/${params.testId}`,
+      });
+    return buildTestHead({
+      providerId: params.providerId,
+      providerName,
+      // A test reached by its slug names the id address (the one in the
+      // sitemap and in internal links) as canonical, so the two addresses
+      // never compete as duplicates.
+      testId: test.id,
+      testName: test.test_name,
+      ...shownPrice(test),
+      inStock: soldOut ? false : test.in_stock,
+      biomarkerCount: statedBiomarkerCount(test),
+      biomarkerLabel: test.count_label,
+      isAddon: isTestAddon({ ...test, provider_id: params.providerId }),
+    });
+  },
   component: ProviderTestRoute,
   notFoundComponent: CatalogueRouteNotFound,
 });

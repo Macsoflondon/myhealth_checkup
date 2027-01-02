@@ -1,213 +1,254 @@
-// SIEM export: ships new audit / role / edge-function / CSP log rows to an
-// external SIEM webhook (Datadog, Elastic, Splunk HEC, Panther, etc.).
+// SIEM export: sends new rows of four logs to an external security service's
+// webhook (Datadog, Elastic, Splunk HEC, Panther and the like).
 //
-// - Cron-triggered (or manually invocable by an admin token).
-// - Never trusts caller for source selection; only known sources are pulled.
-// - Batches are HMAC-signed with SIEM_HMAC_SECRET so the receiver can verify
-//   authenticity independently of transport auth.
-// - Cursor is stored in public.siem_export_cursor; rows in audit_logs are
-//   stamped with siem_exported_at so re-runs are idempotent.
-// - Fails soft: on any per-source error we record last_error and continue.
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { createClient } from "npm:@supabase/supabase-js@2";
+// Switched off: no cron job calls it, and it sends nothing until both
+// SIEM_WEBHOOK_URL and SIEM_HMAC_SECRET are set. To switch it on, set the two
+// secrets, then add a migration that schedules
+//   select public.call_edge_with_service_role(
+//     'https://clvuioagsgfadynuvodj.supabase.co/functions/v1/siem-export');
+// every five minutes.
+//
+// - Called by a server holding the service role key, or by an admin with
+//   two-step sign-in.
+// - Every batch is signed with SIEM_HMAC_SECRET, so the receiver can check
+//   where it came from.
+// - What was sent last is kept in public.siem_export_cursor as a time and an
+//   id. A batch counts as sent when the webhook accepted it. If the cursor
+//   cannot be saved after that, the batch goes again: the receiver should
+//   treat a row's id as unique.
+// - It answers 502 when a source could not be sent, and says which. The
+//   others are still sent.
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
+import {
+  authAdminProbe,
+  isServiceRoleCaller,
+} from "../_shared/service-role-auth.ts";
 
-const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
-const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-const WEBHOOK = Deno.env.get("SIEM_WEBHOOK_URL") ?? "";
-const HMAC_SECRET = Deno.env.get("SIEM_HMAC_SECRET") ?? "";
-const CRON_SECRET = Deno.env.get("SCRAPER_CRON_SECRET") ?? "";
 const BATCH_SIZE = 500;
+/** At most this many rows of one source in a run: 5,000. */
+const BATCHES_PER_RUN = 10;
+const WEBHOOK_TIMEOUT_MS = 15_000;
+/**
+ * A row's time is when its transaction began, so a slow one can appear behind
+ * rows already sent. Rows are left alone until they are this old.
+ */
+const SETTLE_MS = 60_000;
+const START = "1970-01-01T00:00:00Z";
+const NO_ID = "00000000-0000-0000-0000-000000000000";
 
-type Source =
-  "audit_logs" | "role_audit_log" | "edge_function_logs" | "csp_reports";
-const SOURCES: readonly Source[] = [
-  "audit_logs",
-  "role_audit_log",
-  "edge_function_logs",
-  "csp_reports",
-] as const;
+/**
+ * The columns that leave the platform, named one by one: a column added later
+ * stays here until someone lists it. audit_logs.old_data and new_data hold
+ * copies of people's records, and the address columns hold addresses, so none
+ * of them is sent.
+ */
+const SOURCES = {
+  audit_logs: {
+    time: "created_at",
+    columns:
+      "id, user_id, action, table_name, record_id, created_at, reason_code, purpose, data_classification",
+  },
+  role_audit_log: {
+    time: "created_at",
+    columns: "id, actor_id, target_user_id, role, action, created_at",
+  },
+  edge_function_logs: {
+    time: "created_at",
+    columns:
+      "id, function_name, status, http_status, duration_ms, error_message, triggered_by, created_at",
+  },
+  csp_reports: {
+    time: "received_at",
+    columns: "id, received_at, violated_directive, blocked_uri, document_uri",
+  },
+} as const;
+type Source = keyof typeof SOURCES;
 
-const timeCol: Record<Source, string> = {
-  audit_logs: "created_at",
-  role_audit_log: "created_at",
-  edge_function_logs: "created_at",
-  csp_reports: "received_at",
-};
+interface Destination {
+  url: string;
+  secret: string;
+}
 
-async function hmacSign(body: string): Promise<string> {
-  if (!HMAC_SECRET) return "";
+/** A reason in our own words, safe to answer with. */
+class ExportError extends Error {}
+
+async function sign(secret: string, body: string): Promise<string> {
+  const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
-    new TextEncoder().encode(HMAC_SECRET),
+    encoder.encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(body),
-  );
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
+  const mac = await crypto.subtle.sign("HMAC", key, encoder.encode(body));
+  return Array.from(new Uint8Array(mac), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
 }
 
-async function shipBatch(source: Source, records: unknown[]): Promise<void> {
-  if (records.length === 0 || !WEBHOOK) return;
+async function ship(
+  to: Destination,
+  source: Source,
+  records: unknown[],
+): Promise<void> {
   const body = JSON.stringify({
     source,
     exported_at: new Date().toISOString(),
     count: records.length,
     records,
   });
-  const sig = await hmacSign(body);
-  const res = await fetch(WEBHOOK, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-MHC-Source": source,
-      "X-MHC-Signature": sig,
-    },
-    body,
-  });
-  if (!res.ok)
-    throw new Error(
-      `SIEM webhook ${res.status}: ${await res.text().catch(() => "")}`,
-    );
+  let response: Response;
+  try {
+    response = await fetch(to.url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-MHC-Source": source,
+        "X-MHC-Signature": await sign(to.secret, body),
+      },
+      body,
+      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+    });
+  } catch {
+    throw new ExportError("the webhook did not answer");
+  }
+  // Only the status is kept: the answer is another company's text.
+  await response.body?.cancel();
+  if (!response.ok)
+    throw new ExportError(`the webhook answered HTTP ${response.status}`);
 }
 
 async function exportSource(
-  sb: ReturnType<typeof createClient>,
+  db: SupabaseClient,
+  to: Destination,
   source: Source,
-) {
-  const { data: cursorRow } = await sb
+): Promise<number> {
+  const { time, columns } = SOURCES[source];
+  const { data: cursor, error: cursorError } = await db
     .from("siem_export_cursor")
     .select("last_exported_at, last_exported_id")
     .eq("source", source)
     .maybeSingle();
-  const since: string =
-    (cursorRow?.last_exported_at as string | undefined) ??
-    "1970-01-01T00:00:00Z";
-  const col = timeCol[source];
+  // Without the cursor everything would be sent again.
+  if (cursorError || !cursor)
+    throw new ExportError("its cursor could not be read");
+  let at = (cursor["last_exported_at"] as string | null) ?? START;
+  let id = (cursor["last_exported_id"] as string | null) ?? NO_ID;
+  const settled = new Date(Date.now() - SETTLE_MS).toISOString();
 
-  const { data: rows, error } = await sb
-    .from(source)
-    .select("*")
-    .gt(col, since)
-    .order(col, { ascending: true })
-    .limit(BATCH_SIZE);
-  if (error) throw error;
-  const batch = rows ?? [];
-  if (batch.length === 0) {
-    await sb
+  let sent = 0;
+  for (let batch = 0; batch < BATCHES_PER_RUN; batch++) {
+    // Rows can share a time (one statement writes many), so the position is
+    // the time and the id together: by time alone the rest of a group that a
+    // batch cut in two was never sent.
+    const { data, error } = await db
+      .from(source)
+      .select(columns)
+      .or(`${time}.gt."${at}",and(${time}.eq."${at}",id.gt.${id})`)
+      .lt(time, settled)
+      .order(time, { ascending: true })
+      .order("id", { ascending: true })
+      .limit(BATCH_SIZE);
+    if (error) throw new ExportError("its rows could not be read");
+    const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
+    const last = rows.at(-1);
+    if (last) {
+      await ship(to, source, rows);
+      at = String(last[time]);
+      id = String(last["id"]);
+      sent += rows.length;
+    }
+    const { error: saveError } = await db
       .from("siem_export_cursor")
       .update({
+        ...(last ? { last_exported_at: at, last_exported_id: id } : {}),
         last_run_at: new Date().toISOString(),
-        last_batch_size: 0,
+        last_batch_size: rows.length,
         last_error: null,
       })
       .eq("source", source);
-    return { source, exported: 0 };
+    if (saveError) throw new ExportError("its cursor could not be saved");
+    if (rows.length < BATCH_SIZE) break;
   }
-
-  await shipBatch(source, batch);
-  const last = batch[batch.length - 1] as Record<string, unknown>;
-  const lastTs = last[col] as string;
-  const lastId = (last.id as string | undefined) ?? null;
-
-  await sb
-    .from("siem_export_cursor")
-    .update({
-      last_exported_at: lastTs,
-      last_exported_id: lastId,
-      last_run_at: new Date().toISOString(),
-      last_batch_size: batch.length,
-      last_error: null,
-    })
-    .eq("source", source);
-
-  if (source === "audit_logs") {
-    const ids = batch.map((r) => (r as { id: string }).id);
-    await sb
-      .from("audit_logs")
-      .update({ siem_exported_at: new Date().toISOString() })
-      .in("id", ids);
-  }
-  return { source, exported: batch.length };
+  return sent;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
+Deno.serve(
+  withInvocationLog("siem-export", async (req) => {
+    const url = Deno.env.get("SUPABASE_URL") ?? "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const authHeader = req.headers.get("Authorization") ?? "";
+    const refusal = (await isServiceRoleCaller(
+      authHeader,
+      serviceKey,
+      authAdminProbe(url),
+    ))
+      ? null
+      : await verifyAdminCaller(authHeader);
+    if (refusal)
+      return Response.json(
+        { error: refusal.error },
+        { status: refusal.status },
+      );
 
-  // AuthN: either the cron secret header (server-to-server) or an admin JWT.
-  const cronHeader = req.headers.get("x-cron-secret");
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const sb = createClient(SUPABASE_URL, SERVICE_ROLE);
+    const to: Destination = {
+      url: Deno.env.get("SIEM_WEBHOOK_URL") ?? "",
+      secret: Deno.env.get("SIEM_HMAC_SECRET") ?? "",
+    };
+    // Nothing leaves unsigned, or over an open connection.
+    if (!to.url.startsWith("https://") || !to.secret)
+      return Response.json(
+        {
+          error:
+            "The security log export is switched off: SIEM_WEBHOOK_URL (https) and SIEM_HMAC_SECRET are not both set.",
+        },
+        { status: 503 },
+      );
 
-  let allowed = Boolean(CRON_SECRET) && cronHeader === CRON_SECRET;
-  if (!allowed && authHeader.startsWith("Bearer ")) {
-    const jwt = authHeader.slice(7);
-    const anon = createClient(
-      SUPABASE_URL,
-      Deno.env.get("SUPABASE_ANON_KEY")!,
-      {
-        global: { headers: { Authorization: authHeader } },
-      },
-    );
-    const { data } = await anon.auth.getClaims(jwt);
-    const uid = data?.claims?.sub as string | undefined;
-    if (uid) {
-      // As the caller, never the service key: has_role reads the caller's
-      // two-step sign-in level and answers false without it.
-      const { data: role } = await anon.rpc("has_role", {
-        _user_id: uid,
-        _role: "admin",
-      });
-      allowed = role === true;
-    }
-  }
-  if (!allowed) {
-    return new Response(JSON.stringify({ error: "unauthorized" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    const db = createClient(url, serviceKey, {
+      auth: { persistSession: false },
     });
-  }
-
-  if (!WEBHOOK) {
-    return new Response(
-      JSON.stringify({
-        skipped: true,
-        reason: "SIEM_WEBHOOK_URL not configured",
-      }),
-      {
-        status: 200,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }
-
-  const results: Array<{ source: Source; exported?: number; error?: string }> =
-    [];
-  for (const s of SOURCES) {
-    try {
-      results.push(await exportSource(sb, s));
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      await sb
-        .from("siem_export_cursor")
-        .update({
-          last_run_at: new Date().toISOString(),
-          last_error: msg.slice(0, 500),
-        })
-        .eq("source", s);
-      results.push({ source: s, error: msg });
+    const results: Array<{
+      source: Source;
+      exported?: number;
+      error?: string;
+    }> = [];
+    for (const source of Object.keys(SOURCES) as Source[]) {
+      try {
+        results.push({ source, exported: await exportSource(db, to, source) });
+      } catch (error) {
+        const reason =
+          error instanceof ExportError ? error.message : "it failed";
+        results.push({ source, error: reason });
+        // Best effort: the answer below carries the reason too.
+        const { error: noteError } = await db
+          .from("siem_export_cursor")
+          .update({
+            last_run_at: new Date().toISOString(),
+            last_error: reason,
+          })
+          .eq("source", source);
+        if (noteError)
+          console.error(`siem-export: the ${source} error was not recorded`);
+      }
     }
-  }
-
-  return new Response(JSON.stringify({ ok: true, results }), {
-    status: 200,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-});
+    const failed = results.filter((result) => result.error);
+    return Response.json(
+      {
+        ok: failed.length === 0,
+        ...(failed.length > 0
+          ? {
+              error: `Not exported: ${failed
+                .map((result) => `${result.source} (${result.error})`)
+                .join(", ")}.`,
+            }
+          : {}),
+        results,
+      },
+      { status: failed.length === 0 ? 200 : 502 },
+    );
+  }),
+);

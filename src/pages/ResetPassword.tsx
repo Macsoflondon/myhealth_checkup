@@ -9,7 +9,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
-import { validatePassword } from "@/lib/passwordValidation";
+import {
+  MIN_PASSWORD_LENGTH,
+  validatePassword,
+} from "@/lib/passwordValidation";
 import { AlertCircle, CheckCircle } from "lucide-react";
 import { Helmet } from "react-helmet-async";
 import { MfaStepUp } from "@/components/auth/MfaStepUp";
@@ -96,7 +99,7 @@ const ResetPassword = () => {
       }
 
       toast.success(
-        "Password reset successfully! You can now sign in with your new password.",
+        "Password reset. You can now sign in with your new password.",
       );
 
       // Sign out and redirect to auth page
@@ -119,7 +122,7 @@ const ResetPassword = () => {
         return;
       }
       toast.success(
-        "Password reset successfully! You can now sign in with your new password.",
+        "Password reset. You can now sign in with your new password.",
       );
       await supabase.auth.signOut();
       navigate("/auth");
@@ -187,7 +190,7 @@ const ResetPassword = () => {
               <Label htmlFor="password">
                 New Password{" "}
                 <span className="text-xs text-muted-foreground">
-                  (minimum 8 characters)
+                  (minimum {MIN_PASSWORD_LENGTH} characters)
                 </span>
               </Label>
               <Input
@@ -202,7 +205,7 @@ const ResetPassword = () => {
                 required
                 disabled={loading}
                 className={passwordError ? "border-destructive" : ""}
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
               />
               {password && (
                 <PasswordStrengthIndicator
@@ -230,7 +233,7 @@ const ResetPassword = () => {
                     ? "border-destructive"
                     : ""
                 }
-                minLength={8}
+                minLength={MIN_PASSWORD_LENGTH}
               />
               {confirmPassword && password === confirmPassword && (
                 <div className="flex items-center gap-2 text-green-600 text-sm">
@@ -252,7 +255,7 @@ const ResetPassword = () => {
             <Button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 bg-[#22c0d4] text-[#e70d69] text-base rounded drop-shadow-md font-medium"
+              className="w-full flex items-center justify-center gap-2 bg-[#e70d69] hover:bg-[#c60a5b] text-white text-base rounded drop-shadow-md font-medium"
             >
               {loading ? "Resetting..." : "Reset password"}
             </Button>

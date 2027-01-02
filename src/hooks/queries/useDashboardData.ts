@@ -3,13 +3,19 @@
  * Centralises all dashboard-related data operations with React Query
  */
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { favoritesApi, ordersApi, savedProvidersApi } from "@/api";
 import { UserPreferencesService } from "@/services/UserPreferencesService";
 import { toast } from "@/components/ui/sonner";
 import { logger } from "@/lib/logger";
 import type { Favorite, Order } from "@/api";
+import { fetchSavedTestsNow, savedTestsKey } from "@/lib/saved-tests";
 
 // Query keys for cache invalidation
 const dashboardQueryKeys = {
@@ -56,6 +62,22 @@ export function useDashboardData() {
     enabled: !!userId,
   });
 
+  // A saved test keeps the price of the day it was saved. The price shown,
+  // and the provider id the test's own page needs, are read from the listing.
+  const savedTestIds = (favoritesQuery.data ?? []).map((f) => f.test_id);
+  const savedTestsNowQuery = useQuery({
+    queryKey: [
+      "dashboard",
+      "favorites",
+      "listed",
+      savedTestsKey(savedTestIds),
+    ] as const,
+    queryFn: () => fetchSavedTestsNow(savedTestIds),
+    enabled: savedTestIds.length > 0,
+    // Removing one saved test must not blank the prices of the others.
+    placeholderData: keepPreviousData,
+  });
+
   // Orders query
   const ordersQuery = useQuery({
     queryKey: dashboardQueryKeys.orders(userId || ""),
@@ -98,11 +120,11 @@ export function useDashboardData() {
       queryClient.invalidateQueries({
         queryKey: dashboardQueryKeys.favorites(userId || ""),
       });
-      toast.success("Removed from favorites");
+      toast.success("Removed from saved tests");
     },
     onError: (error) => {
       logger.error("Error removing favorite:", error);
-      toast.error("Failed to remove favorite");
+      toast.error("We could not remove this test. Try again.");
     },
   });
 
@@ -124,7 +146,7 @@ export function useDashboardData() {
     },
     onError: (error) => {
       logger.error("Error removing saved provider:", error);
-      toast.error("Failed to remove provider");
+      toast.error("We could not remove this provider. Try again.");
     },
   });
 
@@ -175,10 +197,24 @@ export function useDashboardData() {
     isOrdersLoading: ordersQuery.isLoading,
     isSavedProvidersLoading: savedProvidersQuery.isLoading,
 
-    // Error states
-    favoritesError: favoritesQuery.error,
-    ordersError: ordersQuery.error,
-    savedProvidersError: savedProvidersQuery.error,
+    // What the listing says now for each saved test, by test id.
+    savedTestsNow: savedTestsNowQuery.data,
+    /** True when the listing could not be read: no price is shown, not a kept one. */
+    savedTestsNowFailed: savedTestsNowQuery.isError,
+    /** True once the listing read covers every saved test now on the list. */
+    savedTestsNowSettled:
+      savedTestsNowQuery.isSuccess && !savedTestsNowQuery.isPlaceholderData,
+
+    // A failed read is not an empty list: each list says so and offers a retry.
+    favoritesFailed: favoritesQuery.isError,
+    ordersFailed: ordersQuery.isError,
+    savedProvidersFailed: savedProvidersQuery.isError,
+    isFavoritesFetching: favoritesQuery.isFetching,
+    isOrdersFetching: ordersQuery.isFetching,
+    isSavedProvidersFetching: savedProvidersQuery.isFetching,
+    retryFavorites: () => void favoritesQuery.refetch(),
+    retryOrders: () => void ordersQuery.refetch(),
+    retrySavedProviders: () => void savedProvidersQuery.refetch(),
 
     // Mutations
     removeFavorite: (favorite: Favorite) =>

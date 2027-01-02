@@ -37,7 +37,7 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-// Lovable hosting reads no static header file, so security
+// Lovable hosting reads no header file from this repository, so security
 // headers are attached here to every server response (pages, server routes,
 // server functions).
 // src/server.ts applies the same headers again to every outgoing response,

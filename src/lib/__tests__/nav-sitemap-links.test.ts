@@ -5,10 +5,11 @@ import {
   moreNavigationItems,
   primaryNavigationItems,
 } from "@/components/header/NavigationItems";
+import { renderSitemap, sitemapEntries } from "@/lib/seo/sitemap";
 
 /**
  * Every internal link in the main navigation, mega menus, footer, HTML site map
- * page and public/sitemap.xml must resolve to a registered file-based route.
+ * page and sitemap.xml must resolve to a registered file-based route.
  */
 const root = process.cwd();
 const routeFiles = readdirSync(resolve(root, "src/routes")).filter(
@@ -61,10 +62,14 @@ const navLinks = [
   ...moreNavigationItems.map((i) => i.path),
 ];
 
+// The list the site serves, with two tests of one provider for the catalogue.
 const sitemapLinks = [
-  ...readFileSync(resolve(root, "public/sitemap.xml"), "utf8").matchAll(
-    /<loc>([^<]+)<\/loc>/g,
-  ),
+  ...renderSitemap(
+    sitemapEntries([
+      { id: "11111111-1111-4111-8111-111111111111", provider_id: "randox" },
+      { id: "22222222-2222-4222-8222-222222222222", provider_id: "randox" },
+    ]),
+  ).matchAll(/<loc>([^<]+)<\/loc>/g),
 ].map((m) => (m[1] ?? "").trim());
 
 const sources: Record<string, string[]> = {

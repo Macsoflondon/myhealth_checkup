@@ -1,4 +1,4 @@
--- Scenario checks for system_health_check() up to migration 20261229150200:
+-- Scenario checks for system_health_check() (rules added later: health-rules.test.sql):
 -- probes, price sync, plugins, AI requests, alert routing and delivery, and
 -- when an email goes out. Scheduled jobs are in scheduled-jobs.test.sql.
 -- Run with scripts/sql-tests/run-system-health.sh.
@@ -51,14 +51,14 @@ create function pg_temp.state(p_id text) returns public.system_health_state lang
 -- Run 1: nothing to evaluate from probes yet; everything else healthy.
 select public.system_health_check() as run1 \gset
 select public.check_that(pg_temp.mails() = 0, 'run 1 sends nothing');
-select public.check_that((select count(*) from public.system_health_probes) = 5, 'run 1 requests five probes');
+select public.check_that((select count(*) from public.system_health_probes) = 6, 'run 1 requests six probes');
 select public.check_that((select count(*) from public.system_health_state where check_id like 'price_sync:%') = 9, 'run 1 checks all nine providers');
 select public.check_that((pg_temp.state('price_sync:sports-blood-tests')).status = 'ok', 'run 1 EDGE has a price sync check');
 select public.check_that((select count(*) from public.system_health_state where status = 'down') = 0, 'run 1 nothing down');
 select public.check_that(not exists (select 1 from public.system_health_state where check_id = 'plugin:site_status'), 'site_status plugin left to probes');
 select public.check_that((pg_temp.state('alert_routing')).status = 'ok', 'run 1 every alert type has a recipient');
 select public.check_that((pg_temp.state('catalogue_copy')).status = 'ok', 'run 1 the catalogue copy is fresh');
-select public.check_that((select (:'run1'::jsonb->>'checked')::int) = 13, 'run 1 checks 9 providers, os sync, 1 plugin, the catalogue copy and routing');
+select public.check_that((select (:'run1'::jsonb->>'checked')::int) = 17, 'run 1 checks 9 providers, os sync, 1 plugin, the catalogue copy, totals, flags, the freeze, complaints and routing');
 
 -- Run 2: site 200, AI engine 500 (first failure, threshold 2): no email.
 select public.fake_answer(200, '<html><title>Compare private blood tests</title></html>', 500);
@@ -74,7 +74,7 @@ select public.system_health_check();
 select public.check_that(pg_temp.mails() = 1, 'run 3 sends one email');
 select public.check_that(pg_temp.last_mail()->>'alert_type' = 'system_down', 'run 3 email is system_down');
 select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Down: AI test finder (ai-human-context)', 'run 3 subject names the AI engine');
-select public.check_that(pg_temp.last_mail()->'lines'->>0 like '%answered 500%', 'run 3 line carries the 500');
+select public.check_that(pg_temp.last_mail()->'lines'->>0 = 'AI test finder (ai-human-context): The AI test finder had a fault: AI recommendation service is not configured', 'run 3 line says what the function said, without its status code');
 select public.check_that((pg_temp.state('site:https://www.myhealthcheckup.co.uk/')).status = 'ok', 'run 3 www one failure not yet down');
 
 -- Run 4: www placeholder again: www goes down; AI already emailed, no repeat.
@@ -89,7 +89,7 @@ select public.check_that(jsonb_array_length(pg_temp.last_mail()->'lines') = 1, '
 update public.scrape_runs set started_at = now() - interval '14 hours' where provider_id = 'medichecks';
 select public.fake_answer(200, '<html>real</html>', 500, 404, '<html>no published build</html>');
 select public.system_health_check();
-select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Down: Price sync: medichecks', 'run 5 alerts the stale provider');
+select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Down: Price sync: Medichecks', 'run 5 alerts the stale provider');
 
 -- Run 6: www recovers, Medichecks syncs: one recovery email naming both.
 insert into public.scrape_runs values ('medichecks', 'partial', now());
@@ -97,6 +97,7 @@ select public.fake_answer(200, '<html>real</html>', 500);
 select public.system_health_check();
 select public.check_that(pg_temp.last_mail()->>'alert_type' = 'system_recovered', 'run 6 sends a recovery');
 select public.check_that(jsonb_array_length(pg_temp.last_mail()->'lines') = 2, 'run 6 recovery lists both');
+select public.check_that((select bool_and(l ~ ' works again\. It had failed since \d\d/\d\d/\d{4} \d\d:\d\d\.$') from jsonb_array_elements_text(pg_temp.last_mail()->'lines') l), 'run 6 each says since when it had failed');
 select public.check_that((pg_temp.state('price_sync:medichecks')).alert_count = 0 and (pg_temp.state('price_sync:medichecks')).failing_since is null, 'run 6 the problem is closed');
 select pg_temp.mails() as before6 \gset
 select public.fake_answer(200, '<html>real</html>', 500);
@@ -117,7 +118,7 @@ begin
 end $$;
 select public.check_that(pg_temp.next_day() = 1, 'day 1: one reminder');
 select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Still down: AI test finder (ai-human-context)', 'the reminder says still down');
-select public.check_that(pg_temp.last_mail()->'lines'->>0 like '%still failing since%answered 500%', 'the reminder says since when and why');
+select public.check_that(pg_temp.last_mail()->'lines'->>0 like '%still failing since%The AI test finder had a fault: %', 'the reminder says since when and why');
 select public.check_that(pg_temp.next_day() = 1 and pg_temp.next_day() = 1, 'days 2 and 3: one reminder each');
 select public.check_that(pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() + pg_temp.next_day() = 0, 'days 4 to 9: none');
 select public.check_that(pg_temp.next_day() = 1, 'day 10: a week after the last one');
@@ -131,6 +132,45 @@ delete from public.system_health_probes where probe_id like 'page:%';
 insert into public.system_health_probes values ('page:https://myhealthcheckup.co.uk/tests/vitamins', -1, now());
 select public.system_health_check();
 select public.check_that(pg_temp.mails() = :before_group + 1 and jsonb_array_length(pg_temp.last_mail()->'lines') = 2, 'one reminder email for both problems');
+-- Which reminders go, by how long ago each problem was last emailed. Lines sent.
+create function pg_temp.reminded(p_count int, p_ai interval, p_page interval) returns int language plpgsql as $$
+declare v bigint := pg_temp.mails();
+begin
+  update public.system_health_state set status = 'down', consecutive_failures = 3, alert_count = p_count, detail = 'x', failing_since = now() - interval '20 days',
+    last_alerted_at = now() - case check_id when 'ai_engine' then p_ai else p_page end
+    where check_id in ('ai_engine', 'page:https://myhealthcheckup.co.uk/tests/vitamins');
+  delete from public.system_health_probes where probe_id like 'page:%';
+  insert into public.system_health_probes values ('page:https://myhealthcheckup.co.uk/tests/vitamins', -1, now());
+  perform public.system_health_check();
+  return case when pg_temp.mails() = v then 0 else jsonb_array_length(pg_temp.last_mail() -> 'lines') end;
+end $$;
+select public.check_that(pg_temp.reminded(1, '25 hours', '11 hours') = 1, 'one emailed less than 12 hours ago waits for its own reminder');
+select public.check_that(pg_temp.reminded(1, '23 hours', '23 hours') = 0, 'nothing goes before a day has passed');
+select public.check_that(pg_temp.reminded(4, '167 hours', '167 hours') = 0, 'nor, after three days of reminders, before a week has');
+select public.check_that(pg_temp.reminded(4, '169 hours', '157 hours') = 2 and pg_temp.reminded(4, '169 hours', '155 hours') = 1, 'a weekly one takes only those due within 12 hours');
+
+-- What each answer says of the site and of the AI test finder. Undone at the end.
+begin;
+create function pg_temp.says(p_probe text, p_status integer, p_headers jsonb, p_content text, p_timed_out boolean) returns text language plpgsql as $$
+begin
+  delete from net._http_response where id = -7;
+  insert into net._http_response (id, status_code, headers, content, timed_out) values (-7, p_status, p_headers, p_content, p_timed_out);
+  update public.system_health_probes set request_id = case when probe_id = p_probe then -7 else -8 end, requested_at = now();
+  perform public.system_health_check();
+  return (select case when s.consecutive_failures = 0 then 'ok' else s.detail end from public.system_health_state s where s.check_id = p_probe);
+end $$;
+\set apex 'site:https://myhealthcheckup.co.uk/'
+select public.check_that(pg_temp.says(:'apex', 200, '{}', null, false) = 'ok' and pg_temp.says(:'apex', 301, '{}', '', false) = 'ok', 'a page or a redirect is the site answering, with or without a text');
+select public.check_that(pg_temp.says(:'apex', null, '{}', null, true) = 'The request timed out.', 'a site that never answers is a failure');
+select public.check_that(pg_temp.says(:'apex', null, '{}', null, false) = 'The request timed out.', 'and so is an answer with no status');
+select public.check_that(pg_temp.says(:'apex', 503, '{}', '', false) = 'The host had a fault.' and pg_temp.says(:'apex', 404, '{}', '', false) = 'The host was not found.', 'an error page is a failure without any word of Lovable''s');
+select public.check_that(pg_temp.says(:'apex', 200, '{"x-lovable-serve-error": "dwl_no_hash"}', '', false) like '%no published build%', 'Lovable''s own error is one whatever the status');
+select public.check_that(pg_temp.says('ai_engine', s, '{}', '{}', false) = 'ok', format('the AI test finder works when it answers %s', s)) from unnest(array[200, 400, 401, 429]) s;
+select public.check_that(pg_temp.says('ai_engine', 404, '{}', '', false) = 'The AI test finder was not found.', 'and not when it is gone');
+insert into public.system_health_probes values ('site:https://left.example.test/', -8, now());
+select public.system_health_check();
+select public.check_that((select count(*) = 6 and bool_and(probe_id not like '%left%') from public.system_health_probes), 'an address no longer listed is forgotten, and the six stay');
+rollback;
 
 -- A probe nobody answered for over five minutes counts as a failure; one still
 -- pending gives no verdict.
@@ -162,14 +202,14 @@ select pg_temp.answer_page('/tests/vitamins', 200, '{"x-mhc-degraded": "1"}');
 select public.fake_answer(200, '<html>real</html>', 400);
 select public.system_health_check();
 select public.check_that(pg_temp.mails() = :before10 + 1 and pg_temp.last_mail()->>'subject' = '[MHC] Down: Public page https://myhealthcheckup.co.uk/tests/thyroid, Public page https://myhealthcheckup.co.uk/tests/vitamins', 'one email names both pages');
-select public.check_that((pg_temp.last_mail()->'lines')::text like '%tests/thyroid: The page answered 500.%', 'a line carries the 500');
+select public.check_that((pg_temp.last_mail()->'lines')::text like '%tests/thyroid: The page had a fault.%', 'a line says the page had a fault');
 select public.check_that((pg_temp.last_mail()->'lines')::text like '%tests/vitamins: The page loaded, but its test catalogue failed to load%', 'a line explains the degraded page');
 select pg_temp.answer_page('/tests/thyroid', 404, '{"x-lovable-serve-error": "dwl_no_hash"}');
 select pg_temp.answer_page('/tests/vitamins', 200, '{}');
 select public.fake_answer(200, '<html>real</html>', 400);
 select public.system_health_check();
 select public.check_that(pg_temp.last_mail()->>'subject' = '[MHC] Working again: Public page https://myhealthcheckup.co.uk/tests/vitamins', 'the page that works again is named');
-select public.check_that((pg_temp.state('page:https://myhealthcheckup.co.uk/tests/thyroid')).detail like 'The page answered 404: Lovable reports no published build.%', 'a placeholder page says republish');
+select public.check_that((pg_temp.state('page:https://myhealthcheckup.co.uk/tests/thyroid')).detail like 'The page did not load: Lovable reports no published build.%', 'a placeholder page says republish');
 
 -- A plugin is down after two failed syncs, not one.
 insert into public.os_plugin_sync_log values ('search_console', 'error', now() + interval '1 second', '403 forbidden');
@@ -185,7 +225,7 @@ create function pg_temp.ai(p_success boolean, p_cause text, p_model text default
   values ('ai-human-context', p_model, p_success, p_type, case when p_cause is null then '{}' else jsonb_build_object('failure', p_cause) end, clock_timestamp()) $$;
 create function pg_temp.ai_state() returns text language sql as $$
   select status || ' ' || consecutive_failures from public.system_health_state where check_id = 'ai:ai-human-context' $$;
-select pg_temp.ai(false, null, 'gpt-4o-mini', 'ai_fallback_used');
+select pg_temp.ai(false, null, 'gpt-4o-mini', 'ai_fallback_used'), pg_temp.ai(false, null, 'google/gemini-3-flash-preview'), pg_temp.ai(false, null, 'openai/gpt-6-astra');
 select public.system_health_check();
 select public.check_that(pg_temp.ai_state() is null, 'rows of the engine Claude replaced give no verdict');
 select pg_temp.ai(true, null);
@@ -224,9 +264,17 @@ select public.system_health_check();
 
 -- Provider blogs: named once, without reminders.
 select public.check_that((select count(*) from public.system_health_state where check_id = 'provider_blogs') = 0, 'no blog posts, no verdict');
+insert into public.provider_blog_posts values ('medichecks', now() - interval '71 hours');
+select public.system_health_check();
+select public.check_that((pg_temp.state('provider_blogs')).status = 'ok', 'a blog last read just under three days ago is not quiet');
+update public.provider_blog_posts set last_seen_at = now() - interval '73 hours';
+select public.system_health_check();
+select public.check_that((pg_temp.state('provider_blogs')).status = 'down', 'one last read just over three days ago is');
+delete from public.provider_blog_posts;
+delete from public.system_health_state where check_id = 'provider_blogs';
 insert into public.provider_blog_posts values ('medichecks', now()), ('lola-health', now() - interval '22 days');
 select public.system_health_check();
-select public.check_that((pg_temp.state('provider_blogs')).status = 'down' and (pg_temp.state('provider_blogs')).detail like 'Nothing new or old read from: lola-health (last read %).', 'a provider blog that gives nothing is named');
+select public.check_that((pg_temp.state('provider_blogs')).status = 'down' and (pg_temp.state('provider_blogs')).detail like 'Nothing new or old read from: Lola Health (last read %).', 'a provider blog that gives nothing is named');
 select pg_temp.mails() as before_blogs \gset
 update public.system_health_state set last_alerted_at = now() - interval '9 days' where check_id = 'provider_blogs';
 select public.system_health_check();
@@ -288,13 +336,21 @@ select public.system_health_check();
 select public.check_that((select count(*) from net.requests) = :requests_before and (select count(*) from public.system_health_probes) = 0, 'without the service key no request is made');
 insert into vault.secrets values ('service_role_key');
 select public.system_health_check();
-select public.check_that((select count(*) from net.requests) = :requests_before + 5, 'with it the five probes are back');
+select public.check_that((select count(*) from net.requests) = :requests_before + 6, 'with it the six probes are back');
 
 -- Checks whose subject is gone.
 insert into public.system_health_state (check_id, label, status) values
-  ('cron:security-scan-snapshot-hourly', 'x', 'ok'), ('price_sync:thyrocare', 'x', 'down'), ('plugin:stripe', 'x', 'ok'), ('page:https://old.test/', 'x', 'down');
+  ('cron:security-scan-snapshot-hourly', 'x', 'ok'), ('price_sync:thyrocare', 'x', 'down'), ('plugin:never_synced', 'x', 'ok'), ('page:https://old.test/', 'x', 'down');
+-- One retired while it worked, one while it was down and had been emailed about.
+insert into public.system_health_state (check_id, label, status, alert_count, failing_since, last_alerted_at) values
+  ('cron:refresh-live-comparison-panels-6h', 'Retired while it worked', 'ok', 0, null, null),
+  ('cron:retired-while-down', 'Retired while down', 'down', 2, now() - interval '3 days', now() - interval '2 days');
 select public.system_health_check();
-select public.check_that((select count(*) from public.system_health_state where check_id in ('cron:security-scan-snapshot-hourly', 'price_sync:thyrocare', 'plugin:stripe', 'page:https://old.test/')) = 0, 'rows of removed jobs, providers, plugins and pages go');
+select public.check_that(
+  not exists (select 1 from public.system_health_state where check_id in ('cron:refresh-live-comparison-panels-6h', 'cron:retired-while-down'))
+  and not exists (select 1 from public.sent_alerts a where a.body::text ~* 'live-comparison-panels|retired while'),
+  'a retired job is forgotten and no email names it');
+select public.check_that((select count(*) from public.system_health_state where check_id in ('cron:security-scan-snapshot-hourly', 'price_sync:thyrocare', 'plugin:never_synced', 'page:https://old.test/')) = 0, 'rows of removed jobs, providers, plugins and pages go');
 
 select public.check_that((select count(*) from cron.job where jobname = 'system-health-check' and schedule = '*/10 * * * *') = 1, 'cron job scheduled every ten minutes');
 select public.check_that(not has_function_privilege('authenticated', 'public.system_health_check()', 'execute') and has_function_privilege('service_role', 'public.system_health_check()', 'execute'), 'only the service role may run the health check');

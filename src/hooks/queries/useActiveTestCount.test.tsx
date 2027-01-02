@@ -14,8 +14,14 @@ const answer = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => ({
-      select: () => ({ eq: async () => answer.value }),
+    // Only the tests listed now: any other read gives a wrong figure.
+    from: (table: string) => ({
+      select: () => ({
+        eq: async (column: string, value: unknown) =>
+          table === "provider_tests" && column === "is_active" && value === true
+            ? answer.value
+            : { count: 953, error: null },
+      }),
     }),
   },
 }));

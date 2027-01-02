@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { csvCell, csvFilename, downloadCsv, toCsv } from "@/lib/os/csv";
+import {
+  csvCell,
+  csvFilename,
+  downloadCsv,
+  namedColumns,
+  toCsv,
+} from "@/lib/os/csv";
 
 type Row = {
   page: string | null;
@@ -12,6 +18,29 @@ const columns = [
   { header: "Clicks", value: (r: Row) => r.clicks },
   { header: "Share", value: (r: Row) => r.share },
 ];
+
+describe("namedColumns", () => {
+  it("quotes, escapes and writes lists as JSON", () => {
+    expect(
+      toCsv(
+        [
+          { a: 'He said "hi"', b: ["x", "y"], c: null },
+          { a: "plain", b: 1.5, c: true },
+        ],
+        namedColumns(["a", "b", "c"]),
+      ),
+    ).toBe('a,b,c\r\n"He said ""hi""","[""x"",""y""]",\r\nplain,1.5,true\r\n');
+  });
+
+  it("neutralises cells a spreadsheet would run as a formula", () => {
+    expect(
+      toCsv(
+        [{ a: "=HYPERLINK(1)" }, { a: "+44" }, { a: -5 }],
+        namedColumns(["a"]),
+      ),
+    ).toBe("a\r\n'=HYPERLINK(1)\r\n'+44\r\n-5\r\n");
+  });
+});
 
 describe("csvCell", () => {
   it("leaves plain text alone", () => {

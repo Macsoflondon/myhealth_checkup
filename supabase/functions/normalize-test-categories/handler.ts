@@ -9,7 +9,6 @@
 // trigger uses. Until 29/12/2026 it guessed labels from names and rewrote every test in one press.
 
 import {
-  adminCorsHeaders,
   adminJson,
   runAdminRpc,
   type AdminRpcDeps,
@@ -45,8 +44,6 @@ export function readChanges(value: unknown): Change[] | null {
 
 export function createHandler(deps: AdminRpcDeps) {
   return async (req: Request): Promise<Response> => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: adminCorsHeaders });
     if (req.method !== "POST") return adminJson({ error: "Use POST." }, 405);
 
     const authHeader = req.headers.get("Authorization") ?? "";

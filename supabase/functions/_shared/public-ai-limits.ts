@@ -3,101 +3,44 @@
 // and 30 a day from one address for each tool, and one shared ceiling of
 // 1,000 paid calls in any 24 hours across every visitor and tool. Past the
 // ceiling the tools answer from their own rules.
-import type { SupabaseClient } from "npm:@supabase/supabase-js@2.51.0";
-import { rateLimitHit } from "./rate-limit.ts";
+import { rateLimitHit, type RateLimitClient } from "./rate-limit.ts";
 
 export const MINUTE_LIMIT = 8;
 export const DAILY_LIMIT = 30;
-export const DAILY_WINDOW_MS = 24 * 60 * 60 * 1000;
-
 export const AI_DAILY_GLOBAL_LIMIT = 1000;
 export const GLOBAL_DAILY_ENDPOINT = "ai-human-context-paid-global-daily";
 export const GLOBAL_DAILY_CLIENT_KEY = "all-visitors";
 
-export interface DailyWindow {
-  request_count: number;
-  window_start: string;
-}
-
-export type DailyDecision =
-  | { allowed: true; action: "start" }
-  | { allowed: true; action: "increment"; nextCount: number }
-  | { allowed: false };
-
-/** Whether one more hit fits in a rolling 24-hour window. */
-export function decideDailyWindow(
-  window: DailyWindow | null,
-  limit: number,
-  now: number,
-): DailyDecision {
-  if (!window) return { allowed: true, action: "start" };
-  const started = Date.parse(window.window_start);
-  if (!Number.isFinite(started) || now - started >= DAILY_WINDOW_MS)
-    return { allowed: true, action: "start" };
-  const count = Number(window.request_count) || 0;
-  return count >= limit
-    ? { allowed: false }
-    : { allowed: true, action: "increment", nextCount: count + 1 };
-}
-
-type StoredWindow = DailyWindow & { id: string };
-
-async function readWindow(
-  db: SupabaseClient,
-  endpoint: string,
-  clientKey: string,
-): Promise<{ row: StoredWindow | null; failed: boolean }> {
-  const { data, error } = await db
-    .from("api_rate_limits")
-    .select("id, request_count, window_start")
-    .eq("endpoint", endpoint)
-    .eq("client_key", clientKey)
-    .order("window_start", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return { row: data as StoredWindow | null, failed: Boolean(error) };
-}
-
 /**
- * Counts one hit in a rolling window. False when the hit was not counted: the
- * window is full, the store failed or another request changed the row first.
+ * Counts one hit in a rolling 24 hours, in one statement (daily_limit_hit), so
+ * two requests in the same moment both count. Answers how many hits the window
+ * now holds, or 0 when the limit is used up. The endpoint ends in "-daily", or
+ * the hourly cleanup would drop its row. Throws when the counter fails.
  */
-async function countHit(
-  db: SupabaseClient,
+async function countDailyHit(
+  db: RateLimitClient,
   endpoint: string,
   clientKey: string,
   limit: number,
-): Promise<{ allowed: boolean; count: number; failed: boolean }> {
-  const { row, failed } = await readWindow(db, endpoint, clientKey);
-  if (failed) return { allowed: false, count: 0, failed: true };
-  const decision = decideDailyWindow(row, limit, Date.now());
-  if (!decision.allowed) return { allowed: false, count: limit, failed: false };
+): Promise<number> {
+  const { data, error } = await db.rpc("daily_limit_hit", {
+    p_endpoint: endpoint,
+    p_client_key: clientKey,
+    p_limit: limit,
+  });
+  if (error || typeof data !== "number")
+    throw new Error("daily limit call failed");
+  return data;
+}
 
-  const count = decision.action === "start" ? 1 : decision.nextCount;
-  if (!row) {
-    const { error } = await db.from("api_rate_limits").insert({
-      endpoint,
-      client_key: clientKey,
-      request_count: 1,
-      window_start: new Date().toISOString(),
-    });
-    return { allowed: !error, count, failed: Boolean(error) };
-  }
-  const { data, error } = await db
-    .from("api_rate_limits")
-    .update({
-      request_count: count,
-      window_start:
-        decision.action === "start"
-          ? new Date().toISOString()
-          : row.window_start,
-    })
-    .eq("id", row.id)
-    .eq("request_count", Number(row.request_count))
-    .select("id")
-    .maybeSingle();
-  const stored = !error && data !== null;
-  return { allowed: stored, count, failed: !stored };
+/** True while the caller is within a daily limit. Throws when the counter fails. */
+export async function dailyLimitHit(
+  db: RateLimitClient,
+  endpoint: `${string}-daily`,
+  clientKey: string,
+  limit: number,
+): Promise<boolean> {
+  return (await countDailyHit(db, endpoint, clientKey, limit)) > 0;
 }
 
 /**
@@ -106,7 +49,7 @@ async function countHit(
  * what that can cost.
  */
 export async function visitorLimitReached(
-  db: SupabaseClient,
+  db: RateLimitClient,
   tool: string,
   clientKey: string,
 ): Promise<"minute" | "day" | null> {
@@ -116,24 +59,40 @@ export async function visitorLimitReached(
   } catch {
     console.warn(`[${tool}] minute limit could not be counted`);
   }
-  const day = await countHit(db, `${tool}-daily`, clientKey, DAILY_LIMIT);
-  return day.allowed || day.failed ? null : "day";
+  try {
+    if (!(await dailyLimitHit(db, `${tool}-daily`, clientKey, DAILY_LIMIT)))
+      return "day";
+  } catch {
+    console.warn(`[${tool}] daily limit could not be counted`);
+  }
+  return null;
 }
 
+/** unavailable: the counter could not be read, so no call may be made. */
+export type Reservation = "reserved" | "full" | "unavailable";
+
 /**
- * Takes one call from the shared ceiling. A failed store or a clash with
- * another request answers false, so it can never lead to extra spending.
+ * Takes one call from the shared ceiling. A counter that is down never leads
+ * to extra spending, and is never reported as a ceiling that was reached.
  */
-export async function reservePaidCall(db: SupabaseClient): Promise<boolean> {
-  const { allowed, count } = await countHit(
-    db,
-    GLOBAL_DAILY_ENDPOINT,
-    GLOBAL_DAILY_CLIENT_KEY,
-    AI_DAILY_GLOBAL_LIMIT,
-  );
-  if (allowed && count === AI_DAILY_GLOBAL_LIMIT)
+export async function reservePaidCall(
+  db: RateLimitClient,
+): Promise<Reservation> {
+  let count: number;
+  try {
+    count = await countDailyHit(
+      db,
+      GLOBAL_DAILY_ENDPOINT,
+      GLOBAL_DAILY_CLIENT_KEY,
+      AI_DAILY_GLOBAL_LIMIT,
+    );
+  } catch {
+    console.warn("The shared ceiling on paid AI calls could not be counted.");
+    return "unavailable";
+  }
+  if (count === AI_DAILY_GLOBAL_LIMIT)
     console.warn(
       "The shared ceiling on paid AI calls was reached: later requests get the rule-based answer.",
     );
-  return allowed;
+  return count > 0 ? "reserved" : "full";
 }

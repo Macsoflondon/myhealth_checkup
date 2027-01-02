@@ -59,4 +59,31 @@ describe("test details UUID guard", () => {
     });
     expect(inIds).toHaveBeenCalledWith("id", [id]);
   });
+
+  it("asks for at most 200 ids in one request, and joins the answers", async () => {
+    const many = Array.from(
+      { length: 450 },
+      (_, i) => `ef460159-82b6-4407-bca1-${String(i).padStart(12, "0")}`,
+    );
+    inIds.mockImplementation(async (_column: string, batch: string[]) => ({
+      data: batch.map((id) => ({ id, description: id, biomarkers_list: null })),
+      error: null,
+    }));
+    const map = await testDetailsQueryOptions(many).queryFn();
+    expect(inIds.mock.calls.map(([, batch]) => batch.length)).toEqual([
+      200, 200, 50,
+    ]);
+    expect(Object.keys(map)).toHaveLength(450);
+  });
+
+  it("fails as a whole when one batch fails", async () => {
+    const many = Array.from(
+      { length: 201 },
+      (_, i) => `ff460159-82b6-4407-bca1-${String(i).padStart(12, "0")}`,
+    );
+    inIds
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: null, error: new Error("down") });
+    await expect(testDetailsQueryOptions(many).queryFn()).rejects.toThrow();
+  });
 });

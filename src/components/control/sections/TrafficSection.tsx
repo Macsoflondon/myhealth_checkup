@@ -4,22 +4,26 @@
  * complete day, so every window here is anchored on the series, not on today.
  */
 import type { ReactNode } from "react";
+import { ReadState } from "@/components/control/read-state";
 import { Button } from "@/components/ui/button";
+import { DailyChart } from "@/components/os/daily-chart";
 import {
   BarList,
-  DailyChart,
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
   Limitations,
-  LoadingRows,
   Panel,
   StatusPill,
   type SourceInfo,
 } from "@/components/os/ui";
-import { useOsRange, usePluginStatus, useSnapshot } from "@/hooks/os/useOs";
+import {
+  useOsRange,
+  usePluginSnapshots,
+  usePluginStatus,
+  useSnapshot,
+} from "@/hooks/os/useOs";
 import { providerForHost } from "@/lib/affiliate/affiliate-config";
 import {
   formatAgo,
@@ -31,6 +35,7 @@ import {
 } from "@/lib/os/format";
 import {
   lastNDays,
+  fromFirstRecord,
   previousNDays,
   rangeDays,
   snapshotRangeKey,
@@ -39,6 +44,10 @@ import { ctr, daySpan, ratio, sumBy, weightedPosition } from "@/lib/os/series";
 import type { OsStatusResponse } from "@/lib/os/types";
 import { Link } from "@/lib/router-compat";
 import { getOsPlugin } from "../../../../supabase/functions/_shared/os/catalog";
+import {
+  GA4_CHANNEL_ROWS,
+  GA4_OUTBOUND_DOMAIN_ROWS,
+} from "../../../../supabase/functions/_shared/os/contract";
 import type {
   Ga4Channels,
   Ga4Daily,
@@ -58,15 +67,13 @@ const TOP_ROWS = 10;
 const STALE_AFTER_MS = 6 * 60 * 60 * 1000;
 
 const GA4_TAG_NOTE =
-  "This codebase does not load a GA4 tag. src/lib/analytics.ts forwards events to gtag only if a tag is already on the page, so GA4 holds data only if the tag is added another way, for example through Google Tag Manager, and only for visitors who accept analytics cookies.";
+  "The site does not load a GA4 tag. GA4 holds data only if a tag is added another way, for example through Google Tag Manager, and only for visitors who accept analytics cookies.";
 
 function limitationsOf(pluginId: string): string[] {
   return getOsPlugin(pluginId)?.limitations ?? [];
 }
 
 type Snapshot<T> = {
-  isLoading: boolean;
-  error: unknown;
   data: T | null;
   fetchedAt: string | null;
 };
@@ -116,6 +123,15 @@ function missingSettings(
 // ---------------------------------------------------------------------------
 
 export default function TrafficSection() {
+  const snapshots = usePluginSnapshots();
+  return (
+    <ReadState query={snapshots} what="Traffic and search figures" rows={8}>
+      {() => <TrafficBody />}
+    </ReadState>
+  );
+}
+
+function TrafficBody() {
   const [range] = useOsRange();
   const days = rangeDays(range);
   const key = snapshotRangeKey(range);
@@ -142,14 +158,7 @@ export default function TrafficSection() {
         title={GA4}
         intro="Visits to the site as Google Analytics 4 (GA4) recorded them."
       >
-        {ga4Daily.isLoading ? (
-          <PartLoading
-            kpis={["Sessions", "Users", "Engaged sessions", "Key events"]}
-            chart="Sessions per day"
-          />
-        ) : ga4Daily.error ? (
-          <ErrorNote error={ga4Daily.error} />
-        ) : ga4Daily.data ? (
+        {ga4Daily.data ? (
           <Ga4Body
             daily={ga4Daily}
             pages={ga4Pages}
@@ -175,19 +184,7 @@ export default function TrafficSection() {
         title={GSC}
         intro="How the site appears in Google search results."
       >
-        {gscDaily.isLoading ? (
-          <PartLoading
-            kpis={[
-              "Clicks",
-              "Impressions",
-              "Click-through rate",
-              "Average position",
-            ]}
-            chart="Search clicks per day"
-          />
-        ) : gscDaily.error ? (
-          <ErrorNote error={gscDaily.error} />
-        ) : gscDaily.data ? (
+        {gscDaily.data ? (
           <GscBody
             daily={gscDaily}
             queries={gscQueries}
@@ -231,21 +228,6 @@ function Part({
       </div>
       {children}
     </section>
-  );
-}
-
-function PartLoading({ kpis, chart }: { kpis: string[]; chart: string }) {
-  return (
-    <>
-      <KpiGrid>
-        {kpis.map((label) => (
-          <KpiTile key={label} label={label} value={null} loading />
-        ))}
-      </KpiGrid>
-      <Panel title={chart}>
-        <LoadingRows rows={6} />
-      </Panel>
-    </>
   );
 }
 
@@ -333,7 +315,10 @@ function Ga4Body({
   connection: Connection;
 }) {
   const all = daily.data?.days ?? [];
-  const win = dailyWindow(all, days);
+  const win = dailyWindow(
+    fromFirstRecord(all, (d) => d.sessions > 0),
+    days,
+  );
   const hasSessions = sumBy(all, "sessions") > 0;
   const rangedSource = (updatedAt: string | null): SourceInfo => ({
     label: GA4,
@@ -356,7 +341,7 @@ function Ga4Body({
           <EmptyState title="GA4 has no visits on record">
             The last sync worked, but GA4 returned no sessions for this
             property. GA4 holds data only when a GA4 tag on the site sends it,
-            and this codebase does not load one. See Known limitations below.
+            and the site does not load one. See Known limitations below.
           </EmptyState>
         </Panel>
       </>
@@ -463,7 +448,7 @@ function Ga4Body({
 
         <Panel
           title="Channels"
-          subtitle="How visitors arrived, grouped by GA4's default channels such as Organic Search, Direct and Referral."
+          subtitle={`How visitors arrived, grouped by GA4's default channels such as Organic Search, Direct and Referral. The ${GA4_CHANNEL_ROWS} with the most sessions.`}
           source={rangedSource(channels.fetchedAt)}
         >
           <Ga4ChannelsTable data={channels.data} rangeKey={rangeKey} />
@@ -479,8 +464,10 @@ function Ga4Body({
           <div className="space-y-2">
             <OutboundList data={outbound.data} rangeKey={rangeKey} />
             <p className="text-xs text-muted-foreground">
-              Our own click log is the main record of provider clicks. GA4
-              counts only visitors who accept analytics cookies.
+              Built from the {GA4_OUTBOUND_DOMAIN_ROWS} sites with the most
+              clicks, so Other sites leaves out the rest. Our own click log is
+              the main record of provider clicks. GA4 counts only visitors who
+              accept analytics cookies.
             </p>
             <Link
               to="/control/clicks"

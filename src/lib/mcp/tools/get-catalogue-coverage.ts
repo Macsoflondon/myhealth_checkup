@@ -1,5 +1,6 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { allRows } from "../../../../supabase/functions/_shared/all-rows";
 import { runAdminTool } from "../admin-guard";
 
 type TestRow = {
@@ -37,32 +38,34 @@ export default defineTool({
       "get_catalogue_coverage",
       args,
       async ({ client }) => {
-        const [tests, categories, mappings] = await Promise.all([
-          client
-            .from("provider_tests")
-            .select(
-              "id, provider_id, canonical_category, is_active, last_validated_at",
-            )
-            .eq("is_active", true)
-            .limit(20000),
+        const [rows, categories, mappings] = await Promise.all([
+          allRows<TestRow>((from, to) =>
+            client
+              .from("provider_tests")
+              .select(
+                "id, provider_id, canonical_category, is_active, last_validated_at",
+              )
+              .eq("is_active", true)
+              .order("id")
+              .range(from, to),
+          ),
           client
             .from("categories")
-            .select("id, slug, name, is_active")
+            .select("id", { count: "exact", head: true })
             .eq("is_active", true),
-          client
-            .from("category_test_mapping")
-            .select("provider_test_id, category_id")
-            .limit(10000),
+          allRows<{ provider_test_id: string | null }>((from, to) =>
+            client
+              .from("category_test_mapping")
+              .select("provider_test_id, category_id")
+              .order("provider_test_id")
+              .order("category_id")
+              .range(from, to),
+          ),
         ]);
+        if (categories.error) return { error: categories.error.message };
 
-        const firstError = tests.error ?? categories.error ?? mappings.error;
-        if (firstError) return { error: firstError.message };
-
-        const rows = (tests.data ?? []) as TestRow[];
         const activeIds = new Set(rows.map((r) => r.id));
-        const activeMappings = (
-          (mappings.data ?? []) as { provider_test_id: string | null }[]
-        ).filter((m) =>
+        const activeMappings = mappings.filter((m) =>
           m.provider_test_id ? activeIds.has(m.provider_test_id) : false,
         );
         const cutoff = Date.now() - args.stale_after_days * 86_400_000;
@@ -116,7 +119,7 @@ export default defineTool({
             total_active_tests: rows.length,
             stale_tests: stale,
             never_validated_tests: neverValidated,
-            active_categories: categories.data?.length ?? 0,
+            active_categories: categories.count ?? 0,
             category_test_mappings: activeMappings.length,
             by_provider: [...byProvider.values()].sort(
               (a, b) => b.active_tests - a.active_tests,

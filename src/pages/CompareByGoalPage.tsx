@@ -15,8 +15,9 @@ const BENEFITS = [
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every listed provider uses UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
@@ -45,10 +46,7 @@ const CompareByGoalPage = () => {
       <StandardPageHero
         title="Compare by goal"
         strapline="Start with the outcome you're working towards and see the panels that support it, with prices and biomarker coverage side by side."
-        stats={[
-          `${goalPages.length} health goals covered`,
-          "UKAS accredited labs",
-        ]}
+        stats={[`${goalPages.length} health goals covered`]}
       />
 
       <section className="py-9 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-12 xl:px-16 bg-white min-h-[60vh]">
@@ -81,7 +79,7 @@ const CompareByGoalPage = () => {
                     {goal.explanation.slice(0, 120)}…
                   </p>
                   <span className="flex items-center text-sm font-semibold text-[#22c0d4] group-hover:text-[#e70d69] transition-colors">
-                    View recommended tests
+                    View tests to compare
                     <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
                   </span>
                 </div>

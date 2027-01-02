@@ -20,6 +20,8 @@ import {
   applyProviderRows,
   type ProviderDatasetRow,
 } from "../_shared/scrape/applyProviderRows.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -31,6 +33,9 @@ const PROVIDER_ID_RE = /^[a-z0-9][a-z0-9-]{1,63}$/;
 const APIFY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -120,12 +125,17 @@ Deno.serve(async (req) => {
 
     const res = await fetch(
       `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?clean=true&format=json`,
-      { headers: { Authorization: `Bearer ${apifyToken}` } },
+      {
+        headers: { Authorization: `Bearer ${apifyToken}` },
+        signal: AbortSignal.timeout(30_000),
+      },
     );
     if (!res.ok) {
-      const errorBody = await res.text();
-      const message = `Apify dataset read failed [${res.status}]: ${errorBody.slice(0, 400)}`;
-      console.error(`[apify-ingest] ${message}`);
+      console.error(
+        `[apify-ingest] HTTP ${res.status}:`,
+        (await limitedText(res)).slice(0, 400),
+      );
+      const message = "Apify did not hand over the results of the run.";
       await supabase.from("scraper_alerts").insert({
         provider_id: providerId,
         alert_type: "scrape_failed",
@@ -145,7 +155,7 @@ Deno.serve(async (req) => {
       return json({ success: false, error: message }, 502);
     }
 
-    const items = (await res.json()) as ProviderDatasetRow[];
+    const items = JSON.parse(await limitedText(res)) as ProviderDatasetRow[];
     if (!Array.isArray(items))
       return json({ error: "Dataset did not return an array" }, 502);
 

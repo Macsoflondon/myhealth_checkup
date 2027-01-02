@@ -9,7 +9,7 @@ const Enhanced3StepProcess = () => {
       ),
       title: "Choose your test",
       description:
-        "Browse our curated selection of health tests from trusted UK providers. Compare prices, biomarkers and result times to find the right test for your needs.",
+        "Browse the tests we list from UK providers. Compare what each one measures, its price, its result time and how you give the sample.",
     },
     {
       number: "02",
@@ -18,7 +18,7 @@ const Enhanced3StepProcess = () => {
       ),
       title: "Book with provider",
       description:
-        "Connect directly with your chosen provider to book your appointment. Providers offer flexible scheduling including home visits and clinic appointments.",
+        "Book and pay on the provider's own website. Each test shows the ways to give a sample that its provider offers.",
     },
     {
       number: "03",
@@ -27,7 +27,7 @@ const Enhanced3StepProcess = () => {
       ),
       title: "Get your results",
       description:
-        "Receive your comprehensive results typically within a few working days. Many providers include expert consultations to help you understand your health data.",
+        "The provider sends you the results. Each test shows its own result time, and says so where the provider includes a clinical review.",
     },
   ];
 

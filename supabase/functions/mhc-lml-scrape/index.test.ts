@@ -148,7 +148,8 @@ Deno.test(
       ],
       [
         45,
-        45,
+        // No total is sent: the database works it out when it stores the row.
+        undefined,
         true,
         true,
         true,
@@ -168,6 +169,7 @@ Deno.test(
       differ: 0,
       unreadable: 0,
       filled: 0,
+      replaced: 0,
       unreadable_tests: [],
     });
   },
@@ -262,7 +264,7 @@ Deno.test(
       result.row("auto")["url"],
       `${ORIGIN}/product/hair-loss-profile`,
     );
-    assertEquals(result.row("auto")["total_expected_cost"], 185);
+    assertEquals("total_expected_cost" in result.row("auto"), false);
     assertEquals(result.row("person")["is_active"], false);
     assertEquals(result.database.tables["provider_tests"]?.length, 3);
   },
@@ -296,7 +298,7 @@ Deno.test(
       [
         `${ORIGIN}/product/PGx`,
         199,
-        199,
+        undefined,
         ["Ferritin", "Iron"],
         "womens-health",
         "Women's Health",
@@ -412,3 +414,367 @@ Deno.test("a section the shop has removed is not a failure", async () => {
   });
   assertEquals(result.log["status"], "success");
 });
+
+Deno.test(
+  "a run that finds every test as stored writes one stamp and reports no update",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Profile"),
+      storedTest("other", "other", "Other Profile"),
+    ];
+    const pages = {
+      "/product-category/all": listing("iron", "other"),
+      "/product/iron": productPage("Iron Profile", "45.00"),
+      "/product/other": productPage("Other Profile", "39.00"),
+    };
+    const first = await run(rows, pages);
+    assertEquals(
+      [first.log["tests_updated"], first.log["tests_unchanged"]],
+      [2, 0],
+    );
+    const again = await run(rows, pages);
+    assertEquals(
+      [again.log["tests_updated"], again.log["tests_unchanged"]],
+      [0, 2],
+    );
+    assertEquals(
+      again.database.writes
+        .filter((write) => write.table === "provider_tests")
+        .map((write) => [[...write.ids].sort(), Object.keys(write.body)]),
+      [[["iron", "other"], ["last_validated_at"]]],
+    );
+  },
+);
+
+Deno.test(
+  "a clinician review is what the page states: stated, denied or not stated",
+  async () => {
+    const withLine = (name: string, line: string) =>
+      productPage(name, "39.00").replace("<h1>", `<p>${line}</p><h1>`);
+    const rows = [
+      storedTest("silent", "silent", "Silent", { gp_review_included: true }),
+      storedTest("stated", "stated", "Stated", { gp_review_included: null }),
+      storedTest("denied", "denied", "Denied", { gp_review_included: true }),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("silent", "stated", "denied"),
+      "/product/silent": productPage("Silent", "39.00"),
+      "/product/stated": withLine("Stated", "Includes doctors analysis"),
+      "/product/denied": withLine(
+        "Denied",
+        "Results are not reviewed by a doctor.",
+      ),
+    });
+    assertEquals(
+      ["silent", "stated", "denied"].map(
+        (id) => result.row(id)["gp_review_included"],
+      ),
+      [null, true, false],
+    );
+  },
+);
+
+Deno.test(
+  "a stored description the product record does not give is removed",
+  async () => {
+    const rows = [
+      storedTest("bare", "bare", "Bare", {
+        description: "Words that were never on this product's page.",
+        description_scraped: "Words that were never on this product's page.",
+        description_source: "scraped_verbatim",
+      }),
+      storedTest("told", "told", "Told", { description: "Older words." }),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("bare", "told"),
+      // A record whose description is a label, not a description.
+      "/product/bare": productPage("Bare", "39.00", { description: "Bare" }),
+      "/product/told": productPage("Told", "39.00", {
+        description: "<p>Checks iron &amp; ferritin in one sample.</p>",
+      }),
+    });
+    const bare = result.row("bare");
+    assertEquals(
+      [
+        bare["description"],
+        bare["description_scraped"],
+        bare["description_source"],
+      ],
+      [null, null, null],
+    );
+    assertEquals(
+      result.row("told")["description"],
+      "Checks iron & ferritin in one sample.",
+    );
+    assertEquals(result.metadata["without_description"], 1);
+  },
+);
+
+Deno.test(
+  "a stored was price is removed: the product record holds one price, and no other is read",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Profile", {
+        original_price: 59,
+        was_price: 59,
+      }),
+    ];
+    // The fixture page prints "Was £999.00" above the product, as a page can
+    // for another product. It is not this product's record and is not read.
+    const result = await run(rows, {
+      "/product-category/all": listing("iron"),
+      "/product/iron": productPage("Iron Profile", "39.00"),
+    });
+    const row = result.row("iron");
+    assertEquals(
+      [row["price"], row["original_price"], row["was_price"]],
+      [39, null, null],
+    );
+  },
+);
+
+Deno.test(
+  "a test the shop renamed takes the name in its product record",
+  async () => {
+    const rows = [
+      storedTest("iron", "iron", "Iron Check"),
+      storedTest("same", "same", "Men's Health"),
+    ];
+    const result = await run(rows, {
+      "/product-category/all": listing("iron", "same"),
+      "/product/iron": productPage("Iron Status Profile", "39.00"),
+      "/product/same": productPage("Men’s Health", "39.00"),
+    });
+    assertEquals(
+      ["iron", "same"].map((id) => result.row(id)["test_name"]),
+      ["Iron Status Profile", "Men's Health"],
+    );
+    assertEquals(result.metadata["renamed"], [
+      { test_id: "iron", from: "Iron Check", to: "Iron Status Profile" },
+    ]);
+  },
+);
+
+Deno.test(
+  "an allergy panel stores the allergens its page itemises, and its number",
+  async () => {
+    // The shape of Allergy Complete, saved on 28/12/2026, with fewer names.
+    const page = productPage("Allergy Complete", "249.00", {
+      markers: ["Allergy Complete - ALEX Explorer"],
+    }).replace(
+      "</body>",
+      `<h3>What allergens are tested for?</h3><p>Please see the table below for the full list of allergens.</p>
+<p><strong>Moulds &amp; Yeast</strong></p><p><i>Alternaria alternata</i>,&nbsp;<i>Aspergillus fumigatus</i>, Baker's yeast</p>
+<p><strong>Legumes &amp; Nuts</strong></p><p>Almond, Walnut</p>
+<p><strong>Tree Pollens</strong></p><p>Hazel, Walnut</p>
+<p><strong>Cereals &amp; Seeds</strong></p><p>Corn flour, Corn, cereal, Cultivated rye&nbsp;</p>
+<h3>Included in the test:</h3><ul><li>ELISA-based IgE multiplex test of 295 allergens from only a finger prick sample of blood</li><li>Total IgE</li></ul></body>`,
+    );
+    const pages = {
+      "/product-category/all": listing("allergy", "iron"),
+      "/product/allergy": page,
+      "/product/iron": productPage("Iron", "39.00"),
+    };
+    const first = await run(
+      [
+        storedTest("allergy", "allergy", "Allergy Complete", {
+          measurement_type: "allergens",
+          biomarkers_list: ["Alternaria alternata", "Almond"],
+          biomarker_count: 295,
+        }),
+        storedTest("iron", "iron", "Iron", { measurement_type: "biomarkers" }),
+      ],
+      pages,
+    );
+    const names = [
+      "Alternaria alternata",
+      "Aspergillus fumigatus",
+      "Baker's yeast",
+      "Almond",
+      "Walnut",
+      "Hazel",
+      "Corn flour",
+      "Corn, cereal",
+      "Cultivated rye",
+    ];
+    const row = first.row("allergy");
+    assertEquals(
+      [row["biomarkers_list"], row["biomarker_count"], row["measurement_type"]],
+      [names, 295, "allergens"],
+    );
+    assertEquals(first.row("iron")["biomarkers_list"], ["Ferritin"]);
+    const second = await run([row, first.row("iron")], pages);
+    assertEquals(second.log["tests_updated"], 0);
+  },
+);
+
+Deno.test(
+  "pages without their badge and text empty no stored fact, and the run says so",
+  async () => {
+    const slugs = ["a", "b", "c", "d", "e"];
+    const pages = (change: (html: string) => string) =>
+      Object.fromEntries(
+        slugs.map((slug) => [
+          `/product/${slug}`,
+          change(productPage(slug, "39.00")),
+        ]),
+      );
+    const rows = () => slugs.map((slug) => storedTest(slug, slug, slug));
+    const first = await run(
+      rows(),
+      pages((html) => html),
+    );
+    const held = slugs.map((slug) => ({ ...first.row(slug) }));
+    assertEquals(held[0]?.["turnaround_days_text"], "Next day results");
+    const second = await run(
+      held.map((row) => ({ ...row })),
+      pages((html) =>
+        html
+          .replace("Next Day Results", "Fast")
+          .replace('"description"', '"summary"'),
+      ),
+    );
+    for (const [index, slug] of slugs.entries())
+      assertEquals(
+        [
+          second.row(slug)["turnaround_days_text"],
+          second.row(slug)["description"],
+        ],
+        [held[index]?.["turnaround_days_text"], held[index]?.["description"]],
+      );
+    assertEquals(second.log["status"], "partial");
+    // One page that says less than before has changed, and is counted once.
+    const third = await run(
+      held.map((row) => ({ ...row })),
+      {
+        "/product-category/all": listing(...slugs),
+        ...pages((html) => html),
+        "/product/b": productPage("b", "39.00").replace(
+          "Next Day Results",
+          "Fast",
+        ),
+      },
+    );
+    assertEquals(third.row("b")["turnaround_days_text"], null);
+    assertEquals("last_validated_at" in third.row("b"), true);
+    assertEquals(
+      [
+        third.log["status"],
+        third.log["tests_updated"],
+        third.log["tests_unchanged"],
+      ],
+      ["success", 1, 4],
+    );
+  },
+);
+
+Deno.test(
+  "prices in another unit are not written, and no new product is added beside them",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const shop = (price: (id: string) => string) =>
+      Object.fromEntries([
+        ["/product-category/all", listing(...ids, "new")],
+        ...[...ids, "new"].map((id) => [
+          `/product/${id}`,
+          productPage(`Test ${id}`, price(id)),
+        ]),
+      ]);
+    const rows = () => ids.map((id) => storedTest(id, id, `Test ${id}`));
+    const pence = await run(
+      rows(),
+      shop((id) => (id === "e" ? "45.00" : "3900.00")),
+    );
+    assertEquals(
+      ids.map((id) => pence.row(id)["price"]),
+      [39, 39, 39, 39, 39],
+    );
+    assertEquals(pence.named("Test new"), undefined);
+    assertEquals(pence.log["status"], "partial");
+    assertEquals("last_validated_at" in pence.row("a"), false);
+    // A price that went up everywhere is written, and the new test added.
+    const dearer = await run(
+      rows(),
+      shop(() => "45.00"),
+    );
+    assertEquals(
+      [dearer.row("a")["price"], dearer.named("Test new")?.["price"]],
+      [45, 45],
+    );
+  },
+);
+
+Deno.test(
+  "a shop that moved every address and prints pence is not read as pounds",
+  async () => {
+    const ids = ["a", "b", "c", "d"];
+    const shop = (price: string) =>
+      Object.fromEntries([
+        [
+          "/product-category/all",
+          listing("new", ...ids.map((id) => `${id}-2`)),
+        ],
+        ["/product/new", productPage("Test new", price)],
+        ...ids.map((id) => [
+          `/product/${id}-2`,
+          productPage(`Test ${id}`, price),
+        ]),
+      ]);
+    const rows = () => ids.map((id) => storedTest(id, id, `Test ${id}`));
+    const pence = await run(rows(), shop("3900.00"));
+    assertEquals(
+      ids.map((id) => pence.row(id)["price"]),
+      [39, 39, 39, 39],
+    );
+    assertEquals(pence.named("Test new"), undefined);
+    assertEquals(
+      (pence.log["errors"] as FakeRow[]).some(({ message }) =>
+        String(message).startsWith("4 of 4 prices are over 3 times"),
+      ),
+      true,
+    );
+    const pounds = await run(rows(), shop("45.00"));
+    assertEquals(
+      [
+        pounds.row("a")["price"],
+        pounds.row("a")["url"],
+        pounds.named("Test new")?.["price"],
+      ],
+      [45, `${ORIGIN}/product/a-2`, 45],
+    );
+  },
+);
+
+Deno.test(
+  "one absurd price among right ones is not written, and a person is told",
+  async () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    const result = await run(
+      ids.map((id) => storedTest(id, id, `Test ${id}`)),
+      Object.fromEntries([
+        ["/product-category/all", listing(...ids)],
+        ...ids.map((id) => [
+          `/product/${id}`,
+          productPage(`Test ${id}`, id === "c" ? "0.39" : "45.00"),
+        ]),
+      ]),
+    );
+    assertEquals(
+      ids.map((id) => result.row(id)["price"]),
+      [45, 45, 39, 45, 45],
+    );
+    assertEquals("last_validated_at" in result.row("c"), false);
+    assertEquals(
+      (result.metadata["review_items"] as FakeRow[])
+        .filter((item) => item["kind"] === "price")
+        .map((item) => [item["test_id"], item["message"]]),
+      [
+        [
+          "c",
+          "The provider's price went from £39 to £0.39. That is too far to be right, so it was not written. Check the page.",
+        ],
+      ],
+    );
+    assertEquals(result.log["status"], "success");
+  },
+);

@@ -1,3 +1,4 @@
+import { pricesInDoubt } from "./listing-rules.ts";
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import { runAnswer, RunOutcome } from "./run-outcome.ts";
 
@@ -118,3 +119,50 @@ Deno.test(
     assertEquals(runAnswer("success", []), { httpStatus: 200 });
   },
 );
+
+Deno.test(
+  "a few tests without a price are not for sale; many are a page we misread",
+  () => {
+    const run = (read: number, unpriced: number) => {
+      const outcome = new RunOutcome();
+      for (let i = 0; i < read; i++) outcome.read();
+      for (let i = 0; i < unpriced; i++) outcome.unpriced();
+      return outcome;
+    };
+    // Or a test the provider no longer sells would keep every other delisting
+    // waiting for good.
+    assertEquals(run(30, 3).status, "success");
+    assertEquals(run(30, 3).metadata().pages_without_price, 3);
+    assertEquals(run(9, 4).status, "partial");
+    assertEquals(run(9, 4).errors, [
+      {
+        message:
+          "4 of 13 tests show no price, so the provider may have changed its pages",
+      },
+    ]);
+    assertEquals(run(0, 1).status, "error");
+    assertEquals("pages_without_price" in run(1, 0).metadata(), false);
+  },
+);
+
+Deno.test("a held run says so first, in the words its readers look for", () => {
+  // private.sync_problem() and runProblem() (Crux Control) search for these
+  // words. A change here is a change there.
+  const WORDS = "no price was written";
+  const shop = [39, 59, 99, 149];
+  for (const doubt of [
+    pricesInDoubt(shop.map((held) => ({ held, next: held * 100 }))),
+    pricesInDoubt(shop.map((held) => ({ held, next: 60 }))),
+  ]) {
+    assertEquals(doubt?.includes(WORDS), true, String(doubt));
+    const outcome = new RunOutcome();
+    outcome.read();
+    // More failed pages than a run's log holds, as Lola Health can have.
+    for (let i = 0; i < 60; i++) outcome.unread({ message: `page ${i}` });
+    outcome.problem({ message: doubt ?? "" });
+    assertEquals(outcome.errors.length, 50);
+    assertEquals(outcome.errors[0]?.message, doubt);
+    assertEquals(outcome.metadata().problem_count, 61);
+    assertEquals(outcome.status, "partial");
+  }
+});

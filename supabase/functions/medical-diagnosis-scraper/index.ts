@@ -4,7 +4,11 @@
  * under their parent test. Writes via shared provenance pipeline.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
 import {
   upsertWithProvenance,
@@ -35,6 +39,9 @@ function isBoilerplate(text: string): boolean {
 }
 
 import { resolveScrapedFee } from "./fees.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 export { extractPhlebotomyFee } from "./fees.ts";
 
 interface WooPrices {
@@ -93,7 +100,7 @@ function slugify(s: string): string {
 
 function determineCategory(
   title: string,
-  description: string,
+  description: string | null,
   cats: WooCategory[],
 ): string {
   const catText = cats
@@ -166,19 +173,28 @@ async function fetchWooPage(
       "User-Agent": "MyHealthCheckup/1.0",
       Accept: "application/json",
     },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) {
     if (res.status === 400 || res.status === 404) return [];
     throw new Error(`Woo store/products HTTP ${res.status}`);
   }
-  return await res.json();
+  return JSON.parse(await limitedText(res));
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -389,8 +405,8 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
-    const msg = getErrorMessage(err);
-    console.error("[medical-diagnosis] fatal:", msg);
+    console.error("[medical-diagnosis] fatal:", getErrorMessage(err));
+    const msg = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scraping_jobs")
       .update({ status: "failed", error_message: msg })

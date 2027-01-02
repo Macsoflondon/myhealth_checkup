@@ -11,6 +11,8 @@ import {
   readJsonBody,
 } from "../../../../supabase/functions/_shared/request-body";
 import { isActiveAccount } from "../../../../supabase/functions/_shared/account-status";
+import { COMPANY_LINE } from "../../../../supabase/functions/_shared/company";
+import { isEmailAddress } from "../../../../supabase/functions/_shared/email-address";
 import { outputAccessError } from "../../../../supabase/functions/fhir-export/output-access";
 import {
   signExportOutput,
@@ -27,6 +29,8 @@ type Handler = (request: Request) => Promise<Response>;
 
 /** Each key the shared limiter was asked to count, as endpoint:key. */
 const rateLimitKeys: string[] = [];
+/** Who the shared sender was asked to email. */
+const sentEmails: string[] = [];
 
 function loadHandler(name: string, createClient: () => unknown) {
   const source = readFileSync(
@@ -57,9 +61,27 @@ function loadHandler(name: string, createClient: () => unknown) {
       checkShareToken,
       createShareToken,
       MAX_SHARE_DAYS,
-      outboundEmailAllowed: async () => false,
+      outboundEmailAllowed: async () => true,
+      // The shared sender: here every email is accepted.
+      sendEmail: async (email: { to: string[] }) => {
+        sentEmails.push(email.to.join(","));
+        return {
+          outcome: "sent",
+          accepted: 1,
+          sender: "support@myhealthcheckup.co.uk",
+          status: 200,
+          error: null,
+        };
+      },
+      // The real rule for what counts as one email address.
+      isEmailAddress,
+      BRAND_SENDER_NAME: "YourHealth Checkup",
+      // The company details each business email ends with.
+      COMPANY_LINE,
+      SUPPORT_ADDRESS: "support@myhealthcheckup.co.uk",
       // The shared limiter: a keyed hash of the address, never the address.
       ipRateKey: async () => "hashed-address",
+      hmacHex: async () => "hashed-mailbox",
       rateLimitHit: async (_client: unknown, endpoint: string, key: string) => {
         rateLimitKeys.push(`${endpoint}:${key}`);
         return true;
@@ -228,6 +250,45 @@ describe("FHIR shared export consent", () => {
     expect(calls.find((c) => c.method === "update")?.args[0]).toMatchObject({
       access_count: 5,
     });
+  });
+
+  // Until 31/12/2026 every call to the read log failed in the database and
+  // the function dropped the answer, so no read of health data was recorded.
+  it("records a recipient's read against the sharing grant", async () => {
+    const { client, calls } = mockClient({
+      data_sharing_grants: { data: grant },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
+    });
+    const response = await loadHandler(
+      "fhir-export",
+      () => client,
+    )(await request());
+    expect(response.status).toBe(200);
+    expect(
+      calls.find((c) => c.table === "rpc:log_data_access_with_reason")?.args[0],
+    ).toEqual({
+      _table_name: "data_sharing_grants",
+      _record_id: "grant",
+      _reason_code: "DATA_SHARING_GRANT_ACCESS",
+      _purpose: "Recipient accessed grant grant",
+      _classification: "C3",
+    });
+  });
+
+  it("says so when a read could not be recorded", async () => {
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { client } = mockClient({
+      data_sharing_grants: { data: grant },
+      clinical_consent_records: { data: { id: "c1", expires_at: null } },
+      "rpc:log_data_access_with_reason": {
+        error: { message: "permission denied for table audit_logs" },
+      },
+    });
+    await loadHandler("fhir-export", () => client)(await request());
+    expect(said).toHaveBeenCalledWith(
+      "fhir-export: the read was not recorded (DATA_SHARING_GRANT_ACCESS): permission denied for table audit_logs",
+    );
+    said.mockRestore();
   });
 
   it.each([
@@ -436,40 +497,61 @@ describe("selected subscriber and export security fixes", () => {
       ),
     ).toBe(true);
   });
-  it.each([{}, { error: { code: "23505" } }])(
-    "newsletter signup never reads or updates private subscriber records",
-    async (result) => {
-      const { client, calls } = mockClient({ newsletter_subscribers: result });
-      const response = await loadHandler(
-        "newsletter-subscribe",
-        () => client,
-      )(
-        new Request("https://example.test/newsletter-subscribe", {
-          method: "POST",
-          body: JSON.stringify({
-            email: "visitor@example.test",
-            consent: true,
-          }),
+  it("newsletter signup never reads or updates private subscriber records", async () => {
+    // The handler does the same for an address that is new, pending,
+    // unsubscribed or already active: one call to the database function
+    // that holds the rule (migration 20270102174321), which gives back only
+    // the unsubscribe token for the email. It never reads the list, so its
+    // answer cannot tell a caller who is subscribed, and it never writes a
+    // status, so it cannot undo an opt-out.
+    const { client, calls } = mockClient({
+      "rpc:newsletter_request_confirmation": {
+        data: "7b0a4f6e-3c1d-4e2a-9f5b-0a1b2c3d4e5f",
+      },
+    });
+    sentEmails.length = 0;
+    const response = await loadHandler(
+      "newsletter-subscribe",
+      () => client,
+    )(
+      new Request("https://example.test/newsletter-subscribe", {
+        method: "POST",
+        body: JSON.stringify({
+          email: "visitor@example.test",
+          consent: true,
         }),
-      );
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({
-        ok: true,
-        message: "Thanks — you're subscribed.",
-      });
-      expect(
-        calls
-          .filter((call) => call.table === "newsletter_subscribers")
-          .map((call) => call.method),
-      ).toEqual(["insert"]);
-      // The limiter counts a hash through the shared counter. The function
-      // writes no address of its own to api_rate_limits.
-      expect(rateLimitKeys.at(-1)).toBe("newsletter-subscribe:hashed-address");
-      expect(calls.filter((call) => call.table === "api_rate_limits")).toEqual(
-        [],
-      );
-    },
-  );
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      message:
+        "Check your inbox. We have sent a link to confirm your subscription.",
+    });
+    expect(calls.filter((call) => call.method !== "rpc")).toEqual([]);
+    expect(calls.map((call) => call.table)).toEqual([
+      "rpc:newsletter_request_confirmation",
+    ]);
+    const [args] = calls[0].args as [Record<string, unknown>];
+    expect(Object.keys(args).sort()).toEqual([
+      "p_email",
+      "p_expires_at",
+      "p_source",
+      "p_token_hash",
+    ]);
+    // Nothing is active until the mailbox follows the link in this email.
+    expect(sentEmails).toEqual(["visitor@example.test"]);
+    // The limiters count hashes through the shared counter: one of the
+    // caller's address, one of the mailbox named. The function writes no
+    // address of either kind to api_rate_limits.
+    expect(rateLimitKeys.slice(-2)).toEqual([
+      "newsletter-subscribe:hashed-address",
+      "newsletter-subscribe-recipient:hashed-mailbox",
+    ]);
+    expect(calls.filter((call) => call.table === "api_rate_limits")).toEqual(
+      [],
+    );
+  });
 
   it.each(["output", "status"])(
     "rejects fabricated completed export %s",
@@ -596,42 +678,5 @@ describe("selected subscriber and export security fixes", () => {
   );
 });
 
-describe("translation quota identity", () => {
-  it("uses the same verified identity despite forged forwarding headers", async () => {
-    const { client, calls } = mockClient({ api_rate_limits: { count: 300 } });
-    const handler = loadHandler("translate", () => client);
-    for (const ip of ["1.2.3.4", "5.6.7.8"]) {
-      const response = await handler(
-        new Request("https://example.test/translate", {
-          method: "POST",
-          headers: { Authorization: "Bearer test", "x-forwarded-for": ip },
-          body: JSON.stringify({ texts: ["Hello"], language: "fr" }),
-        }),
-      );
-      expect(response.status).toBe(429);
-    }
-    expect(
-      calls.filter((call) => call.method === "eq").map((call) => call.args),
-    ).toEqual([
-      ["client_key", "translate:user:verified-user"],
-      ["client_key", "translate:user:verified-user"],
-    ]);
-  });
-
-  it("fails closed when quota storage is unavailable", async () => {
-    const { client } = mockClient({
-      api_rate_limits: { error: { message: "unavailable" } },
-    });
-    const response = await loadHandler(
-      "translate",
-      () => client,
-    )(
-      new Request("https://example.test/translate", {
-        method: "POST",
-        headers: { Authorization: "Bearer test" },
-        body: JSON.stringify({ texts: ["Hello"], language: "fr" }),
-      }),
-    );
-    expect(response.status).toBe(503);
-  });
-});
+// The limits of translate (the verified account, never a header; closed when
+// the counter is down) are tested in supabase/functions/translate/index.test.ts.

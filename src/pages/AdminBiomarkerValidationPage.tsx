@@ -8,8 +8,8 @@ import {
 import { ReadState } from "@/components/control/read-state";
 import { StatCard } from "@/components/control/SectionShell";
 import { EmptyState, StatusPill } from "@/components/os/ui";
-import { Button } from "@/components/ui/button";
-import { useBiomarkerGaps } from "@/hooks/os/use-control-figures";
+import { BusyButton } from "@/components/control/busy-button";
+import { useBiomarkerGaps } from "@/hooks/os/use-biomarker-gaps";
 import { formatDateTimeYear, providerName } from "@/lib/os/format";
 import { countLabel } from "@/lib/count-label";
 
@@ -138,18 +138,18 @@ export default function AdminBiomarkerValidationPage() {
                     ))}
                   </select>
                 </div>
-                <Button
+                <BusyButton
                   variant="outline"
                   className="h-10"
                   onClick={() => void gaps.refetch()}
-                  disabled={gaps.isFetching}
+                  busy={gaps.isFetching}
                 >
                   <RefreshCw
                     className={gaps.isFetching ? "animate-spin" : undefined}
                     aria-hidden
                   />
                   Refresh
-                </Button>
+                </BusyButton>
                 <p className="text-sm text-muted-foreground" role="status">
                   {shown.length} of {rows.length} shown
                 </p>

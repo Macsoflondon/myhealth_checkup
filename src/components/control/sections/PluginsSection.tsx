@@ -22,11 +22,8 @@ import {
 } from "@/components/os/ui";
 import { usePluginStatus, useSyncLog, useSyncPlugins } from "@/hooks/os/useOs";
 import { formatDateTime, formatInt } from "@/lib/os/format";
-import {
-  errorText,
-  summariseSync,
-  TRIGGER_LABEL,
-} from "@/lib/os/plugin-config";
+import { errorText } from "@/lib/admin/read-error";
+import { summariseSync, TRIGGER_LABEL } from "@/lib/os/plugin-config";
 import {
   getOsPlugin,
   OS_PLUGINS,
@@ -100,14 +97,14 @@ export default function PluginsSection() {
           <ErrorNote
             error={
               new Error(
-                `The os-plugins edge function did not answer, so each plugin's status is unknown. Settings and saved credentials below still load from the database. If you have not deployed it yet, deploy os-plugins in Supabase. Details: ${errorText(status.error)}`,
+                `Each plugin's status is not known, because the server did not answer. The settings and saved credentials below still load. ${errorText(status.error)}`,
               )
             }
           />
         ) : status.data ? (
           <SourceLine
             source={{
-              label: "Plugin status from the os-plugins edge function",
+              label: "Plugin status, read from the server",
               updatedAt: status.data.checked_at,
             }}
           />
@@ -144,7 +141,7 @@ function SyncHistory() {
   return (
     <Panel
       title="Sync history"
-      subtitle={`The latest ${SYNC_LOG_ROWS} attempts: hourly and manual syncs, and connection tests. The sync skips plugins that are turned off or not set up and logs nothing for them.`}
+      subtitle={`The latest ${SYNC_LOG_ROWS} attempts: hourly and manual syncs, and connection tests. The sync skips plugins that are turned off or were never set up and logs nothing for them. A plugin that worked before and has lost a credential is logged as skipped.`}
       source={{
         label: "Plugin sync log",
         window: "entries kept for 90 days",

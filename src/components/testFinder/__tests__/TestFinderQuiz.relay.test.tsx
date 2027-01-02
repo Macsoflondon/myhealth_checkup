@@ -1,8 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import type { ReactNode } from "react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { TestFinderQuiz } from "../TestFinderQuiz";
+import { endAiConsent, setAiConsent } from "@/lib/ai/ai-consent";
 import { TestProviders } from "@/test/test-providers";
 
 // Mock motion to avoid animation issues in tests
@@ -47,9 +48,12 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 describe("TestFinderQuiz — Medichecks Decision Tree", () => {
+  // The box itself is tested in ai-consent-tools.test.tsx.
   beforeEach(() => {
     mockInvoke.mockReset();
+    setAiConsent("anthropic", true);
   });
+  afterEach(endAiConsent);
 
   it("renders gender question as the first step", () => {
     render(<TestFinderQuiz />, { wrapper: TestProviders });
@@ -145,24 +149,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     ).toBeInTheDocument();
   });
 
-  it("sends nothing until the visitor ticks the consent box", () => {
-    render(<TestFinderQuiz />, { wrapper: TestProviders });
-    fireEvent.click(screen.getByText("Male"));
-    fireEvent.click(screen.getByText("Bowel"));
-    fireEvent.click(screen.getByText("Routine check, no symptoms"));
-    const box = screen.getByRole("checkbox", {
-      name: /including any health details, to an AI service/,
-    });
-    expect(box).not.toBeChecked();
-    const results = screen.getByRole("button", { name: /See Results/ });
-    fireEvent.click(results);
-    expect(screen.getByRole("alert")).toHaveTextContent("tick the box first");
-    fireEvent.click(box);
-    fireEvent.click(box);
-    fireEvent.click(results);
-    expect(mockInvoke).not.toHaveBeenCalled();
-  });
-
   it("calls ai-human-context with path and user context on See Results", async () => {
     mockInvoke.mockResolvedValue({
       data: {
@@ -207,7 +193,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     });
 
     // Click See Results
-    fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     // Should show analysing state
@@ -263,7 +248,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     expect(
       screen.getByText(/2,000 of 2,000 characters used/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
@@ -309,7 +293,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     expect(screen.getByText("Additional context")).toBeInTheDocument();
 
     // Click See Results without typing anything
-    fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => {
@@ -342,7 +325,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
       fireEvent.click(screen.getByText(topic));
       expect(screen.queryByText("Additional context")).not.toBeInTheDocument();
       fireEvent.click(screen.getByText(answer));
-      fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
       fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
       await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
       const body = mockInvoke.mock.calls[0]?.[1]?.body as {
@@ -385,7 +367,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     fireEvent.click(screen.getByText("Routine check-up, no symptoms"));
 
     // Context step appears, click See Results
-    fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => {
@@ -414,7 +395,6 @@ describe("TestFinderQuiz — Medichecks Decision Tree", () => {
     fireEvent.click(screen.getByText("Routine check, no symptoms"));
 
     // Context step
-    fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     fireEvent.click(screen.getByRole("button", { name: /See Results/ }));
 
     await waitFor(() => {

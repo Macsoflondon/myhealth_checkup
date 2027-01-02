@@ -14,6 +14,7 @@ import { ReadState } from "@/components/control/read-state";
 import { StatCard } from "@/components/control/SectionShell";
 import { DataTable, EmptyState, Panel } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -49,7 +50,8 @@ const SOURCE_LABELS: Record<SocSource, string> = {
   "operational-alert": "Operational alerts",
   "scraper-alert": "Price sync alerts",
   "edge-function": "Function failures",
-  "protected-call": "Refused protected calls",
+  // A call that failed is listed too. The tile above counts the refused ones.
+  "protected-call": "Protected calls refused or failed",
   cron: "Failed jobs",
   csp: "Blocked by the browser",
   audit: "Audit log",
@@ -86,7 +88,7 @@ export function SocWatchDashboard() {
   const [days, setDays] = useState<number>(7);
   const summary = useSocSummary(days);
   const signals = useQuery({
-    queryKey: ["soc-watch", days],
+    queryKey: ["control", "soc-watch", days],
     queryFn: () => fetchSocSignals(days),
     staleTime: 30_000,
     refetchInterval: 60_000,
@@ -127,10 +129,10 @@ export function SocWatchDashboard() {
             ))}
           </select>
         </label>
-        <Button
+        <BusyButton
           variant="outline"
           className="h-10"
-          disabled={summary.isFetching || signals.isFetching}
+          busy={summary.isFetching || signals.isFetching}
           onClick={() => {
             void summary.refetch();
             void signals.refetch();
@@ -145,7 +147,7 @@ export function SocWatchDashboard() {
             aria-hidden
           />
           Refresh
-        </Button>
+        </BusyButton>
       </div>
 
       <ReadState query={summary} what="The security figures" rows={3}>
@@ -251,7 +253,7 @@ function Figures({
           tone={cron.failing_now > 0 ? "bad" : "good"}
           hint={
             <Link to="/control/automations" className={linkClass}>
-              {`${formatInt(cron.runs)} runs, ${formatInt(cron.not_started)} did not start, ${period}`}
+              {`${formatInt(cron.runs)} runs, ${formatInt(cron.not_started)} failed in the database, ${period}`}
             </Link>
           }
         />
@@ -469,11 +471,6 @@ function Coverage({
       `${formatInt(figures.scraper_alerts.open)} open`,
     ],
     [
-      "Operational alerts",
-      `${formatInt(figures.operational_alerts.raised)} raised`,
-      `${formatInt(figures.operational_alerts.open)} open`,
-    ],
-    [
       "Blocked by the browser",
       `${formatInt(figures.csp_reports)} reports`,
       "–",
@@ -482,8 +479,10 @@ function Coverage({
     ["Role changes", `${formatInt(figures.role_changes)} changes`, "–"],
     [
       "Rate limits, last hour only",
-      `${formatInt(figures.rate_limits.requests)} requests`,
-      `${formatInt(figures.rate_limits.callers)} callers`,
+      // One request can count towards several limits, some shared by everybody,
+      // so these are neither requests nor callers.
+      `${formatInt(figures.rate_limits.requests)} counts`,
+      "–",
     ],
   ];
   const scan = figures.latest_scan;

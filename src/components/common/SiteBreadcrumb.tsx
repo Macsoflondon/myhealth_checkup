@@ -1,3 +1,5 @@
+import { ownEntry } from "@/lib/own-entry";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { useLocation, useSearchParams } from "@/lib/router-compat";
 import { Helmet } from "react-helmet-async";
 import { findSubcategoryBySlug } from "@/config/subcategoryMap";
@@ -12,10 +14,19 @@ const HIDDEN_PREFIXES = [
   "/auth",
   "/reset-password",
   "/dashboard",
-  "/client-portal",
   "/provider",
   "/providers",
 ];
+
+/**
+ * Steps with no page of their own. The crumb leads to the page that does the
+ * job, as the category landing pages' own trail has it: until 01/01/2027 the
+ * blood tests hub gave search engines /tests, which answers 404.
+ */
+const STEP_PAGES: Record<string, string> = {
+  "/tests": "/test-categories",
+  "/test": "/test-categories",
+};
 
 const SLUG_LABELS: Record<string, string> = {
   compare: "Compare tests",
@@ -53,16 +64,25 @@ const SLUG_LABELS: Record<string, string> = {
   accessibility: "Accessibility",
   legal: "Legal",
   partners: "Partners",
-  "trusted-providers": "Trusted providers",
+  "trusted-providers": "Providers we compare",
   recommendations: "Recommendations",
   notifications: "Notifications",
   sitemap: "Sitemap",
   locations: "Locations",
 };
 
+/** The words of an address as typed: one with a broken escape stays as it is. */
+const decoded = (slug: string): string => {
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
+};
+
 const humanise = (slug: string) =>
-  SLUG_LABELS[slug] ??
-  decodeURIComponent(slug)
+  ownEntry(SLUG_LABELS, slug) ??
+  decoded(slug)
     .replace(/-/g, " ")
     .replace(/^\w/, (c) => c.toUpperCase());
 
@@ -77,11 +97,14 @@ const SiteBreadcrumb = () => {
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0) return null;
 
-  const baseCrumbs = segments.map((seg, idx) => ({
-    label: humanise(seg),
-    href: "/" + segments.slice(0, idx + 1).join("/"),
-    isLast: idx === segments.length - 1,
-  }));
+  const baseCrumbs = segments.map((seg, idx) => {
+    const path = "/" + segments.slice(0, idx + 1).join("/");
+    return {
+      label: humanise(seg),
+      href: STEP_PAGES[path] ?? path,
+      isLast: idx === segments.length - 1,
+    };
+  });
 
   // Reflect ?subcategory=<slug> as an additional trailing crumb so navigating
   // via query-param dropdowns is visible in the breadcrumb trail.
@@ -119,7 +142,7 @@ const SiteBreadcrumb = () => {
   // Structured data only — the visible breadcrumb strip was removed by design.
   return (
     <Helmet>
-      <script type="application/ld+json">{JSON.stringify(jsonLd)}</script>
+      <script type="application/ld+json">{serializeJsonLd(jsonLd)}</script>
     </Helmet>
   );
 };

@@ -1,7 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { GapDetectorResult } from "@/api/supabase/gapDetector.api";
+import { endAiConsent, setAiConsent } from "@/lib/ai/ai-consent";
 import { TestProviders } from "@/test/test-providers";
 import HiddenGapDetector from "../HiddenGapDetector";
 
@@ -67,9 +68,13 @@ const RESULT: GapDetectorResult = {
   medicalDisclaimer: "Not medical advice.",
 };
 
-function submit() {
+function submit(soldOut: string[] = []) {
   window.scrollTo = vi.fn();
-  render(<HiddenGapDetector />, { wrapper: TestProviders });
+  render(
+    <TestProviders soldOut={soldOut}>
+      <HiddenGapDetector />
+    </TestProviders>,
+  );
   fireEvent.change(screen.getByLabelText("Age"), { target: { value: "42" } });
   fireEvent.change(screen.getByLabelText("Gender"), {
     target: { value: "female" },
@@ -79,17 +84,31 @@ function submit() {
   expect(words).toHaveAccessibleDescription(
     /do not store your answers.*Claude, made by Anthropic.*do not type your name/,
   );
-  // Without the tick, nothing is sent.
-  const calls = invoke.mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: "Show my gaps" }));
-  expect(screen.getByText(/tick the box first/)).toBeInTheDocument();
-  expect(invoke.mock.calls.length).toBe(calls);
-  fireEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
   fireEvent.click(screen.getByRole("button", { name: "Show my gaps" }));
 }
 
 describe("HiddenGapDetector", () => {
-  beforeEach(() => invoke.mockReset());
+  // The box itself is tested in ai-consent-tools.test.tsx.
+  beforeEach(() => {
+    invoke.mockReset();
+    setAiConsent("anthropic", true);
+  });
+  afterEach(endAiConsent);
+
+  it.each(["thyroid-test", "liver-test"])(
+    "marks %s when its provider has sold it out, priced or not",
+    async (id) => {
+      const area = id === "liver-test" ? RESULT.others : RESULT.first;
+      invoke.mockResolvedValue({
+        data: { ...RESULT, first: area, others: [] },
+        error: null,
+      });
+      submit([id]);
+      expect(
+        await screen.findByText("Sold out at the provider"),
+      ).toBeInTheDocument();
+    },
+  );
 
   it("needs no account and shows areas, NHS checks and listed tests", async () => {
     invoke.mockResolvedValue({ data: RESULT, error: null });

@@ -17,10 +17,20 @@
  * Shopify `body_html`, `description` holds the same text with tags stripped.
  * No LLM is involved at any point.
  */
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  createClient,
+  type SupabaseClient,
+} from "https://esm.sh/@supabase/supabase-js@2.51.0";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import { parseMedichecksProductPage } from "../_shared/scrape/medichecksProductPage.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +43,7 @@ const MAX_FEED_PAGES = 8;
 const PAGE_SIZE = 250;
 const UPSERT_CHUNK = 25;
 
-type Supa = ReturnType<typeof createClient>;
+type Supa = SupabaseClient;
 
 interface ShopifyImage {
   src?: string;
@@ -202,13 +212,16 @@ async function fetchCatalogue(): Promise<CatalogueRow[]> {
       headers: {
         "User-Agent": "MyHealthCheckupBot/1.0 (+https://myhealthcheckup.co.uk)",
       },
+      signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) {
       throw new Error(
-        `Medichecks products feed failed [${res.status}]: ${(await res.text()).slice(0, 300)}`,
+        `Medichecks products feed failed [${res.status}]: ${(await limitedText(res)).slice(0, 300)}`,
       );
     }
-    const payload = (await res.json()) as { products?: ShopifyProduct[] };
+    const payload = JSON.parse(await limitedText(res)) as {
+      products?: ShopifyProduct[];
+    };
     const products = Array.isArray(payload.products) ? payload.products : [];
     if (products.length === 0) break;
 
@@ -266,8 +279,11 @@ async function fetchProductPage(url: string): Promise<string | null> {
   let delay = 2000;
   for (let attempt = 0; attempt < 4; attempt++) {
     try {
-      const res = await fetch(url, { headers: { "User-Agent": PAGE_UA } });
-      if (res.ok) return await res.text();
+      const res = await fetch(url, {
+        headers: { "User-Agent": PAGE_UA },
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (res.ok) return await limitedText(res);
       if (res.status !== 429 && res.status < 500) return null;
     } catch {
       /* retry below */
@@ -431,7 +447,7 @@ async function syncCatalogue(supabase: Supa, runId: string): Promise<void> {
         .upsert(payload, { onConflict: "provider_id,provider_test_id" });
 
       if (error) {
-        errors.push(`chunk ${i}: ${getErrorMessage(error)}`);
+        errors.push(`chunk ${i}: the database refused it`);
         console.error(
           `[medichecks] chunk ${i} failed:`,
           getErrorMessage(error),
@@ -484,8 +500,8 @@ async function syncCatalogue(supabase: Supa, runId: string): Promise<void> {
       `[medichecks] run ${runId} ${status}: ${upserted}/${rows.length} upserted, ${withPrices} with prices`,
     );
   } catch (err) {
-    const message = getErrorMessage(err);
-    console.error("[medichecks] run failed:", message);
+    console.error("[medichecks] run failed:", getErrorMessage(err));
+    const message = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scrape_runs")
       .update({
@@ -500,6 +516,9 @@ async function syncCatalogue(supabase: Supa, runId: string): Promise<void> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
@@ -510,7 +529,12 @@ Deno.serve(async (req) => {
     });
 
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${serviceKey}`,
+    )
+  ) {
     return json({ error: "Unauthorized" }, 401);
   }
 
@@ -531,7 +555,8 @@ Deno.serve(async (req) => {
       .single();
 
     if (runError || !runRow) {
-      const message = `Could not open scrape run: ${runError?.message ?? "unknown"}`;
+      console.error("[medichecks] run log:", getErrorMessage(runError));
+      const message = "The run could not be opened in the run log.";
       await setJob(supabase, "failed", message);
       return json({ error: message }, 500);
     }
@@ -552,9 +577,8 @@ Deno.serve(async (req) => {
       202,
     );
   } catch (error) {
-    const message = getErrorMessage(error);
-    console.error("[medichecks] fatal:", message);
-    await setJob(supabase, "failed", message);
+    console.error("[medichecks] fatal:", getErrorMessage(error));
+    await setJob(supabase, "failed", GENERIC_ERROR_MESSAGE);
     return internalErrorResponse("medichecks-firecrawl", error, corsHeaders, {
       body: { success: false },
     });

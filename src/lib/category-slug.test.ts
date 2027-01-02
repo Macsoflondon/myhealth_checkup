@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const calls = vi.hoisted(() => ({
@@ -19,8 +21,11 @@ vi.mock("@/integrations/supabase/client", () => ({
         },
         order: () => query,
         limit: () => query,
+        range: () => query,
         in: () => query,
         ilike: () => query,
+        // The search also reads which tests measure a biomarker of that name.
+        filter: () => query,
         or: (filter: string) => {
           calls.or.push(filter);
           return query;
@@ -35,8 +40,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { isSafeCategorySlug } from "./category-slug";
+import { CompareService } from "@/services/CompareService";
 import { TestQueryBuilder } from "@/services/queryBuilders/testQueryBuilder";
 import { providersByCategoryQueryOptions } from "@/hooks/queries/useProvidersByTestType";
+import { testsApi } from "@/api/supabase/tests.api";
 import { recommendedTestsQueryOptions } from "@/hooks/queries/useRecommendedTests";
 
 const INJECTION_PAYLOADS = [
@@ -98,7 +105,13 @@ describe("category slug guard", () => {
       TestQueryBuilder.buildCategoryQuery("zz-unknown-topic"),
     ).not.toBeNull();
     expect(calls.or).toHaveLength(1);
-    expect(calls.or[0]).toContain("category.ilike.%zz-unknown-topic%");
+    // Each column once: the name was searched for twice until 31/12/2026.
+    expect(calls.or[0]?.split(",")).toEqual([
+      "category.ilike.%zz-unknown-topic%",
+      "canonical_category.ilike.%zz-unknown-topic%",
+      "test_name.ilike.%zz-unknown-topic%",
+      "description.ilike.%zz-unknown-topic%",
+    ]);
     expect(calls.or[0]).not.toMatch(/[()]/);
   });
 
@@ -109,6 +122,75 @@ describe("category slug guard", () => {
     }
     expect(calls.from).toBe(0);
     expect(calls.or).toEqual([]);
+  });
+
+  it("recommended tests query returns no rows without querying for an unsafe category", async () => {
+    // An empty category means no category filter, so it is not in this loop.
+    for (const payload of INJECTION_PAYLOADS.filter((p) => p !== ""))
+      expect(
+        await recommendedTestsQueryOptions(payload).queryFn(),
+        payload,
+      ).toEqual([]);
+    expect(calls.from).toBe(0);
+    expect(calls.or).toEqual([]);
+  });
+
+  it("recommended tests keep one answer for each limit", () => {
+    expect(recommendedTestsQueryOptions("heart", 4).queryKey).not.toEqual(
+      recommendedTestsQueryOptions("heart", 8).queryKey,
+    );
+  });
+
+  it("every search box strips what a filter cannot hold", async () => {
+    const typed = 'iron",price.gt.0)*%\\';
+    // Each answers: a read that threw inside would show here as an error.
+    expect(await CompareService.searchTests(typed)).toEqual([]);
+    expect(await testsApi.searchTests(typed)).toEqual({
+      data: [],
+      error: null,
+    });
+    // Nothing is found where a word starts, so each box looks anywhere too.
+    const atWordStart = "test_name.imatch.\\miron[^a-z0-9]+price\\.gt\\.0";
+    const anywhere = "test_name.ilike.%iron price.gt.0%";
+    expect(calls.or.map((filter) => filter.split(",")[0])).toEqual([
+      atWordStart,
+      anywhere,
+      atWordStart,
+      anywhere,
+    ]);
+    for (const filter of calls.or) {
+      expect(filter.split(",")).toHaveLength(4);
+      expect(filter).not.toMatch(/["()*]/);
+    }
+  });
+
+  it("a search of nothing but such characters matches nothing", async () => {
+    expect(await CompareService.searchTests('(",%_')).toEqual([]);
+    expect(await testsApi.searchTests('(",%')).toEqual({
+      data: [],
+      error: null,
+    });
+    expect(calls.from).toBe(0);
+  });
+
+  it("no code sanitises a filter value its own way", () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) return files(path);
+        return /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path)
+          ? [path]
+          : [];
+      });
+    // A character class that strips a comma and a bracket is a sanitiser.
+    const own = files("src")
+      .filter((path) => path !== join("src", "lib", "search-term.ts"))
+      .filter((path) =>
+        /\.replace(?:All)?\(\s*\/\[(?=[^\]\n]*,)(?=[^\]\n]*\()[^\]\n]*\]\+?\/g/.test(
+          readFileSync(path, "utf8"),
+        ),
+      );
+    expect(own).toEqual([]);
   });
 
   it("category page query reads the page's own category, not words that contain it", async () => {

@@ -2,7 +2,7 @@ import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import {
   anonClient,
-  fail,
+  failRead,
   ok,
   PRICE_NOTE,
   withAccreditation,
@@ -13,7 +13,7 @@ export default defineTool({
   name: "find_tests_by_biomarker",
   title: "Find tests by biomarker",
   description:
-    "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. Add-on tests are excluded.",
+    "Find tests whose biomarker list includes a biomarker name (case-insensitive, partial matches included and shown in matched_biomarkers), sorted by total expected cost from lowest. biomarker_count_qualifier holds the word a provider puts before its count, such as 'up to'. panel_label holds the words to say in place of the count when the list names a panel. collection_fee_type and collection_fee_amount say whether the total holds the blood draw. Add-on tests are excluded.",
   inputSchema: {
     biomarker: z
       .string()
@@ -42,7 +42,7 @@ export default defineTool({
         p_limit: limit,
       },
     );
-    if (error) return fail(error.message);
+    if (error) return failRead("find_tests_by_biomarker", error);
     const result = (data ?? { total_matches: 0, tests: [] }) as {
       total_matches?: number;
       tests?: Array<Record<string, unknown> & { provider_id?: string }>;
@@ -57,7 +57,7 @@ export default defineTool({
     if (providerIds.length > 0) {
       const { data: provs, error: pErr } =
         await anonClient().rpc("mcp_list_providers");
-      if (pErr) return fail(pErr.message);
+      if (pErr) return failRead("find_tests_by_biomarker", pErr);
       for (const p of (provs ?? []) as Array<
         AccreditationFlags & { provider_id: string }
       >)

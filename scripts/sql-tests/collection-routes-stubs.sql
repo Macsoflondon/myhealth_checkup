@@ -7,6 +7,11 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
 end $$;
+-- What a table or function of production starts with (pg_default_acl, 01/01/2027).
+-- Without it, a migration that forgets to close a new one passes here.
+alter default privileges in schema public grant select, references, trigger, truncate on tables to anon;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
 
 create schema cron;
 create function cron.schedule(text, text, text) returns bigint language sql as 'select 1::bigint';
@@ -35,6 +40,7 @@ create table public.provider_tests (
   clinic_phlebotomy_cost numeric(10,2) default 0.00,
   clinical_review_type text,
   clinical_review_fee numeric(6,2),
+  gp_review_included boolean,
   total_expected_cost numeric(10,2),
   biomarker_count integer,
   biomarkers_list jsonb,

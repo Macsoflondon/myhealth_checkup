@@ -15,50 +15,72 @@
 // is refused (401). No secret is committed here.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import { clinicianReview } from "../_shared/scrape/clinician-review.ts";
 import {
   collectionColumns,
   collectionMethod,
   type CollectionRoutes,
 } from "../_shared/scrape/collection-routes.ts";
-import { parseRandoxWhatsIncluded } from "../_shared/scrape/biomarkerParsers.ts";
+import { descriptionColumns } from "../_shared/scrape/description.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
 import {
   type ListingFacts,
   newListing,
   notStated,
+  REFRESHED_COLUMNS,
+  wasPriceColumns,
 } from "../_shared/scrape/listing-row.ts";
+import { HeldPrices } from "../_shared/scrape/held-prices.ts";
 import {
-  LAB_COLUMNS,
+  NEW_PRICE_IN_DOUBT,
+  newPriceInDoubt,
   notATestTitle,
+  type Rename,
   sameNameKey,
-  sharedFacts,
 } from "../_shared/scrape/listing-rules.ts";
-import { addListing } from "../_shared/scrape/listing-writes.ts";
-import { fetchPage, isGone } from "../_shared/scrape/page-fetch.ts";
-import { turnaroundColumns } from "../_shared/scrape/parseTurnaround.ts";
+import {
+  addListing,
+  CATALOGUE_CUT,
+  CATALOGUE_LIMIT,
+  followRename,
+} from "../_shared/scrape/listing-writes.ts";
+import {
+  type FetchedPage,
+  isGone,
+  pageReader,
+} from "../_shared/scrape/page-fetch.ts";
+import { resultTimeColumns } from "../_shared/scrape/parseTurnaround.ts";
 import {
   parseRandoxOwnDescription,
+  randoxRemoved,
   readRandoxProduct,
 } from "../_shared/scrape/randox-product-state.ts";
+import { Removals } from "../_shared/scrape/removals.ts";
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import {
   BiomarkerComparison,
-  type PublishedMarkers,
   ReviewItems,
   storedMarkers,
 } from "../_shared/scrape/review-items.ts";
 import {
   HIDDEN_LATER,
+  NO_PRICE,
   runAnswer,
   RunOutcome,
   unreadReason,
 } from "../_shared/scrape/run-outcome.ts";
+import {
+  changedColumns,
+  refusedWrite,
+  stampChecked,
+  writeRemovals,
+} from "../_shared/scrape/stored-changes.ts";
+import { SYNC_USER_AGENT } from "../_shared/scrape/user-agent.ts";
 
 const FUNCTION_NAME = "mhc-randox-scrape";
 const PROVIDER = "randox";
-const USER_AGENT = "myhealthcheckup-sync/1.0";
 const SITEMAP = "https://randoxhealth.com/sitemap.xml";
 const PRODUCT_PAGE = /\/en-GB\/product\//i;
 const NOT_PRODUCTS = /gift-card|corporate|training|refer-a-friend/i;
@@ -82,12 +104,13 @@ interface StoredTest {
 const STORED_COLUMNS = [
   "id",
   "test_name",
-  "url",
-  "price",
   "is_active",
   "biomarker_count",
+  "biomarker_count_qualifier",
   "biomarkers_list",
-  ...LAB_COLUMNS,
+  "url_verified",
+  "collection_method",
+  ...REFRESHED_COLUMNS,
 ].join(", ");
 
 const json = (body: unknown, status = 200): Response =>
@@ -119,9 +142,15 @@ const isHomeKit = (url: string | null): boolean =>
 const routesOf = (url: string): CollectionRoutes =>
   isHomeKit(url) ? { kit: 0 } : { clinic: 0 };
 
-/** Product addresses in the sitemap, or why there are none. */
-async function productUrls(): Promise<{ urls: string[]; problem: string }> {
-  const sitemap = await fetchPage(SITEMAP, USER_AGENT);
+/**
+ * Product addresses in the sitemap, or why there are none. Always in the same
+ * order, because each run reads the next window of the list: a product the
+ * sitemap moved between two runs could fall in neither.
+ */
+async function productUrls(
+  fetchPage: (url: string) => Promise<FetchedPage>,
+): Promise<{ urls: string[]; problem: string }> {
+  const sitemap = await fetchPage(SITEMAP);
   if (sitemap.status !== 200)
     return { urls: [], problem: unreadReason(sitemap.status) };
   const addresses = (xml: string) =>
@@ -132,42 +161,17 @@ async function productUrls(): Promise<{ urls: string[]; problem: string }> {
   if (/<sitemapindex/i.test(sitemap.text)) {
     const parts: string[] = [];
     for (const url of found) {
-      const part = await fetchPage(url, USER_AGENT);
+      const part = await fetchPage(url);
       if (part.status !== 200)
         return { urls: [], problem: unreadReason(part.status) };
       parts.push(...addresses(part.text));
     }
     found = parts;
   }
-  const urls = [...new Set(found)].filter(
-    (url) => PRODUCT_PAGE.test(url) && !NOT_PRODUCTS.test(url),
-  );
+  const urls = [...new Set(found)]
+    .filter((url) => PRODUCT_PAGE.test(url) && !NOT_PRODUCTS.test(url))
+    .sort();
   return { urls, problem: urls.length > 0 ? "" : "it lists no products" };
-}
-
-/** The result time the page states, in the catalogue's wording. */
-function resultTime(text: string): string | null {
-  const range = /within\s*(\d+)\s*(?:to|[-–])\s*(\d+)\s*days/i.exec(text);
-  if (range) return `Results typically within ${range[1]}–${range[2]} days`;
-  const limit = /within\s*(\d+)\s*days/i.exec(text);
-  if (limit) return `Results typically within ${limit[1]} days`;
-  const days = /(\d+)\s*working days/i.exec(text);
-  return days ? `Results in ${days[1]} working days` : null;
-}
-
-/** The markers the page itemises. Panel names are never markers. */
-function publishedMarkers(html: string): PublishedMarkers {
-  const { biomarkers, panels } = parseRandoxWhatsIncluded(html);
-  return biomarkers.length > 0
-    ? { list: biomarkers, count: null, reason: "" }
-    : {
-        list: null,
-        count: null,
-        reason:
-          panels.length > 0
-            ? "the page names panels, not biomarkers"
-            : "the page does not itemise what is measured",
-      };
 }
 
 Deno.serve(
@@ -179,7 +183,8 @@ Deno.serve(
       return new Response("not configured", { status: 503 });
     const supabase = createClient(supabaseUrl, serviceRoleKey);
     const auth = await checkMhcSyncSecret(req, supabase, FUNCTION_NAME);
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
 
     // ?dry=1 reads everything, writes nothing and returns what a run would do.
     const dry = params.get("dry") === "1";
@@ -191,19 +196,22 @@ Deno.serve(
     const stamp = startedAt;
     const deadline = Date.now() + TIME_BUDGET_MS;
     const outcome = new RunOutcome();
+    const fetchPage = pageReader(SYNC_USER_AGENT);
     const review = new ReviewItems();
 
     const { data, error: readError } = await supabase
       .from("provider_tests")
       .select(STORED_COLUMNS)
       .eq("provider_id", PROVIDER)
-      .limit(1000);
+      .limit(CATALOGUE_LIMIT);
     if (readError) outcome.noSource("the stored catalogue could not be read");
     else if (!data?.length)
       outcome.problem({
         message: "the stored catalogue is empty, so nothing was added",
       });
     const stored = (data ?? []) as unknown as StoredTest[];
+    const cut = stored.length >= CATALOGUE_LIMIT;
+    if (cut) outcome.problem({ message: CATALOGUE_CUT });
     const active = stored.filter((row) => row.is_active !== false);
     const hidden = stored.filter((row) => row.is_active === false);
 
@@ -222,7 +230,7 @@ Deno.serve(
       ),
     );
 
-    const sitemap = await productUrls();
+    const sitemap = await productUrls(fetchPage);
     if (sitemap.problem)
       outcome.noSource(`the sitemap could not be read: ${sitemap.problem}`);
     const urls = sitemap.urls.filter((url) => !excluded.has(productPath(url)));
@@ -246,17 +254,27 @@ Deno.serve(
     const part = Math.floor(offset / limit) + 1;
     const names = await loadBiomarkerNames(supabase);
     const check = new BiomarkerComparison(review, names, part);
-    const labFacts = sharedFacts(active, LAB_COLUMNS);
 
     const added: Array<{ test_name: string; url: string; price: number }> = [];
     const notAdded: Array<{ url: string; title: string; reason: string }> = [];
     const seen: Array<Record<string, unknown>> = [];
     let written = 0;
+    /** Read, and found exactly as stored. */
+    const unchanged: string[] = [];
+    const removals = new Removals<StoredTest>();
     let filled = 0;
+    const renamed: Rename[] = [];
+    /** Listed tests whose page gives no description. */
+    let undescribed = 0;
+
+    /** Every write waits until the window's prices are known to be in pounds. */
+    const prices = new HeldPrices();
+    /** New products, added once the listed ones have shown that. */
+    const newcomers: Array<() => Promise<void>> = [];
 
     // Without the exclusions or our own list, a listed or excluded product
     // could be added by mistake.
-    const canAdd = !exclusionError && stored.length > 0;
+    const canAdd = !exclusionError && !cut && stored.length > 0;
     const window = readError ? [] : urls.slice(offset, offset + limit);
     if (urls.length > 0 && window.length === 0 && !readError)
       outcome.noSource("there is no product page at this offset");
@@ -269,12 +287,17 @@ Deno.serve(
       let row = active.find(
         (test) => productPath(test.url) === productPath(url),
       );
-      const page = await fetchPage(url, USER_AGENT);
+      const page = await fetchPage(url);
       const skip = (title: string, reason: string) =>
         notAdded.push({ url, title, reason });
+      // The whole path: a home kit's address that opens the clinic test of the
+      // same name holds another price and another way to give the sample.
       const answeredElsewhere =
-        page.status === 200 && slugOf(page.finalUrl) !== slugOf(url);
-      if (isGone(page.status) || answeredElsewhere) {
+        page.status === 200 && productPath(page.finalUrl) !== productPath(url);
+      // Only a listed test that is withdrawn counts as gone: the sitemap keeps
+      // products Randox withdrew long ago, and they say nothing new.
+      const withdrawn = Boolean(row) && randoxRemoved(page.text);
+      if (isGone(page.status) || answeredElsewhere || withdrawn) {
         outcome.gone();
         const reason = answeredElsewhere
           ? "the address now opens another page"
@@ -316,8 +339,18 @@ Deno.serve(
           ? "no price on the page"
           : "no product on the page";
         if (row) {
-          outcome.unread({ url, test: row.test_name, message: reason });
           check.notCompared(row, reason);
+          if (product) {
+            // The product is there and is not for sale: an answer.
+            outcome.unpriced();
+            review.add({
+              kind: "listing",
+              message: NO_PRICE,
+              url,
+              test_id: row.id,
+              test_name: row.test_name,
+            });
+          } else outcome.unread({ url, test: row.test_name, message: reason });
         } else {
           // Randox's sitemap keeps a few withdrawn products.
           outcome.read();
@@ -328,9 +361,9 @@ Deno.serve(
       outcome.read();
       const { price, inStock } = product;
       const text = htmlToText(page.text);
-      const markers = publishedMarkers(page.text);
+      const { markers } = product;
       const description = parseRandoxOwnDescription(page.text);
-      const turnaround = resultTime(text);
+      const { turnaround } = product;
       const sample = deriveRandoxSample(
         url,
         text,
@@ -361,160 +394,226 @@ Deno.serve(
           });
         } else if (!canAdd) skip(product.name, "nothing is added in this run");
         else {
-          const facts: ListingFacts = {
-            name: product.name,
-            handle: slugOf(url),
-            url,
-            price,
-            inStock,
-            routes: routesOf(url),
-            fee: null,
-            sample,
-            turnaround,
-            description,
-            markers,
-            measures: "biomarkers",
-            reviewed: false,
-            sections: [
-              isHomeKit(url)
-                ? { key: "home", label: "Home tests" }
-                : { key: "clinic", label: "Clinic tests" },
-            ],
-            imageUrl: null,
-          };
-          const result = dry
-            ? null
-            : await addListing(
-                {
-                  db: supabase,
-                  providerId: PROVIDER,
-                  changedBy: FUNCTION_NAME,
-                  userAgent: USER_AGENT,
-                },
-                newListing(PROVIDER, facts, labFacts, stamp),
-              );
-          if (result && !result.added) {
-            const reason =
-              result.reason === "exists"
-                ? "a listing with this name or address already exists"
-                : result.reason === "excluded"
-                  ? "on the owner's exclusion list"
-                  : "the database refused it";
-            skip(product.name, reason);
-            if (result.reason === "failed")
-              outcome.problem({
-                test: product.name,
+          newcomers.push(async () => {
+            if (
+              newPriceInDoubt(
+                price,
+                prices.read,
+                stored.map((test) => test.price),
+              )
+            ) {
+              skip(product.name, NEW_PRICE_IN_DOUBT);
+              review.add({
+                kind: "price",
+                message: `Not added at £${price}: ${NEW_PRICE_IN_DOUBT}.`,
                 url,
-                message: `not added: ${reason}`,
+                test_name: product.name,
               });
-            continue;
-          }
-          added.push({ test_name: product.name, url, price });
-          if (!result) continue;
-          for (const problem of result.problems)
-            outcome.problem({ test: product.name, message: problem });
-          const about = {
-            url,
-            test_id: result.id,
-            test_name: product.name,
-          };
-          // Its picture comes from randox-kit-images.
-          const gaps = notStated(facts).filter((gap) => gap !== "picture");
-          if (gaps.length > 0)
-            review.add({
-              kind: "listing",
-              message: `Added. The provider does not state: ${gaps.join(", ")}.`,
-              ...about,
-            });
-          if (!result.category)
-            review.add({
-              kind: "category",
-              message:
-                "Added without a category, because no rule matches the provider's section.",
-              ...about,
-            });
+              return;
+            }
+            const facts: ListingFacts = {
+              name: product.name,
+              handle: slugOf(url),
+              url,
+              price,
+              wasPrice: product.wasPrice,
+              inStock,
+              routes: routesOf(url),
+              fee: null,
+              sample,
+              turnaround,
+              description,
+              markers,
+              measures: "biomarkers",
+              reviewed: clinicianReview(description),
+              sections: [
+                isHomeKit(url)
+                  ? { key: "home", label: "Home tests" }
+                  : { key: "clinic", label: "Clinic tests" },
+              ],
+              imageUrl: null,
+            };
+            const result = dry
+              ? null
+              : await addListing(
+                  {
+                    db: supabase,
+                    providerId: PROVIDER,
+                    changedBy: FUNCTION_NAME,
+                    userAgent: SYNC_USER_AGENT,
+                  },
+                  newListing(PROVIDER, facts, stamp),
+                );
+            if (result && !result.added) {
+              const reason =
+                result.reason === "exists"
+                  ? "a listing with this name or address already exists"
+                  : result.reason === "excluded"
+                    ? "on the owner's exclusion list"
+                    : "the database refused it";
+              skip(product.name, reason);
+              if (result.reason === "failed")
+                outcome.problem({
+                  test: product.name,
+                  url,
+                  message: `not added: ${reason}`,
+                });
+              return;
+            }
+            added.push({ test_name: product.name, url, price });
+            if (!result) return;
+            for (const problem of result.problems)
+              outcome.problem({ test: product.name, message: problem });
+            const about = {
+              url,
+              test_id: result.id,
+              test_name: product.name,
+            };
+            // Its picture comes from randox-kit-images.
+            const gaps = notStated(facts).filter((gap) => gap !== "picture");
+            if (gaps.length > 0)
+              review.add({
+                kind: "listing",
+                message: `Added. The provider does not state: ${gaps.join(", ")}.`,
+                ...about,
+              });
+            if (!result.category)
+              review.add({
+                kind: "category",
+                message:
+                  "Added without a category, because no rule matches the provider's section.",
+                ...about,
+              });
+          });
         }
         continue;
       }
 
-      const before = Number(row.price);
-      const about = { url, test_id: row.id, test_name: row.test_name };
-      if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
-        review.add({
-          kind: "price",
-          message: `The price moved from £${before} to £${price}.`,
-          ...about,
+      const listed = row;
+      const write = async (): Promise<void> => {
+        const before = Number(listed.price);
+        const about = { url, test_id: listed.id, test_name: listed.test_name };
+        if (before > 0 && Math.abs(price - before) / before > LARGE_PRICE_MOVE)
+          review.add({
+            kind: "price",
+            message: `The price moved from £${before} to £${price}.`,
+            ...about,
+          });
+        if (inStock === false)
+          review.add({
+            kind: "stock",
+            message: "The provider shows this test as sold out.",
+            ...about,
+          });
+        const columns: Record<string, unknown> = {
+          url,
+          scrape_source_url: url,
+          url_verified: true,
+          price,
+          base_price: price,
+          price_not_stated: false,
+          last_validated_at: stamp,
+          ...collectionColumns(routesOf(url)),
+          // From the product's own record, never from a cross-sell on the page.
+          gp_review_included: clinicianReview(description),
+          // The record's own was price, or empty: never one from an older run.
+          ...wasPriceColumns(price, product.wasPrice),
+        };
+        if (isHomeKit(listed.url) !== isHomeKit(url)) {
+          // The test went from the clinic to a home kit, or back. A sample the
+          // new page does not state is not stated: the old one was another kind.
+          columns["sample_type"] = null;
+          columns["collection_method"] = collectionMethod(
+            routesOf(url),
+            sample,
+          );
+        }
+        if (inStock !== null) columns["in_stock"] = inStock;
+        // The record's own time, or not stated: never one from an older run.
+        Object.assign(columns, resultTimeColumns(turnaround));
+        if (sample) columns["sample_type"] = sample;
+        // The product record's own words, or empty.
+        Object.assign(columns, descriptionColumns(description, stamp));
+        if (!description) undescribed++;
+        const compared = check.compare(
+          {
+            id: listed.id,
+            test_name: listed.test_name,
+            url,
+            biomarkers_list: listed.biomarkers_list,
+            biomarker_count: listed.biomarker_count,
+            biomarker_count_qualifier: listed["biomarker_count_qualifier"],
+          },
+          markers,
+        );
+        if (storedMarkers(listed.biomarkers_list).length === 0)
+          columns["biomarkers_not_stated"] = true;
+        Object.assign(columns, compared.columns);
+        if (compared.outcome === "fill") filled++;
+        seen.push({
+          test_name: listed.test_name,
+          url,
+          price,
+          in_stock: inStock,
         });
-      if (inStock === false)
-        review.add({
-          kind: "stock",
-          message: "The provider shows this test as sold out.",
-          ...about,
+        // What the page no longer states is removed once the window is read.
+        const changes = removals.take(listed, changedColumns(listed, columns));
+        if (!dry && changes) {
+          const { error } = await supabase
+            .from("provider_tests")
+            .update(changes)
+            .eq("id", listed.id);
+          if (error) {
+            outcome.problem({
+              test: listed.test_name,
+              url,
+              message: refusedWrite(listed.test_name, error),
+            });
+            return;
+          }
+          written++;
+        }
+        const rename = await followRename(supabase, listed, product.name, {
+          review,
+          outcome,
+          url,
+          stamps: { last_validated_at: stamp },
+          dry,
         });
-      const columns: Record<string, unknown> = {
-        url,
-        scrape_source_url: url,
-        url_verified: true,
-        price,
-        base_price: price,
-        total_expected_cost: price,
-        price_not_stated: false,
-        last_validated_at: stamp,
-        ...collectionColumns(routesOf(url)),
+        if (rename) renamed.push(rename);
+        if (dry || changes) return;
+        if (rename) written++;
+        else unchanged.push(listed.id);
       };
-      if (isHomeKit(row.url) !== isHomeKit(url)) {
-        // The test went from the clinic to a home kit, or back. A sample the
-        // new page does not state is not stated: the old one was another kind.
-        columns["sample_type"] = null;
-        columns["collection_method"] = collectionMethod(routesOf(url), sample);
-      }
-      if (inStock !== null) columns["in_stock"] = inStock;
-      const time = turnaround ? turnaroundColumns(turnaround) : null;
-      if (time)
-        Object.assign(columns, time, {
-          turnaround_days_text: turnaround,
-          turnaround_not_stated: false,
-        });
-      if (sample) columns["sample_type"] = sample;
-      if (description)
-        Object.assign(columns, {
-          description_scraped: description,
-          description,
-          description_source: "scraped_verbatim",
-          description_generated_at: stamp,
-        });
-      const compared = check.compare(
-        {
-          id: row.id,
-          test_name: row.test_name,
-          url,
-          biomarkers_list: row.biomarkers_list,
+      prices.take(listed.price, price, {
+        write,
+        leave: (why) => {
+          check.notCompared(listed, "the price on the page is in doubt");
+          if (why)
+            review.add({
+              kind: "price",
+              message: why,
+              url,
+              test_id: listed.id,
+              test_name: listed.test_name,
+            });
         },
-        markers,
-      );
-      if (compared.outcome === "fill") {
-        columns["biomarkers_list"] = compared.list;
-        columns["biomarkers_not_stated"] = false;
-        // The advertised count is never changed, only filled.
-        if (!row.biomarker_count)
-          columns["biomarker_count"] = compared.list.length;
-        filled++;
-      } else if (storedMarkers(row.biomarkers_list).length === 0)
-        columns["biomarkers_not_stated"] = true;
-      seen.push({ test_name: row.test_name, url, price, in_stock: inStock });
-      if (dry) continue;
-      const { error } = await supabase
-        .from("provider_tests")
-        .update(columns)
-        .eq("id", row.id);
-      if (error)
-        outcome.problem({
-          test: row.test_name,
-          url,
-          message: `not written: ${error.message}`,
-        });
-      else written++;
+      });
     }
+    if (await prices.settle(outcome)) for (const add of newcomers) await add();
+    const removed = await writeRemovals(removals, {
+      db: supabase,
+      outcome,
+      review,
+      dry,
+    });
+    /** Tests where a removal was the only change: written, and still stamped. */
+    const onlyRemoved = removed.filter((id) => unchanged.includes(id)).length;
+    written += onlyRemoved;
+    const unmarked = await stampChecked(supabase, PROVIDER, unchanged, {
+      last_validated_at: stamp,
+    });
+    if (unmarked) outcome.problem({ message: unmarked });
     if (reached < window.length)
       outcome.unread({
         message: `${window.length - reached} of ${window.length} pages were not read in time`,
@@ -532,8 +631,10 @@ Deno.serve(
       limit:
         window.length === 0 ? 0 : reached < window.length ? reached : limit,
       added,
+      renamed,
       not_added: notAdded.slice(0, 50),
       biomarker_lists_filled: filled,
+      without_description: undescribed,
       ...outcome.metadata(),
       ...check.metadata(),
       ...review.metadata(),
@@ -550,7 +651,7 @@ Deno.serve(
         tests_new: added.length,
         tests_updated: written,
         tests_deactivated: 0,
-        tests_unchanged: Math.max(0, seen.length - written),
+        tests_unchanged: unchanged.length - onlyRemoved,
         errors: outcome.errors,
         metadata,
       });

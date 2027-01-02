@@ -1,4 +1,3 @@
-import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import React from "react";
 import { toSentenceCase, withoutTestsSuffix } from "@/lib/display-label";
 import { Sparkles } from "lucide-react";
@@ -56,7 +55,7 @@ export const RecommendedTestsCarousel: React.FC<
         <div className="flex items-center gap-2 mb-6">
           <Sparkles className="h-5 w-5 text-primary animate-pulse" />
           <h2 className="text-xl font-bold text-foreground">
-            Loading recommended tests...
+            Loading tests...
           </h2>
         </div>
         <div className="flex gap-4 overflow-hidden">
@@ -117,16 +116,20 @@ export const RecommendedTestsCarousel: React.FC<
             const accentColor = brandColor || catColor;
 
             return (
-              <CarouselItem key={test.id} className="pl-4 basis-auto">
+              <CarouselItem
+                key={test.id}
+                // A set width: with "auto" the size of the provider's picture
+                // set it, and on a phone the price was off the screen.
+                className="basis-[85%] pl-4 sm:basis-1/2 lg:basis-1/3"
+              >
                 <UnifiedTestCard
-                  category={test.category || category || "Health"}
+                  category={test.category || category || null}
                   categoryColor={accentColor}
                   name={test.name}
-                  // Empty lets the card write a factual summary from the data.
-                  description={test.description || ""}
-                  biomarkers={test.biomarkerCount || 0}
-                  results={test.features?.turnaround || TURNAROUND_NOT_STATED}
-                  collection={test.features?.collection || "Home kit"}
+                  description={test.description || null}
+                  biomarkers={test.biomarkerCount || null}
+                  results={test.features?.turnaround || null}
+                  collection={test.features?.collection || null}
                   price={test.price}
                   routes={test.collection_routes}
                   provider={test.provider}
@@ -148,6 +151,7 @@ export const RecommendedTestsCarousel: React.FC<
                     category: test.category ?? null,
                     sample_type: test.features?.collection ?? null,
                     biomarker_count: test.biomarkerCount ?? null,
+                    count_label: test.countLabel ?? null,
                     url: test.url ?? null,
                     url_verified: test.url_verified ?? null,
                     image_url: test.image_is_stock ? null : test.image_url,

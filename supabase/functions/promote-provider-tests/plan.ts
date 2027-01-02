@@ -10,7 +10,10 @@
 // 29/12/2026 an older mapping of the same test stayed available for as long as
 // the test was listed, so 12 tests held two or three, on different masters.
 
+import { parseTurnaround } from "../_shared/scrape/parseTurnaround.ts";
+import { storedMarkers } from "../_shared/scrape/review-items.ts";
 import {
+  confirmedMasterId,
   mappedMasterIds,
   normaliseName,
   pickMaster,
@@ -104,6 +107,16 @@ export interface NewMaster {
   is_active: true;
 }
 
+/** An active master and the list it holds now. */
+export interface StoredMaster extends MasterRow {
+  biomarkers?: unknown;
+}
+
+/** Tells when two labels name one marker: BiomarkerNames, from our library. */
+export interface MarkerNames {
+  key: (label: string) => string;
+}
+
 export interface SkippedTest {
   id: string;
   provider_id: string;
@@ -126,6 +139,8 @@ export interface PromotionPlan {
   replaced: ReplacedMapping[];
   /** Masters whose category no longer matches the page of their tests. */
   recategorised: { id: string; category: string }[];
+  /** Masters whose list is not what their listed tests name now. */
+  relisted: { id: string; biomarkers: string[] }[];
   skipped: SkippedTest[];
 }
 
@@ -133,8 +148,10 @@ export interface PromotionInput {
   /** Every listed test, whichever provider this run is for. */
   listings: readonly Listing[];
   /** Every active master. */
-  masters: readonly MasterRow[];
+  masters: readonly StoredMaster[];
   mappings: readonly StoredMapping[];
+  /** Null when the library could not be read: no list is then refreshed. */
+  names: MarkerNames | null;
   /** Limits the run to one provider. */
   provider?: string;
   newId: () => string;
@@ -143,10 +160,12 @@ export interface PromotionInput {
 const listLength = (value: unknown): number | null =>
   Array.isArray(value) && value.length > 0 ? value.length : null;
 
-function parseTurnaroundDays(text: string | null): number | null {
-  const days = text?.match(/(\d+)/)?.[1];
-  return days ? parseInt(days, 10) : null;
-}
+/**
+ * Days until the result, as the syncs count them: the later end of a range,
+ * hours and weeks turned into days. "24-48 hours" used to be 24 days here.
+ */
+const turnaroundDays = (text: string | null): number | null =>
+  parseTurnaround(text).days;
 
 /** The provider's own reference, or the listing's row id when it gives none. */
 export const referenceOf = (listing: ListingRef): string =>
@@ -166,10 +185,30 @@ export function mappingFor(listing: Listing, masterId: string): MappingWrite {
         ? "Home Kit or Clinic"
         : "Clinic"
       : "Home Kit",
-    turnaround_time_days: parseTurnaroundDays(listing.turnaround_days_text),
+    turnaround_time_days: turnaroundDays(listing.turnaround_days_text),
     availability_status: "available",
   };
 }
+
+/**
+ * The markers every one of these tests names, in the first test's words. A test
+ * that names none leaves the list empty: what it holds is not known.
+ */
+export function sharedMarkers(
+  tests: readonly Listing[],
+  names: MarkerNames,
+): string[] {
+  const [first, ...others] = [...tests]
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((test) => storedMarkers(test.biomarkers_list));
+  const held = others.map((list) => new Set(list.map((l) => names.key(l))));
+  return (first ?? []).filter((label) =>
+    held.every((keys) => keys.has(names.key(label))),
+  );
+}
+
+const markerCount = (test: Listing): number | null =>
+  test.biomarker_count ?? listLength(test.biomarkers_list);
 
 const sameValue = (a: unknown, b: unknown): boolean =>
   a === b ||
@@ -177,7 +216,7 @@ const sameValue = (a: unknown, b: unknown): boolean =>
   (a != null && b != null && typeof a !== typeof b && Number(a) === Number(b));
 
 export function planPromotion(input: PromotionInput): PromotionPlan {
-  const { listings, provider, newId } = input;
+  const { listings, provider, newId, names } = input;
   const plan: PromotionPlan = {
     processed: 0,
     newMasters: [],
@@ -188,6 +227,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
     retired: [],
     replaced: [],
     recategorised: [],
+    relisted: [],
     skipped: [],
   };
   // A master follows the page of its tests before anything is matched, so a
@@ -210,9 +250,29 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
       ),
     })),
   );
+  const testOf = new Map(listings.map((t) => [t.id, t]));
+  const listingOf = (m: StoredMapping): Listing | undefined =>
+    testOf.get(
+      m.provider_test_uuid ??
+        idOf.get(`${m.provider_id}/${m.provider_test_id}`) ??
+        "",
+    );
+  // A master's list holds what all its tests share, which can be one marker of
+  // two panels. So its largest test says whether it is a panel.
+  const largest = new Map<string, number>();
+  for (const m of input.mappings) {
+    const test = m.availability_status === "available" && listingOf(m);
+    const count = test ? markerCount(test) : null;
+    if (count)
+      largest.set(
+        m.test_master_id,
+        Math.max(count, largest.get(m.test_master_id) ?? 0),
+      );
+  }
   const masters: MasterRow[] = input.masters.map((master) => ({
     ...master,
     category: current.get(master.id) ?? master.category,
+    biomarker_count: largest.get(master.id) ?? master.biomarker_count,
   }));
   const byProvider = <T extends { provider_id: string }>(
     rows: readonly T[],
@@ -228,8 +288,14 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
   const listed = byProvider(listings);
   const stored = byProvider(input.mappings.map((m) => ({ ...m })));
 
-  for (const [providerId, tests] of listed) {
+  // Every provider with a listed test or a mapping. One whose last listed test
+  // went has mappings only, and they are retired below. A catalogue with no
+  // listed test at all is a fault, never a reason to retire every mapping.
+  const providers =
+    listings.length === 0 ? [] : new Set([...listed.keys(), ...stored.keys()]);
+  for (const providerId of providers) {
     if (provider && providerId !== provider) continue;
+    const tests = listed.get(providerId) ?? [];
     const mappings: (MappingRef & Partial<StoredMapping>)[] =
       stored.get(providerId) ?? [];
     const written: MappingWrite[] = [];
@@ -251,7 +317,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
         continue;
       }
 
-      const count = test.biomarker_count ?? listLength(test.biomarkers_list);
+      const count = markerCount(test);
       let masterId = pickMaster(
         {
           test_name: test.test_name,
@@ -261,6 +327,7 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
         masters,
         mappedMasterIds(test, mappings),
         takenMasterIds(test, mappings, tests),
+        confirmedMasterId(test, mappings),
       );
       if (!masterId) {
         masterId = newId();
@@ -268,14 +335,13 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
           id: masterId,
           test_name: test.test_name,
           category: test.canonical_category,
-          description: test.description || `${test.test_name} from provider.`,
+          // The provider's own words, or none.
+          description: test.description ?? "",
           biomarkers: Array.isArray(test.biomarkers_list)
             ? test.biomarkers_list
             : [],
           sample_type: test.sample_type,
-          typical_turnaround_days: parseTurnaroundDays(
-            test.turnaround_days_text,
-          ),
+          typical_turnaround_days: turnaroundDays(test.turnaround_days_text),
           is_active: true,
         });
         // Later tests in this run can match it. It is the newest master.
@@ -356,8 +422,46 @@ export function planPromotion(input: PromotionInput): PromotionPlan {
       if (page && page !== category)
         plan.recategorised.push({ id, category: page });
     }
+    if (names) relist(plan, input, names, testOf, listingOf);
   }
   return plan;
+}
+
+/**
+ * Gives each master the list its listed tests share. A master with no listed
+ * test keeps the list it has.
+ */
+function relist(
+  plan: PromotionPlan,
+  input: PromotionInput,
+  names: MarkerNames,
+  testOf: ReadonlyMap<string, Listing>,
+  listingOf: (m: StoredMapping) => Listing | undefined,
+): void {
+  const tests = new Map<string, Map<string, Listing>>();
+  const join = (master: string, test: Listing) =>
+    tests.set(master, (tests.get(master) ?? new Map()).set(test.id, test));
+  for (const m of plan.mappings)
+    join(m.test_master_id, testOf.get(m.provider_test_uuid)!);
+  // A test the run leaves out stays on the masters it has.
+  const leftOut = new Set(plan.skipped.map((t) => t.id));
+  for (const m of input.mappings) {
+    const test = listingOf(m);
+    if (test && leftOut.has(test.id) && m.availability_status === "available")
+      join(m.test_master_id, test);
+  }
+  const listFor = (id: string) => {
+    const own = tests.get(id);
+    return own ? sharedMarkers([...own.values()], names) : null;
+  };
+  for (const master of plan.newMasters)
+    master.biomarkers = listFor(master.id) ?? master.biomarkers;
+  for (const { id, biomarkers } of input.masters) {
+    const list = listFor(id);
+    const held = Array.isArray(biomarkers) ? biomarkers : [];
+    if (list && JSON.stringify(list) !== JSON.stringify(held))
+      plan.relisted.push({ id, biomarkers: list });
+  }
 }
 
 // The columns unified_provider_tests ranks a test's mappings by, after the row id.

@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { BusyButton } from "./busy-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -10,11 +11,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Button,
-  buttonVariants,
-  type ButtonProps,
-} from "@/components/ui/button";
+import { buttonVariants, type ButtonProps } from "@/components/ui/button";
 
 interface ConfirmButtonProps extends Omit<ButtonProps, "onClick" | "title"> {
   /** The question, for example "Add 2 tests to the live catalogue?". */
@@ -22,7 +19,7 @@ interface ConfirmButtonProps extends Omit<ButtonProps, "onClick" | "title"> {
   /** What will change, in one or two sentences or a short list. */
   description: ReactNode;
   confirmLabel: string;
-  /** The action is running: the button is off and shows a spinner. */
+  /** The action is running: the button does nothing and shows a spinner. */
   pending?: boolean;
   icon?: ReactNode;
   destructive?: boolean;
@@ -39,10 +36,11 @@ export function ConfirmButton({
   description,
   confirmLabel,
   pending = false,
+  disabled = false,
   icon,
   destructive = false,
   onConfirm,
-  disabled,
+  className,
   children,
   ...button
 }: ConfirmButtonProps) {
@@ -52,10 +50,13 @@ export function ConfirmButton({
   const confirmed = useRef(false);
   return (
     <>
-      <Button
+      <BusyButton
         type="button"
         {...button}
-        disabled={disabled || pending}
+        busy={pending}
+        busyText={`${confirmLabel}: in progress`}
+        disabled={disabled}
+        className={className}
         onClick={() => {
           confirmed.current = false;
           setOpen(true);
@@ -63,7 +64,7 @@ export function ConfirmButton({
       >
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : icon}
         {children}
-      </Button>
+      </BusyButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent className="max-h-[85vh] overflow-y-auto">
           <AlertDialogHeader>

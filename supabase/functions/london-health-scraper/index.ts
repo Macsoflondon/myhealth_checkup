@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import {
   firecrawlScrape,
   firecrawlMap,
@@ -16,6 +20,8 @@ import {
   newCounters,
   sanitiseBiomarkerEntries,
 } from "../_shared/scrape/index.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -142,11 +148,19 @@ async function mapLondonHealth(
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
 
   const _serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${_serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${_serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -309,9 +323,11 @@ Deno.serve(async (req) => {
           .eq("provider_id", PROVIDER_ID)
           .eq("provider_test_id", p.provider_test_id);
         if (deactivateErr) {
-          errors.push(
-            `${p.provider_test_id}: deactivate failed - ${getErrorMessage(deactivateErr)}`,
+          console.error(
+            `${p.provider_test_id}: deactivate failed:`,
+            getErrorMessage(deactivateErr),
           );
+          errors.push(`${p.provider_test_id}: could not be switched off`);
         }
         counters.tests_deactivated++;
         continue;
@@ -395,8 +411,8 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (error) {
-    const msg = getErrorMessage(error);
-    console.error("London Health scraper error:", msg);
+    console.error("London Health scraper error:", getErrorMessage(error));
+    const msg = GENERIC_ERROR_MESSAGE;
     await supabase.from("scraping_jobs").upsert(
       {
         provider_id: PROVIDER_ID,

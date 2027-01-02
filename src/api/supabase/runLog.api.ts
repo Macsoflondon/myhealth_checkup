@@ -14,20 +14,20 @@ export interface PriceSyncRun {
   status: string;
   started_at: string;
   tests_seen: number | null;
-  tests_updated: number | null;
   tests_new: number | null;
   tests_deactivated: number | null;
   errors: unknown;
 }
 
-// scrape_runs also holds an old ratings refresh (09/11/2026), which read no prices.
+// scrape_runs also holds old runs: the first price functions, which no job
+// calls, and one ratings refresh (09/11/2026). None is a live price sync.
 const PRICE_SYNCS = "mhc-%";
 
 export async function fetchPriceSyncRuns(limit = 20): Promise<PriceSyncRun[]> {
   const { data, error } = await supabase
     .from("scrape_runs")
     .select(
-      "id, provider_id, status, started_at, tests_seen, tests_updated, tests_new, tests_deactivated, errors",
+      "id, provider_id, status, started_at, tests_seen, tests_new, tests_deactivated, errors",
     )
     .like("scraper_function", PRICE_SYNCS)
     .order("started_at", { ascending: false })
@@ -36,7 +36,7 @@ export async function fetchPriceSyncRuns(limit = 20): Promise<PriceSyncRun[]> {
   return data ?? [];
 }
 
-/** Every part of every provider runs at least four times in a day. */
+/** A day holds at least two runs of every slice of a provider's pages. */
 export async function fetchPageReads(
   now: number = Date.now(),
 ): Promise<PageReads> {

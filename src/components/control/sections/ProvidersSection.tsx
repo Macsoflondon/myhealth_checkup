@@ -75,7 +75,11 @@ function Providers({ rows }: { rows: readonly PriceSyncStatusRow[] }) {
             { key: "provider", label: "Provider" },
             { key: "tests", label: "Listed tests", align: "right" },
             { key: "sync", label: "Last price sync" },
-            { key: "found", label: "Updated, new, taken off", align: "right" },
+            {
+              key: "found",
+              label: "Prices changed, new, taken off",
+              align: "right",
+            },
             { key: "pages", label: "Pages not read", align: "right" },
             { key: "pictures", label: "Pictures fine", align: "right" },
             { key: "next", label: "Next sync" },
@@ -107,7 +111,7 @@ function Providers({ rows }: { rows: readonly PriceSyncStatusRow[] }) {
                     </span>
                   ),
                   found: cycle
-                    ? `${formatInt(cycle.tests_updated)}, ${formatInt(cycle.tests_new)}, ${formatInt(cycle.tests_deactivated)}`
+                    ? `${formatInt(cycle.prices_changed)}, ${formatInt(cycle.tests_new)}, ${formatInt(cycle.tests_deactivated)}`
                     : "–",
                   pages: pages?.read == null ? "–" : formatInt(pages.unread),
                   pictures: picture

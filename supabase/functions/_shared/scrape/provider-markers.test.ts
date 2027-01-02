@@ -1,6 +1,7 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
 import {
   clinilabsSingleMarker,
+  countQualifier,
   parseGoodbodyMarkers,
   splitMarkerList,
 } from "./provider-markers.ts";
@@ -207,3 +208,30 @@ Deno.test(
     );
   },
 );
+
+Deno.test("a remark beside a marker is not part of its name", () => {
+  assertEquals(
+    splitMarkerList(
+      "NAD+ (the oxidised form), NADH (the reduced form) and the NAD+ to NADH ratio",
+    ),
+    ["NAD+", "NADH", "NAD+ to NADH ratio"],
+  );
+  // The full name of a marker is.
+  assertEquals(splitMarkerList("TSH (thyroid-stimulating hormone), PSA"), [
+    "TSH (thyroid-stimulating hormone)",
+    "PSA",
+  ]);
+});
+
+Deno.test("a count keeps the word the provider puts before it", () => {
+  for (const [before, expected] of [
+    ["Up to ", "up to"],
+    ["Over ", "over"],
+    ["measures more than ", "over"],
+    ["At least ", "at least"],
+    ["", null],
+    ["Moreover ", null],
+    ["Follow up to see ", null],
+  ] as const)
+    assertEquals(countQualifier(before), expected, before);
+});

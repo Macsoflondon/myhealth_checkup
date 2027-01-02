@@ -71,10 +71,10 @@ describe("parseGa4PropertyId", () => {
 });
 
 describe("GA4 requests", () => {
-  it("builds the daily report over 90 complete days", () => {
+  it("builds the daily report over twice the longest range", () => {
     const req = ga4DailyRequest();
     expect(req.dateRanges).toEqual([
-      { startDate: "90daysAgo", endDate: "yesterday" },
+      { startDate: "180daysAgo", endDate: "yesterday" },
     ]);
     expect(req.dimensions).toEqual([{ name: "date" }]);
     expect(req.metrics.map((m) => m.name)).toEqual([
@@ -208,12 +208,12 @@ describe("parseGa4Daily", () => {
   it("works out the requested days in the property's time zone", () => {
     const now = new Date("2026-10-09T23:30:00Z");
     expect(ga4RequestedDays({}, now)).toEqual({
-      from: "2026-07-12",
+      from: "2026-04-13",
       to: "2026-10-09",
     });
     expect(
       ga4RequestedDays({ metadata: { timeZone: "America/New_York" } }, now),
-    ).toEqual({ from: "2026-07-11", to: "2026-10-08" });
+    ).toEqual({ from: "2026-04-12", to: "2026-10-08" });
     expect(
       ga4RequestedDays({ metadata: { timeZone: "Not/AZone" } }, now).to,
     ).toBe("2026-10-09");

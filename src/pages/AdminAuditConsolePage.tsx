@@ -13,11 +13,13 @@ import {
 import { ReadState } from "@/components/control/read-state";
 import { DataTable } from "@/components/os/ui";
 import { Badge } from "@/components/ui/badge";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { toCsv } from "@/lib/admin/csv";
 import { errorText } from "@/lib/admin/read-error";
+import { downloadCsv, namedColumns, toCsv } from "@/lib/os/csv";
 import { formatDateTimeYear, formatInt } from "@/lib/os/format";
+import { networkLabel } from "@/lib/socWatchUtils";
 
 const SOURCE_LABEL: Record<AuditSource, string> = {
   audit_logs: "Data changes",
@@ -49,7 +51,7 @@ function save(rows: readonly LogRow[], name: string): void {
       ip: row.ip_address,
       detail: row.payload,
     })),
-    [
+    namedColumns([
       "time_utc",
       "source",
       "actor",
@@ -58,16 +60,9 @@ function save(rows: readonly LogRow[], name: string): void {
       "class",
       "ip",
       "detail",
-    ],
+    ]),
   );
-  const url = URL.createObjectURL(
-    new Blob([csv], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(name, csv);
 }
 
 export default function AdminAuditConsolePage() {
@@ -75,6 +70,7 @@ export default function AdminAuditConsolePage() {
   const [hours, setHours] = useState<number>(24);
   const [search, setSearch] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  const [saving, setSaving] = useState(false);
   const id = useId();
   const trail = useQuery({
     queryKey: ["control", "audit-trail", source, hours],
@@ -82,18 +78,24 @@ export default function AdminAuditConsolePage() {
   });
   const needle = search.trim().toLowerCase();
 
+  // The change log has its row before the file exists: no copy of the trail is
+  // taken without one, also when this tab closes.
   const download = async (rows: readonly LogRow[]) => {
-    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-    save(rows, `audit-${source}-${hours}h-${stamp}.csv`);
+    if (saving) return;
+    setSaving(true);
     try {
       await logAuditExport(`${source}/${hours}h`, {
         rows_exported: rows.length,
         filter_search: search.trim() || null,
       });
+      const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+      save(rows, `audit-${source}-${hours}h-${stamp}.csv`);
     } catch (error) {
-      toast.error("The file was saved, but the change log did not record it", {
+      toast.error("No file was saved: the change log could not record it", {
         description: errorText(error),
       });
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -175,15 +177,17 @@ export default function AdminAuditConsolePage() {
                 >
                   {Math.min(limit, matching.length)} of {matching.length} shown
                 </span>
-                <Button
+                <BusyButton
                   size="sm"
                   variant="outline"
                   className="h-10"
+                  busy={saving}
+                  busyText="Recording the download"
                   disabled={matching.length === 0}
                   onClick={() => void download(matching)}
                 >
                   <Download aria-hidden /> Download {matching.length} rows
-                </Button>
+                </BusyButton>
               </div>
               {cut.length > 0 && (
                 <p className="text-xs text-muted-foreground">
@@ -199,7 +203,9 @@ export default function AdminAuditConsolePage() {
                   emptyText={
                     rows.length === 0
                       ? "Nothing was recorded in this period."
-                      : "No row matches this search."
+                      : cut.length > 0
+                        ? "No row that was read matches. Older rows of this period were not searched. System logs searches every row."
+                        : "No row matches this search."
                   }
                   columns={[
                     { key: "when", label: "When" },
@@ -207,7 +213,7 @@ export default function AdminAuditConsolePage() {
                     { key: "actor", label: "Actor" },
                     { key: "action", label: "Action and detail" },
                     { key: "target", label: "Target" },
-                    { key: "ip", label: "IP" },
+                    { key: "ip", label: "Address or network" },
                   ]}
                   rows={matching.slice(0, limit).map((row) => ({
                     key: `${row.source}:${row.id}`,
@@ -244,7 +250,9 @@ export default function AdminAuditConsolePage() {
                         </span>
                       ),
                       ip: (
-                        <code className="text-xs">{row.ip_address ?? "–"}</code>
+                        <code className="text-xs">
+                          {networkLabel(row.ip_address)}
+                        </code>
                       ),
                     },
                   }))}

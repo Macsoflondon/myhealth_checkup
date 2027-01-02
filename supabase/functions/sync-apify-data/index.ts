@@ -5,6 +5,9 @@ import {
   applyProviderRows,
   type ProviderDatasetRow,
 } from "../_shared/scrape/applyProviderRows.ts";
+import { GENERIC_ERROR_MESSAGE } from "../_shared/errors.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -53,6 +56,9 @@ async function isAuthorised(req: Request): Promise<boolean> {
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -151,13 +157,19 @@ Deno.serve(async (req) => {
 
     const response = await fetch(
       `https://api.apify.com/v2/datasets/${encodeURIComponent(datasetId)}/items?clean=true&format=json`,
-      { headers: { Authorization: `Bearer ${apifyToken}` } },
+      {
+        headers: { Authorization: `Bearer ${apifyToken}` },
+        signal: AbortSignal.timeout(30_000),
+      },
     );
     if (!response.ok) {
-      const body = await response.text();
+      console.error(
+        `[sync-apify-data] HTTP ${response.status}:`,
+        (await limitedText(response)).slice(0, 500),
+      );
       return new Response(
         JSON.stringify({
-          error: `Apify dataset read failed [${response.status}]: ${body.slice(0, 500)}`,
+          error: "Apify did not hand over the results of the run.",
         }),
         {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -165,7 +177,9 @@ Deno.serve(async (req) => {
         },
       );
     }
-    const items = (await response.json()) as ProviderDatasetRow[];
+    const items = JSON.parse(
+      await limitedText(response),
+    ) as ProviderDatasetRow[];
     if (!Array.isArray(items)) {
       return new Response(
         JSON.stringify({ error: "Apify dataset did not return an array" }),
@@ -234,7 +248,9 @@ Deno.serve(async (req) => {
       },
     );
   } catch (error) {
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
+    // The caller still reads a 400, as before. The detail is in the log.
+    console.error("[sync-apify-data]", (error as Error).message);
+    return new Response(JSON.stringify({ error: GENERIC_ERROR_MESSAGE }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
       status: 400,
     });

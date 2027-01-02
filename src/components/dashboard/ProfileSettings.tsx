@@ -105,7 +105,7 @@ const ProfileSettings = () => {
 
       if (error) throw error;
 
-      toast.success("Profile updated successfully");
+      toast.success("Profile updated");
       fetchProfile();
     } catch (error) {
       logger.error("Error updating profile:", error);

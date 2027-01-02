@@ -2,7 +2,6 @@
 // governs in the same step, and leaves tests with a confirmed page alone.
 
 import {
-  adminCorsHeaders,
   adminJson,
   runAdminRpc,
   type AdminRpcDeps,
@@ -13,8 +12,6 @@ const text = (value: unknown): string =>
 
 export function createHandler(deps: AdminRpcDeps) {
   return async (req: Request): Promise<Response> => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: adminCorsHeaders });
     if (req.method !== "POST") return adminJson({ error: "Use POST." }, 405);
 
     const authHeader = req.headers.get("Authorization") ?? "";

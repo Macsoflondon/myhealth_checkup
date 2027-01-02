@@ -21,9 +21,10 @@
 //
 // This file is a stub: no partner is live yet. It exists so the pattern is
 // codified and the P0 architecture item is met.
-import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { corsHeaders } from "../_shared/cors.ts";
 import { internalErrorResponse } from "../_shared/errors.ts";
 import { constantTimeEqual } from "../_shared/mhc-auth.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 interface PartnerConfig {
   tokenUrl: string;
@@ -61,7 +62,7 @@ function b64url(bytes: Uint8Array): string {
   return btoa(bin).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
-function pemToDer(pem: string): Uint8Array {
+function pemToDer(pem: string): Uint8Array<ArrayBuffer> {
   const body = pem.replace(
     /-----BEGIN [^-]+-----|-----END [^-]+-----|\s+/g,
     "",
@@ -124,81 +125,91 @@ async function fetchToken(cfg: PartnerConfig): Promise<string> {
   return json.access_token;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS")
-    return new Response("ok", { headers: corsHeaders });
+Deno.serve(
+  withInvocationLog(
+    "partner-api-proxy",
+    async (req) => {
+      if (req.method === "OPTIONS")
+        return new Response("ok", { headers: corsHeaders });
 
-  // Server-to-server only: callers must present the service-role key.
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const presented = (req.headers.get("Authorization") ?? "").replace(
-    /^Bearer\s+/i,
-    "",
-  );
-  if (!serviceKey || !presented || !constantTimeEqual(presented, serviceKey)) {
-    return new Response(JSON.stringify({ error: "unauthorised" }), {
-      status: 401,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  }
+      // Server-to-server only: callers must present the service-role key.
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      const presented = (req.headers.get("Authorization") ?? "").replace(
+        /^Bearer\s+/i,
+        "",
+      );
+      if (
+        !serviceKey ||
+        !presented ||
+        !constantTimeEqual(presented, serviceKey)
+      ) {
+        return new Response(JSON.stringify({ error: "unauthorised" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
-  // Stub: partner configuration is opt-in. Until a partner is onboarded this
-  // endpoint returns a discovery payload describing what secrets are needed.
-  const url = new URL(req.url);
-  const partner = url.searchParams.get("partner")?.toUpperCase() ?? "";
-  if (!/^[A-Z0-9_]{2,32}$/.test(partner)) {
-    return new Response(
-      JSON.stringify({
-        error: "missing_or_invalid_partner_query_param",
-        required_secrets: [
-          "<PARTNER>_TOKEN_URL",
-          "<PARTNER>_CLIENT_ID",
-          "<PARTNER>_JWT_PRIVATE_KEY",
-          "<PARTNER>_JWT_KID",
-          "<PARTNER>_AUDIENCE",
-          "<PARTNER>_SCOPE",
-          "<PARTNER>_MTLS_CERT (optional)",
-          "<PARTNER>_MTLS_KEY (optional)",
-        ],
-      }),
-      {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }
+      // Stub: partner configuration is opt-in. Until a partner is onboarded this
+      // endpoint returns a discovery payload describing what secrets are needed.
+      const url = new URL(req.url);
+      const partner = url.searchParams.get("partner")?.toUpperCase() ?? "";
+      if (!/^[A-Z0-9_]{2,32}$/.test(partner)) {
+        return new Response(
+          JSON.stringify({
+            error: "missing_or_invalid_partner_query_param",
+            required_secrets: [
+              "<PARTNER>_TOKEN_URL",
+              "<PARTNER>_CLIENT_ID",
+              "<PARTNER>_JWT_PRIVATE_KEY",
+              "<PARTNER>_JWT_KID",
+              "<PARTNER>_AUDIENCE",
+              "<PARTNER>_SCOPE",
+              "<PARTNER>_MTLS_CERT (optional)",
+              "<PARTNER>_MTLS_KEY (optional)",
+            ],
+          }),
+          {
+            status: 400,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
 
-  const cfg = loadConfig(partner);
-  if (!cfg) {
-    return new Response(
-      JSON.stringify({
-        error: "partner_not_configured",
-        partner,
-      }),
-      {
-        status: 501,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }
+      const cfg = loadConfig(partner);
+      if (!cfg) {
+        return new Response(
+          JSON.stringify({
+            error: "partner_not_configured",
+            partner,
+          }),
+          {
+            status: 501,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
 
-  try {
-    const token = await fetchToken(cfg);
-    // Downstream call would go here with Authorization: Bearer <token>
-    // and (when supported) a Deno.createHttpClient({ cert, key }) client for mTLS.
-    return new Response(
-      JSON.stringify({
-        ok: true,
-        partner,
-        token_acquired: true,
-        token_preview: `${token.slice(0, 8)}…`,
-        mtls_configured: Boolean(cfg.mtlsCertPem && cfg.mtlsKeyPem),
-      }),
-      { headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
-  } catch (e) {
-    return internalErrorResponse("partner-api-proxy", e, corsHeaders, {
-      status: 502,
-      body: { code: "token_acquisition_failed" },
-    });
-  }
-});
+      try {
+        await fetchToken(cfg);
+        // Downstream call would go here with Authorization: Bearer <token>
+        // The token never leaves this function, not even in part.
+        // and (when supported) a Deno.createHttpClient({ cert, key }) client for mTLS.
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            partner,
+            token_acquired: true,
+            mtls_configured: Boolean(cfg.mtlsCertPem && cfg.mtlsKeyPem),
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      } catch (e) {
+        return internalErrorResponse("partner-api-proxy", e, corsHeaders, {
+          status: 502,
+          body: { code: "token_acquisition_failed" },
+        });
+      }
+    },
+    "visitors",
+  ),
+);

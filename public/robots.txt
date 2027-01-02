@@ -20,12 +20,9 @@ Disallow: /auth
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /health-dashboard
-Disallow: /client-portal
 Disallow: /portal
-Disallow: /notifications
 Disallow: /notification-history
 Disallow: /feedback
-Disallow: /typography-showcase
 
 # Major search bots
 User-agent: Googlebot
@@ -40,12 +37,9 @@ Disallow: /auth
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /health-dashboard
-Disallow: /client-portal
 Disallow: /portal
-Disallow: /notifications
 Disallow: /notification-history
 Disallow: /feedback
-Disallow: /typography-showcase
 
 # Social preview crawlers
 User-agent: Twitterbot
@@ -61,12 +55,9 @@ Disallow: /auth
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /health-dashboard
-Disallow: /client-portal
 Disallow: /portal
-Disallow: /notifications
 Disallow: /notification-history
 Disallow: /feedback
-Disallow: /typography-showcase
 
 # SEO crawlers, throttled
 User-agent: AhrefsBot
@@ -81,12 +72,9 @@ Disallow: /auth
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /health-dashboard
-Disallow: /client-portal
 Disallow: /portal
-Disallow: /notifications
 Disallow: /notification-history
 Disallow: /feedback
-Disallow: /typography-showcase
 
 # AI crawlers, explicit allow for citation and training discovery
 User-agent: GPTBot
@@ -110,11 +98,8 @@ Disallow: /auth
 Disallow: /reset-password
 Disallow: /dashboard
 Disallow: /health-dashboard
-Disallow: /client-portal
 Disallow: /portal
-Disallow: /notifications
 Disallow: /notification-history
 Disallow: /feedback
-Disallow: /typography-showcase
 
 Sitemap: https://myhealthcheckup.co.uk/sitemap.xml

@@ -33,7 +33,10 @@ export const BRIEF_PROMPT_VERSION = "2027-01-02";
 const BRIEF_MODEL = CLAUDE_SONNET;
 /** Inside the function's own limit of 150 seconds. */
 const BRIEF_WITHIN_MS = 100_000;
-/** A request this soon after a briefing gets that one, not a new one. */
+/**
+ * A request this soon after a briefing gets that one, not a new one. A
+ * request this soon after a paid attempt that failed waits.
+ */
 export const BRIEF_COOLDOWN_MS = 10 * 60 * 1000;
 
 const MAX_FACTS = 80;
@@ -247,6 +250,35 @@ export function readStoredBrief(payload: unknown): OsStoredBrief | null {
 /** True when a new briefing now would only repeat this one. */
 export const isTooSoon = (stored: OsStoredBrief, now = Date.now()): boolean =>
   now - Date.parse(stored.brief.generated_at) < BRIEF_COOLDOWN_MS;
+
+export type BriefAttempt = { at: string; reason: string };
+
+/** The last paid attempt that failed, when it is recent enough to wait for. */
+export function recentFailure(
+  payload: unknown,
+  now = Date.now(),
+): { reason: string; minutesLeft: number } | null {
+  if (!isRecord(payload)) return null;
+  const at = Date.parse(String(payload["at"]));
+  const left = at + BRIEF_COOLDOWN_MS - now;
+  if (!Number.isFinite(left) || left <= 0 || left > BRIEF_COOLDOWN_MS)
+    return null;
+  return {
+    reason: typeof payload["reason"] === "string" ? payload["reason"] : "",
+    minutesLeft: Math.ceil(left / 60_000),
+  };
+}
+
+export function waitingBrief(failure: {
+  reason: string;
+  minutesLeft: number;
+}): OsBriefResponse {
+  const { minutesLeft: n, reason } = failure;
+  return emptyBrief(
+    "failed",
+    `The last try used AI credits and gave no briefing. You can try again in ${n} ${n === 1 ? "minute" : "minutes"}.${reason ? ` What went wrong: ${reason}` : ""}`,
+  );
+}
 
 /** Writes one briefing. The result goes to the AI call log. */
 export async function writeBrief(

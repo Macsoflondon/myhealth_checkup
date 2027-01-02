@@ -2,29 +2,18 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Shield, Loader2, AlertCircle, Lock } from "lucide-react";
+import { Shield, Loader2 } from "lucide-react";
 import { validateEmail } from "@/lib/passwordValidation";
-import { useAccountLockout } from "@/hooks/useAccountLockout";
+import { signInErrorMessage } from "@/lib/sign-in-error";
 import { logger } from "@/lib/logger";
 
 const AdminAuth = () => {
   const { user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
-  const {
-    isLocked,
-    remainingTimeFormatted,
-    attemptsRemaining,
-    recordFailedAttempt,
-    recordSuccessfulLogin,
-    canAttemptLogin,
-    clearLockout,
-  } = useAccountLockout();
-
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -110,13 +99,6 @@ const AdminAuth = () => {
   const handleAdminLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!canAttemptLogin()) {
-      toast.error(
-        `Account temporarily locked. Try again in ${remainingTimeFormatted}.`,
-      );
-      return;
-    }
-
     // Validate
     let valid = true;
     setEmailError("");
@@ -147,22 +129,10 @@ const AdminAuth = () => {
       });
 
       if (error) {
-        const { isNowLocked, attemptsRemaining: remaining } =
-          recordFailedAttempt();
-        if (isNowLocked) {
-          toast.error(
-            "Too many failed attempts. Account locked for 15 minutes.",
-          );
-        } else {
-          toast.error(
-            `Invalid credentials. ${remaining} attempt${remaining !== 1 ? "s" : ""} remaining.`,
-          );
-        }
+        toast.error(signInErrorMessage(error));
         setLoading(false);
         return;
       }
-
-      recordSuccessfulLogin();
 
       // Verify admin role server-side
       if (data.user) {
@@ -191,7 +161,7 @@ const AdminAuth = () => {
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) {
-        toast.error(error.message || "Failed to send reset email");
+        toast.error(signInErrorMessage(error));
       } else {
         toast.success("Password reset email sent. Check your inbox.");
       }
@@ -236,26 +206,6 @@ const AdminAuth = () => {
             step.
           </p>
 
-          {/* Lockout warning */}
-          {isLocked && (
-            <Alert variant="destructive" className="mb-4">
-              <Lock className="h-4 w-4" />
-              <AlertDescription>
-                Account locked. Try again in {remainingTimeFormatted}.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {!isLocked && attemptsRemaining <= 2 && attemptsRemaining > 0 && (
-            <Alert className="mb-4 border-amber-500 bg-amber-950/50">
-              <AlertCircle className="h-4 w-4 text-amber-400" />
-              <AlertDescription className="text-amber-300 text-sm">
-                {attemptsRemaining} attempt{attemptsRemaining !== 1 ? "s" : ""}{" "}
-                remaining.
-              </AlertDescription>
-            </Alert>
-          )}
-
           <form onSubmit={handleAdminLogin} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="admin-email" className="text-white/90 text-sm">
@@ -270,11 +220,19 @@ const AdminAuth = () => {
                   setEmailError("");
                 }}
                 placeholder="admin@example.com"
-                disabled={loading || isLocked}
+                disabled={loading}
+                aria-invalid={emailError ? true : undefined}
+                aria-describedby={emailError ? "admin-email-error" : undefined}
                 className={`bg-white/10 border-white/20 text-white placeholder:text-white/65 ${emailError ? "border-destructive" : ""}`}
               />
               {emailError && (
-                <p className="text-destructive text-xs">{emailError}</p>
+                <p
+                  id="admin-email-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {emailError}
+                </p>
               )}
             </div>
 
@@ -291,17 +249,28 @@ const AdminAuth = () => {
                   setPasswordError("");
                 }}
                 placeholder="••••••••"
-                disabled={loading || isLocked}
+                disabled={loading}
+                aria-invalid={passwordError ? true : undefined}
+                aria-describedby={
+                  passwordError ? "admin-password-error" : undefined
+                }
                 className={`bg-white/10 border-white/20 text-white placeholder:text-white/65 ${passwordError ? "border-destructive" : ""}`}
               />
               {passwordError && (
-                <p className="text-destructive text-xs">{passwordError}</p>
+                <p
+                  id="admin-password-error"
+                  role="alert"
+                  className="text-destructive text-xs"
+                >
+                  {passwordError}
+                </p>
               )}
             </div>
 
-            <Button
+            <BusyButton
               type="submit"
-              disabled={loading || isLocked}
+              busy={loading}
+              busyText="Signing in"
               className="w-full bg-[hsl(var(--secondary))] hover:bg-[hsl(var(--secondary))]/90 text-white font-medium"
             >
               {loading ? (
@@ -315,27 +284,17 @@ const AdminAuth = () => {
                   Sign in
                 </>
               )}
-            </Button>
+            </BusyButton>
           </form>
 
           <div className="mt-4 flex items-center justify-between text-xs">
             <button
               type="button"
               onClick={handleForgotPassword}
-              disabled={loading || isLocked}
+              disabled={loading}
               className="text-white/78 hover:text-white transition-colors disabled:opacity-50"
             >
               Forgot password?
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                clearLockout();
-                toast.success("Lockout cleared. You can try signing in again.");
-              }}
-              className="text-white/78 hover:text-white transition-colors"
-            >
-              Clear lockout
             </button>
           </div>
 

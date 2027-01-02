@@ -41,7 +41,9 @@ describe("describeBiomarkers", () => {
       "Platelets",
       "MPV",
     ];
-    expect(describeBiomarkers({ biomarkers_list: list })).toEqual({
+    expect(
+      describeBiomarkers({ biomarker_count: 15, biomarkers_list: list }),
+    ).toEqual({
       count: 15,
       label: "15 biomarkers",
     });
@@ -86,9 +88,10 @@ describe("describeBiomarkers", () => {
     });
   });
   it("singular label for one marker", () => {
-    expect(describeBiomarkers({ biomarkers_list: ["Ferritin"] }).label).toBe(
-      "1 biomarker",
-    );
+    expect(
+      describeBiomarkers({ biomarker_count: 1, biomarkers_list: ["Ferritin"] })
+        .label,
+    ).toBe("1 biomarker");
   });
 });
 
@@ -105,9 +108,18 @@ describe("parseCollection", () => {
     expect(parseCollection(input).label).toBe(label);
   });
   it("resolveCollection never treats bare blood as venous", () => {
-    expect(resolveCollection({ sample_type: "Blood" }, "medichecks")).toBe(
-      "Blood sample",
-    );
+    expect(resolveCollection({ sample_type: "Blood" })).toBe("Blood sample");
+  });
+  it("resolveCollection says Not stated for a row that states nothing, whoever the provider is", () => {
+    // A typed line per provider used to fill the gap: "Venous (clinic)" for
+    // Goodbody Clinic, London Medical Laboratory and Randox, where 29 of 67,
+    // 20 of 37 and 17 of 44 listed tests are home kits.
+    for (const row of [
+      {},
+      { collection_method: null, sample_type: null },
+      { collection_method: "  ", sample_type: "" },
+    ])
+      expect(resolveCollection(row)).toBe("Not stated");
   });
 });
 
@@ -118,9 +130,7 @@ describe("stripCollectionFeeText", () => {
     expect(stripCollectionFeeText(raw)).toBe(
       "In-clinic appointment — venous blood draw",
     );
-    expect(
-      resolveCollection({ collection_method: raw }, "medical-diagnosis"),
-    ).not.toMatch(/£/);
+    expect(resolveCollection({ collection_method: raw })).not.toMatch(/£/);
   });
 });
 
@@ -147,12 +157,17 @@ describe("turnaround", () => {
 
   it("says that a time is not stated, and never gives a provider's usual one", () => {
     expect(resolveTurnaround({})).toBe("Not stated");
-    expect(
-      resolveTurnaround({ turnaround_days_text: " ", turnaround_raw: null }),
-    ).toBe("Not stated");
-    expect(resolveTurnaround({ turnaround_raw: "Within 2 working days" })).toBe(
-      "Within 2 working days",
+    expect(resolveTurnaround({ turnaround_days_text: " " })).toBe("Not stated");
+    // No time in the words, so the cards show none.
+    expect(resolveTurnaround({ turnaround_days_text: "results" })).toBe(
+      "Not stated",
     );
+    expect(
+      resolveTurnaround({ turnaround_days_text: "Within 2 working days" }),
+    ).toBe("Within 2 working days");
+    expect(
+      resolveTurnaround({ turnaround_days_text: "Same-day results" }),
+    ).toBe("Same-day results");
   });
 
   it.each([
@@ -160,7 +175,9 @@ describe("turnaround", () => {
     ["Next day results", 1],
     ["Results in 4 hours", 4 / 24],
     ["24-48 hours", 2],
-    ["Results in 3\u20135 working days", 5],
+    ["Results in 3\u20135 working days", 7],
+    ["Results in 1 working day", 1.4],
+    ["Results typically within 7 days", 7],
     ["Results in 1-2 weeks", 14],
     ["results", null],
     ["Not stated", null],

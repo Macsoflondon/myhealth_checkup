@@ -6,11 +6,13 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { alertSubject, alertWords } from "@/lib/admin/alert-words";
 import { toReadError } from "@/lib/admin/read-error";
 import {
   compareSeverityThenTime,
   humaniseToken,
   maskSensitiveIdentifier,
+  networkLabel,
   normaliseSocSeverity,
   severityFromHttpStatus,
   type SocSeverity,
@@ -103,11 +105,11 @@ function scraperAlertSignal(
     id: `scraper-${row.id}`,
     source: "scraper-alert",
     severity: normaliseSocSeverity(row.severity),
-    title: humaniseToken(row.alert_type),
+    title: alertWords(row.alert_type),
     description: row.message,
     occurredAt: row.created_at,
     status: row.acknowledged ? "resolved" : "open",
-    entity: row.provider_id,
+    entity: alertSubject(row.provider_id),
     evidence: row.id,
   };
 }
@@ -230,10 +232,17 @@ function protectedCallSignal(
     id: `protected-${row.id}`,
     source: "protected-call",
     severity: "medium",
-    title: `Protected call ${row.status}`,
+    title:
+      row.status === "denied"
+        ? "Protected call refused"
+        : "Protected call failed",
     description: join([
       row.caller_id ? `caller ${maskSensitiveIdentifier(row.caller_id)}` : null,
-      row.ip_address ? `IP ${maskSensitiveIdentifier(row.ip_address)}` : null,
+      row.ip_address
+        ? /^[0-9a-f]{64}$/.test(row.ip_address)
+          ? networkLabel(row.ip_address)
+          : `IP ${maskSensitiveIdentifier(row.ip_address)}`
+        : null,
     ]),
     occurredAt: row.created_at,
     status: "open",

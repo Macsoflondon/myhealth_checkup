@@ -25,7 +25,7 @@ export type MhcRpcClient = {
 
 export type MhcAuthResult =
   | { ok: true; source: "vault" }
-  | { ok: false; reason: "not_configured" | "mismatch" };
+  | { ok: false; reason: "not_configured" | "mismatch" | "frozen" };
 
 export type MhcAuthDeps = {
   /** Milliseconds since the epoch. Defaults to Date.now. */
@@ -146,5 +146,64 @@ export function createMhcSyncSecretCheck(deps: MhcAuthDeps = {}) {
   };
 }
 
+export const PRICE_SYNC_FREEZE_RPC = "price_syncs_frozen";
+
+/**
+ * Refuses an accepted call while an admin has frozen the price syncs (Crux
+ * Control, Clinical safety). Asked on every run, never cached, so a release
+ * counts from the next run. When the freeze cannot be read the sync carries
+ * on: a fault in this one read must not stop every price from updating.
+ */
+export function withPriceSyncFreeze(
+  check: ReturnType<typeof createMhcSyncSecretCheck>,
+  log: Pick<Console, "warn" | "error"> = console,
+): ReturnType<typeof createMhcSyncSecretCheck> {
+  return async (req, db, caller) => {
+    const auth = await check(req, db, caller);
+    if (!auth.ok) return auth;
+    try {
+      const { data, error } = await db.rpc(PRICE_SYNC_FREEZE_RPC);
+      if (data === true) {
+        log.warn(`[${caller}] not run: the price syncs are frozen`);
+        return { ok: false, reason: "frozen" };
+      }
+      if (error)
+        log.error(
+          `[${caller}] the freeze could not be read: ${getErrorMessage(error).slice(0, 200)}`,
+        );
+    } catch (e) {
+      log.error(
+        `[${caller}] the freeze could not be read: ${getErrorMessage(e).slice(0, 200)}`,
+      );
+    }
+    return auth;
+  };
+}
+
 /** Per-isolate instance used by the sync functions. */
-export const checkMhcSyncSecret = createMhcSyncSecretCheck();
+export const checkMhcSyncSecret = withPriceSyncFreeze(
+  createMhcSyncSecretCheck(),
+);
+
+/**
+ * The answer to a refused call. A secret we cannot read is our own fault (503),
+ * a wrong or missing one is the caller's (401), and a freeze is an admin's
+ * choice (423). An alert that quotes this must not call one the other.
+ */
+const REFUSALS = {
+  not_configured: [503, "The sync secret could not be read from Vault."],
+  mismatch: [401, "The sync secret is missing or wrong."],
+  frozen: [
+    423,
+    "An admin has frozen the price syncs in Crux Control, Clinical safety. Nothing was read or written.",
+  ],
+} as const;
+
+export function syncRefusal(auth: MhcAuthResult): Response | null {
+  if (auth.ok) return null;
+  const [status, error] = REFUSALS[auth.reason];
+  return new Response(JSON.stringify({ error }), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}

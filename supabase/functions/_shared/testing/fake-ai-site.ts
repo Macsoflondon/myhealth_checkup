@@ -8,7 +8,9 @@ export interface FakeSite {
   /** Rows already in ai_operation_logs, newest first. */
   recentLogs?: Record<string, unknown>[];
   minuteLimitReached?: boolean;
+  dailyLimitReached?: boolean;
   paidCallsToday?: number;
+  paidCallsUnreadable?: boolean;
   gatewayKey?: string | null;
   catalogueDown?: boolean;
 }
@@ -25,6 +27,10 @@ export interface Recorded {
   gateway: GatewayRequest[];
   logs: Record<string, unknown>[];
   prompts: Record<string, unknown>[];
+  /** The limits counted, by name, in order. */
+  limits: string[];
+  /** Rows of the call log, one for each call. */
+  callLog: Record<string, unknown>[];
   /** Any other write, as "METHOD table". */
   otherWrites: string[];
 }
@@ -76,13 +82,16 @@ export async function withFakeSite(
     gateway: [],
     logs: [],
     prompts: [],
+    limits: [],
+    callLog: [],
     otherWrites: [],
   };
   const env: Record<string, string | null> = {
     SUPABASE_URL: "https://database.test",
     SUPABASE_ANON_KEY: "anon-key-for-tests",
     SUPABASE_SERVICE_ROLE_KEY: "service-key-for-tests",
-    ANTHROPIC_API_KEY: null,
+    // Set, so that a tool which sent a visitor's words by it would be seen.
+    ANTHROPIC_API_KEY: "own-key-no-visitor-tool-may-use",
     LOVABLE_API_KEY:
       site.gatewayKey === undefined ? "gateway-key-for-tests" : site.gatewayKey,
   };
@@ -105,32 +114,40 @@ export async function withFakeSite(
     const table = url.pathname.split("/").pop() ?? "";
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (url.pathname.endsWith("/messages")) {
+      if (url.hostname !== "ai.gateway.lovable.dev")
+        throw new Error("a visitor's words left by another route");
       if (!site.gateway) throw new Error("a call to Claude was not expected");
+      if (!init?.signal) throw new Error("a call to Claude has no time limit");
       recorded.gateway.push(body as GatewayRequest);
       return await site.gateway(body as GatewayRequest);
     }
-    if (table === "unified_provider_tests")
-      return site.catalogueDown
-        ? new Response("down", { status: 500 })
-        : Response.json(site.catalogue);
+    if (table === "unified_provider_tests") {
+      if (site.catalogueDown) return new Response("down", { status: 500 });
+      // Only the columns asked for, as the database answers.
+      const asked = (url.searchParams.get("select") ?? "").split(",");
+      return Response.json(
+        site.catalogue.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([column]) => asked.includes(column)),
+          ),
+        ),
+      );
+    }
+    if (table === "rate_limit_hit" || table === "daily_limit_hit")
+      recorded.limits.push(String(body?.p_endpoint));
     if (table === "rate_limit_hit")
       return Response.json(!site.minuteLimitReached);
-    if (table === "api_rate_limits") {
-      if (method === "GET")
-        return Response.json(
-          url.searchParams.get("client_key") === "eq.all-visitors"
-            ? [
-                {
-                  id: "all",
-                  request_count: site.paidCallsToday ?? 5,
-                  window_start: new Date().toISOString(),
-                },
-              ]
-            : [],
-        );
-      return method === "PATCH"
-        ? Response.json([{ id: "all" }])
-        : new Response(null, { status: 201 });
+    if (table === "daily_limit_hit") {
+      const { p_endpoint, p_limit } = body as {
+        p_endpoint: string;
+        p_limit: number;
+      };
+      if (!p_endpoint.includes("global"))
+        return Response.json(site.dailyLimitReached ? 0 : 1);
+      if (site.paidCallsUnreadable)
+        return Response.json({ message: "down" }, { status: 500 });
+      const used = site.paidCallsToday ?? 5;
+      return Response.json(used >= p_limit ? 0 : used + 1);
     }
     if (table === "ai_operation_logs") {
       if (method === "GET") return Response.json(site.recentLogs ?? []);
@@ -139,6 +156,10 @@ export async function withFakeSite(
     }
     if (table === "ai_prompt_versions") {
       recorded.prompts.push(body as Record<string, unknown>);
+      return new Response(null, { status: 201 });
+    }
+    if (table === "edge_function_logs") {
+      recorded.callLog.push(body as Record<string, unknown>);
       return new Response(null, { status: 201 });
     }
     recorded.otherWrites.push(`${method} ${table}`);

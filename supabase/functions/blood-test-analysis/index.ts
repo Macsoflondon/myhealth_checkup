@@ -1,410 +1,244 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
+// Explains the markers on a blood test report to a signed-in account holder.
+// The rules for what goes in and what may come back are in analysis.ts.
+//
+// Each account has a limit by the minute and by the day, each call a time
+// limit and a ceiling on tokens. When the model does not answer, the account
+// holder gets our own description of each marker.
+import { createClient } from "npm:@supabase/supabase-js@2.51.0";
+import {
+  afterResponse,
+  registerPromptVersion,
+  writeAiLog,
+} from "../_shared/ai-log.ts";
+import { corsHeaders } from "../_shared/cors.ts";
+import { internalErrorResponse } from "../_shared/errors.ts";
+import { ruleCounts } from "../_shared/health-text.ts";
+import { askGateway } from "../_shared/lovable-gateway.ts";
 import { canUsePersonalHealthRecordHistory } from "../_shared/personal-health-records.ts";
+import { dailyLimitHit } from "../_shared/public-ai-limits.ts";
+import { hmacHex, rateLimitHit } from "../_shared/rate-limit.ts";
+import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import {
+  ANALYSIS_PROMPT_VERSION,
+  ANALYSIS_SCHEMA,
+  ANALYSIS_SYSTEM,
+  analysisMessage,
+  analysisResponse,
+  checkAnswer,
+  checkInput,
+  isNamed,
+  underAgeAnalysis,
+  type MarkerInfo,
+} from "./analysis.ts";
+import { withInvocationLog } from "../_shared/invocation-log.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
+const FUNCTION = "blood-test-analysis";
+/** The site names this model's maker to the account holder before they send. */
+const MODEL = "google/gemini-3-flash-preview";
+export const MINUTE_LIMIT = 5;
+export const DAILY_LIMIT = 20;
+const MAX_TOKENS = 8_000;
+const TIMEOUT_MS = 25_000;
 
-interface BiomarkerReading {
-  biomarkerName: string;
-  value: number;
-  unit: string;
-}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
 
-interface AnalysisRequest {
-  readings: BiomarkerReading[];
-  gender?: "male" | "female";
-  age?: number;
-}
+Deno.serve(
+  withInvocationLog(
+    "blood-test-analysis",
+    async (req) => {
+      if (req.method === "OPTIONS")
+        return new Response("ok", { headers: corsHeaders });
+      if (req.method !== "POST")
+        return json({ error: "Method not allowed" }, 405);
 
-interface BiomarkerInfo {
-  biomarker_name: string;
-  biomarker_code: string;
-  description: string;
-  category: string;
-  unit_of_measurement: string | null;
-  normal_range_male: string | null;
-  normal_range_female: string | null;
-  clinical_significance: string | null;
-  interpretation_guide: unknown;
-  lifestyle_factors: string[] | null;
-  related_conditions: string[] | null;
-}
+      const authorization = req.headers.get("Authorization");
+      if (!authorization) return json({ error: "Please sign in first." }, 401);
+      const body = await readJsonBody(req);
+      if (!body.ok) return invalidJsonResponse(corsHeaders);
 
-interface HistoricalReading {
-  value: number;
-  recorded_at: string;
-  unit: string | null;
-  status: string | null;
-}
-
-Deno.serve(async (req) => {
-  // Handle CORS preflight
-  if (req.method === "OPTIONS") {
-    return new Response(null, { headers: corsHeaders });
-  }
-
-  try {
-    // Verify authentication
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: "Authorization header required" }),
-        {
-          status: 401,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // Initialize Supabase client
-    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-    const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const supabase = createClient(supabaseUrl, supabaseKey, {
-      global: { headers: { Authorization: authHeader } },
-    });
-
-    // Verify user
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError || !user) {
-      return new Response(JSON.stringify({ error: "Authentication failed" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // Parse request
-    const { readings, gender, age }: AnalysisRequest = await req.json();
-
-    if (!readings || !Array.isArray(readings) || readings.length === 0) {
-      return new Response(
-        JSON.stringify({ error: "At least one biomarker reading is required" }),
-        {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        },
-      );
-    }
-
-    // Sanitize inputs
-    const sanitizedReadings = readings.slice(0, 50).map((r) => ({
-      biomarkerName: String(r.biomarkerName).substring(0, 100).trim(),
-      value: Number(r.value),
-      unit: String(r.unit || "")
-        .substring(0, 20)
-        .trim(),
-    }));
-
-    // Fetch biomarker definitions from library
-    // Strip PostgREST filter-grammar characters (commas, dots, parentheses, quotes,
-    // wildcards, backslashes) so user input can only ever be a literal search term.
-    const biomarkerNames = sanitizedReadings
-      .map((r) =>
-        r.biomarkerName
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N} -]/gu, " ")
-          .replace(/\s+/g, " ")
-          .trim(),
-      )
-      .filter((n) => n.length > 0);
-    const { data: biomarkerLibrary } = biomarkerNames.length
-      ? await supabase
-          .from("biomarkers_library")
-          .select("*")
-          .or(
-            biomarkerNames.map((n) => `biomarker_name.ilike.%${n}%`).join(","),
-          )
-      : { data: null };
-
-    // Create lookup map
-    const biomarkerInfoMap: Record<string, BiomarkerInfo> = {};
-    if (biomarkerLibrary) {
-      for (const bio of biomarkerLibrary) {
-        biomarkerInfoMap[bio.biomarker_name.toLowerCase()] = bio;
-      }
-    }
-
-    // Stage 1 keeps previousValues empty and never reads stored health history.
-    const historicalData = canUsePersonalHealthRecordHistory(user.id)
-      ? (
-          await supabase
-            .from("biomarker_readings")
-            .select("biomarker_name, value, recorded_at, unit, status")
-            .eq("user_id", user.id)
-            .in(
-              "biomarker_name",
-              sanitizedReadings.map((r) => r.biomarkerName),
-            )
-            .order("recorded_at", { ascending: false })
-            .limit(100)
-        ).data
-      : [];
-
-    // Group historical data by biomarker
-    const historyMap: Record<string, HistoricalReading[]> = {};
-    if (historicalData) {
-      for (const reading of historicalData) {
-        const key = reading.biomarker_name.toLowerCase();
-        if (!historyMap[key]) historyMap[key] = [];
-        historyMap[key].push({
-          value: reading.value,
-          recorded_at: reading.recorded_at,
-          unit: reading.unit,
-          status: reading.status,
-        });
-      }
-    }
-
-    // Build context for AI
-    const readingsContext = sanitizedReadings.map((reading) => {
-      const info = biomarkerInfoMap[reading.biomarkerName.toLowerCase()];
-      const history = historyMap[reading.biomarkerName.toLowerCase()] || [];
-
-      return {
-        name: reading.biomarkerName,
-        currentValue: reading.value,
-        unit: reading.unit || info?.unit_of_measurement || "",
-        referenceRange:
-          gender === "female"
-            ? info?.normal_range_female ||
-              info?.normal_range_male ||
-              "Not available"
-            : info?.normal_range_male || "Not available",
-        description: info?.description || "No description available",
-        clinicalSignificance: info?.clinical_significance || "",
-        category: info?.category || "General",
-        lifestyleFactors: info?.lifestyle_factors || [],
-        relatedConditions: info?.related_conditions || [],
-        previousReadings: history.slice(0, 5).map((h) => ({
-          value: h.value,
-          date: h.recorded_at,
-        })),
-      };
-    });
-
-    // Build AI prompt
-    const systemPrompt = `You are a health analysis assistant for YourHealth Checkup, a UK-based health test comparison platform. 
-You provide preliminary analysis of blood test results to help users understand their results.
-
-CRITICAL RULES:
-1. You are NOT a doctor. Always include medical disclaimers.
-2. Never diagnose conditions - only explain what readings might indicate.
-3. Use British English spelling (e.g., "colour", "analyse", "favour").
-4. Reference NHS guidelines where appropriate.
-5. Recommend seeing a GP for any concerning results.
-6. Be supportive and educational, not alarming.
-7. Always note that reference ranges can vary between laboratories.
-
-When analysing results:
-- Explain what each biomarker measures in plain English
-- Indicate if values appear within, above, or below typical reference ranges
-- Note any trends if historical data is available
-- Provide general lifestyle recommendations
-- Highlight when professional medical advice is recommended`;
-
-    const userPrompt = `Please analyse the following blood test results for a ${age ? age + " year old" : ""} ${gender || "person"}.
-
-BIOMARKER READINGS:
-${JSON.stringify(readingsContext, null, 2)}
-
-Please provide your analysis using the suggest_analysis function with structured output including:
-1. An overall summary (2-3 sentences)
-2. Individual analysis for each biomarker
-3. General lifestyle recommendations
-4. Clear indication of when to see a doctor
-5. A prominent medical disclaimer`;
-
-    // Call Lovable AI Gateway
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    if (!LOVABLE_API_KEY) {
-      throw new Error("LOVABLE_API_KEY is not configured");
-    }
-
-    const aiResponse = await fetch(
-      "https://ai.gateway.lovable.dev/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${LOVABLE_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "google/gemini-3-flash-preview",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt },
-          ],
-          tools: [
-            {
-              type: "function",
-              function: {
-                name: "suggest_analysis",
-                description: "Return structured blood test analysis",
-                parameters: {
-                  type: "object",
-                  properties: {
-                    medicalDisclaimer: {
-                      type: "string",
-                      description:
-                        "Clear medical disclaimer about the limitations of this analysis",
-                    },
-                    overallSummary: {
-                      type: "string",
-                      description: "2-3 sentence summary of the results",
-                    },
-                    biomarkerAnalysis: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        properties: {
-                          name: { type: "string" },
-                          value: { type: "number" },
-                          unit: { type: "string" },
-                          status: {
-                            type: "string",
-                            enum: [
-                              "normal",
-                              "low",
-                              "high",
-                              "borderline-low",
-                              "borderline-high",
-                              "unknown",
-                            ],
-                          },
-                          normalRange: { type: "string" },
-                          explanation: { type: "string" },
-                          implications: { type: "string" },
-                          trend: {
-                            type: "string",
-                            enum: [
-                              "improving",
-                              "stable",
-                              "declining",
-                              "no-history",
-                              "insufficient-data",
-                            ],
-                          },
-                          recommendations: {
-                            type: "array",
-                            items: { type: "string" },
-                          },
-                        },
-                        required: ["name", "value", "status", "explanation"],
-                      },
-                    },
-                    lifestyleRecommendations: {
-                      type: "array",
-                      items: { type: "string" },
-                    },
-                    whenToSeeDoctor: {
-                      type: "string",
-                      description:
-                        "Guidance on when professional medical advice is recommended",
-                    },
-                  },
-                  required: [
-                    "medicalDisclaimer",
-                    "overallSummary",
-                    "biomarkerAnalysis",
-                    "whenToSeeDoctor",
-                  ],
-                },
-              },
-            },
-          ],
-          tool_choice: {
-            type: "function",
-            function: { name: "suggest_analysis" },
-          },
-        }),
-      },
-    );
-
-    if (!aiResponse.ok) {
-      if (aiResponse.status === 429) {
-        return new Response(
-          JSON.stringify({
-            error: "Rate limit exceeded. Please try again in a few moments.",
-          }),
-          {
-            status: 429,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          },
-        );
-      }
-      if (aiResponse.status === 402) {
-        return new Response(
-          JSON.stringify({
-            error: "Service temporarily unavailable. Please try again later.",
-          }),
-          {
-            status: 402,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          },
-        );
-      }
-      const errorText = await aiResponse.text();
-      console.error("AI Gateway error:", aiResponse.status, errorText);
-      throw new Error("AI analysis failed");
-    }
-
-    const aiData = await aiResponse.json();
-
-    // Extract structured response from tool call
-    let analysisResult;
-    const toolCall = aiData.choices?.[0]?.message?.tool_calls?.[0];
-    if (toolCall?.function?.arguments) {
       try {
-        analysisResult = JSON.parse(toolCall.function.arguments);
-      } catch {
-        throw new Error("Failed to parse AI response");
+        const url = Deno.env.get("SUPABASE_URL")!;
+        const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+        const auth = { persistSession: false, autoRefreshToken: false };
+        // Reads run with the caller's own token, so row security applies.
+        const supabase = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
+          auth,
+          global: { headers: { Authorization: authorization } },
+        });
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser(
+          authorization.replace(/^Bearer\s+/i, ""),
+        );
+        if (authError || !user)
+          return json({ error: "Please sign in again." }, 401);
+
+        // Nothing is counted, read, sent or stored for someone under 18.
+        const underAge = underAgeAnalysis(body.value);
+        if (underAge) return json(underAge);
+        const checked = checkInput(body.value);
+        if (!checked.ok) return json({ error: checked.error }, 400);
+        const { input } = checked;
+
+        // A limit that cannot be counted refuses the call: it is what bounds the
+        // spending.
+        const limits = createClient(url, serviceKey, { auth });
+        try {
+          const account = await hmacHex(serviceKey, user.id);
+          if (!(await rateLimitHit(limits, FUNCTION, account, MINUTE_LIMIT)))
+            return json(
+              { error: "Please wait a minute before you try again." },
+              429,
+            );
+          if (
+            !(await dailyLimitHit(
+              limits,
+              `${FUNCTION}-daily`,
+              account,
+              DAILY_LIMIT,
+            ))
+          )
+            return json(
+              {
+                error:
+                  "You have reached today's limit for this tool. Please try again tomorrow.",
+              },
+              429,
+            );
+        } catch {
+          console.error(`[${FUNCTION}] the limit could not be counted`);
+          return json(
+            { error: "This tool is not available just now. Please try again." },
+            503,
+          );
+        }
+
+        const names = [...new Set(input.readings.map(({ name }) => name))];
+        const { data: library, error: libraryError } = await supabase
+          .from("biomarkers_library")
+          .select(
+            "biomarker_name, description, unit_of_measurement, normal_range_male, normal_range_female",
+          )
+          .or(names.map(isNamed).join(","));
+        if (libraryError)
+          console.warn(`[${FUNCTION}] marker descriptions could not be read`);
+        const info = new Map(
+          ((library ?? []) as MarkerInfo[]).map((entry) => [
+            entry.biomarker_name.toLowerCase(),
+            entry,
+          ]),
+        );
+        const infoFor = (name: string) => info.get(name.toLowerCase());
+
+        // Stage 1 keeps previousValues empty and never reads stored health history.
+        const historicalData = canUsePersonalHealthRecordHistory(user.id)
+          ? (
+              await supabase
+                .from("biomarker_readings")
+                .select("biomarker_name, value, recorded_at")
+                .eq("user_id", user.id)
+                .in("biomarker_name", names)
+                .order("recorded_at", { ascending: false })
+                .limit(100)
+            ).data
+          : [];
+        const previousFor = (name: string) =>
+          (historicalData ?? [])
+            .filter(
+              (row) =>
+                String(row.biomarker_name).toLowerCase() === name.toLowerCase(),
+            )
+            .slice(0, 5)
+            .map((row) => ({
+              value: Number(row.value),
+              date: String(row.recorded_at),
+            }));
+
+        const askedAt = Date.now();
+        const answer = await askGateway(
+          {
+            model: MODEL,
+            system: ANALYSIS_SYSTEM,
+            user: analysisMessage(input, infoFor),
+            schema: ANALYSIS_SCHEMA,
+            maxTokens: MAX_TOKENS,
+            timeoutMs: TIMEOUT_MS,
+          },
+          Deno.env.get("LOVABLE_API_KEY"),
+        );
+        if (!answer.ok)
+          console.warn(`[${FUNCTION}] our own words used: ${answer.failure}`);
+        const words = answer.ok ? checkAnswer(input, answer.value) : null;
+        // No account id, no marker and no word: only how the answer fared. The
+        // row names no route, so it never ends or starts a pause of Claude.
+        const store = { url, serviceKey };
+        afterResponse(
+          Promise.all([
+            writeAiLog(store, {
+              job_type: FUNCTION,
+              prompt_version: ANALYSIS_PROMPT_VERSION,
+              model: MODEL,
+              success: answer.ok && words !== null,
+              error_type: answer.ok
+                ? words === null
+                  ? "ai_invalid_output"
+                  : null
+                : `ai_${answer.failure}`,
+              error_message: null,
+              latency_ms: Date.now() - askedAt,
+              input_tokens: null,
+              output_tokens: null,
+              total_tokens: null,
+              user_id: null,
+              metadata: {
+                texts_checked: words?.checked ?? 0,
+                texts_replaced: words?.broke.length ?? 0,
+                ...ruleCounts(words?.broke ?? []),
+              },
+            }),
+            registerPromptVersion(store, {
+              promptKey: FUNCTION,
+              version: ANALYSIS_PROMPT_VERSION,
+              jobType: FUNCTION,
+              content: ANALYSIS_SYSTEM,
+            }),
+          ]),
+        );
+        const result = analysisResponse(
+          input,
+          infoFor,
+          previousFor,
+          answer.ok ? answer.value : null,
+        );
+
+        // Stage 2 only: stage 1 answers are stateless and write no health query.
+        if (canUsePersonalHealthRecordHistory(user.id)) {
+          const saved = await supabase.from("health_queries").insert({
+            user_id: user.id,
+            query_text: `Blood test analysis: ${names.join(", ")}`,
+            ai_response: result,
+            age: input.age,
+            gender: input.gender,
+          });
+          // The answer still goes out. Its copy would be missing from History.
+          if (saved.error)
+            console.error(`[${FUNCTION}] the analysis could not be saved`);
+        }
+
+        return json(result);
+      } catch (error) {
+        return internalErrorResponse(FUNCTION, error, corsHeaders);
       }
-    } else {
-      throw new Error("No structured response from AI");
-    }
-
-    // Enhance with historical data
-    if (analysisResult.biomarkerAnalysis) {
-      for (const analysis of analysisResult.biomarkerAnalysis) {
-        const history = historyMap[analysis.name.toLowerCase()] || [];
-        analysis.previousValues = history.slice(0, 5).map((h) => ({
-          value: h.value,
-          date: h.recorded_at,
-        }));
-      }
-    }
-
-    // Stage 2 only: stage 1 answers are stateless and write no health query.
-    if (canUsePersonalHealthRecordHistory(user.id)) {
-      await supabase.from("health_queries").insert({
-        user_id: user.id,
-        query_text: `Blood test analysis: ${sanitizedReadings.map((r) => r.biomarkerName).join(", ")}`,
-        ai_response: analysisResult,
-        age: age || null,
-        gender: gender || null,
-      });
-    }
-
-    return new Response(JSON.stringify(analysisResult), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
-  } catch (error) {
-    console.error("Blood test analysis error:", error);
-    return new Response(
-      JSON.stringify({
-        error: "Analysis failed",
-        medicalDisclaimer:
-          "This service is temporarily unavailable. Please consult a healthcare professional for interpretation of your test results.",
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }
-});
+    },
+    "visitors",
+  ),
+);

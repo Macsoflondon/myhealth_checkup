@@ -6,6 +6,8 @@
  * count, sample method, turnaround, provider name) — nothing is invented, so
  * the copy stays compliant and useful for both visitors and crawlers.
  */
+import { countLabel } from "@/lib/count-label";
+import { measurementNoun } from "@/lib/count-wording";
 import { describeSampleType } from "@/lib/sampleType";
 
 export interface TestSummaryInput {
@@ -14,6 +16,8 @@ export interface TestSummaryInput {
   readonly measurementCount?: number | null;
   /** biomarkers | cancers | allergens | conditions */
   readonly measurementType?: string | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  readonly measurementLabel?: string | null;
   readonly sampleType?: string | null;
   readonly collectionMethod?: string | null;
   readonly turnaroundText?: string | null;
@@ -22,17 +26,10 @@ export interface TestSummaryInput {
   readonly clinicVisitAvailable?: boolean | null;
 }
 
-const MEASUREMENT_LABELS: Record<string, [string, string]> = {
-  biomarkers: ["biomarker", "biomarkers"],
-  cancers: ["cancer signal", "cancer signals"],
-  allergens: ["allergen", "allergens"],
-  conditions: ["condition", "conditions"],
-};
-
-const measurementLabel = (count: number, type?: string | null): string => {
-  const key = (type ?? "biomarkers").toLowerCase();
-  const pair = MEASUREMENT_LABELS[key] ?? MEASUREMENT_LABELS["biomarkers"]!;
-  return count === 1 ? pair[0] : pair[1];
+/** The same unit as the count beside it on the card. */
+const measured = (count: number, type?: string | null): string => {
+  const noun = measurementNoun(type);
+  return countLabel(count, noun.singular, noun.plural);
 };
 
 const tidy = (value?: string | null): string =>
@@ -50,6 +47,8 @@ const describeCollection = (raw: string): string => {
     return softLower(raw);
   const info = describeSampleType(raw);
   if (info.token === "finger_prick") return "a finger-prick blood sample";
+  if (/^finger-prick or venous$/i.test(info.label ?? ""))
+    return "a finger-prick or venous blood sample";
   if (info.token === "multiple") return softLower(info.label ?? raw);
   if (info.token && info.label) {
     const label = softLower(info.label);
@@ -83,11 +82,10 @@ export const buildTestSummary = (input: TestSummaryInput): string => {
     ? `${name} is a private ${category ? `${lowerFirst(category)} ` : ""}test from ${provider}`
     : `${name} is a private ${category ? `${lowerFirst(category)} ` : ""}test`;
 
-  sentences.push(
-    count && count > 0
-      ? `${opening}, covering ${count} ${measurementLabel(count, input.measurementType)}.`
-      : `${opening}.`,
-  );
+  const covered =
+    lowerFirst(tidy(input.measurementLabel)) ||
+    (count && count > 0 ? measured(count, input.measurementType) : "");
+  sentences.push(covered ? `${opening}, covering ${covered}.` : `${opening}.`);
 
   const rawCollection = tidy(input.collectionMethod) || tidy(input.sampleType);
   // Feeds store bare tokens ("venous", "finger-prick"), which read badly in a
@@ -127,7 +125,7 @@ export const buildTestSummary = (input: TestSummaryInput): string => {
 
   // A lone opening sentence with no count or logistics adds nothing beyond the
   // card title, so treat it as no summary at all.
-  if (sentences.length === 1 && !(count && count > 0)) return "";
+  if (sentences.length === 1 && !covered) return "";
 
   return sentences.join(" ");
 };
@@ -193,4 +191,21 @@ export const excerptTestDescription = (
 
   const wordEnd = window.lastIndexOf(" ");
   return `${full.slice(0, wordEnd > 0 ? wordEnd : maxLength).trimEnd()}…`;
+};
+
+/**
+ * The words for a card's description, and whose they are. Null when the
+ * provider's description has not been read yet (undefined), so a server page
+ * does not show one text and the loaded page another. `fromListing` is true
+ * for a sentence built from the listing's own data: a page labels it, because
+ * the space is for the provider's words.
+ */
+export const cardDescription = (
+  description: string | null | undefined,
+  input: TestSummaryInput,
+): { text: string; fromListing: boolean } | null => {
+  if (description === undefined) return null;
+  const text = excerptTestDescription(description, input);
+  if (!text) return null;
+  return { text, fromListing: isGenericDescription(description) };
 };

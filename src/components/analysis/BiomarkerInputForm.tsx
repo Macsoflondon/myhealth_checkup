@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AiConsent, useAiConsent } from "@/components/ai/ai-consent";
+import { AiConsentBox, AiConsentReason } from "@/components/ai/ai-consent-box";
+import { useAiConsent } from "@/hooks/use-ai-consent";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Search, Loader2, FlaskConical } from "lucide-react";
 import {
   useBiomarkersLibrary,
@@ -46,12 +46,13 @@ interface BiomarkerInputFormProps {
   isLoading: boolean;
 }
 
-const COMMON_PANELS = [
+/** Each name is one the biomarker library holds, so its unit fills in. */
+export const COMMON_PANELS = [
   {
     name: "Full Blood Count",
     biomarkers: [
       "Haemoglobin",
-      "Red Blood Cells",
+      "Red Blood Cell Count",
       "White Blood Cells",
       "Platelets",
       "Haematocrit",
@@ -72,7 +73,7 @@ const COMMON_PANELS = [
   },
   {
     name: "Liver Function",
-    biomarkers: ["ALT", "AST", "ALP", "GGT", "Bilirubin", "Albumin"],
+    biomarkers: ["ALT", "AST", "ALP", "GGT", "Total Bilirubin", "Albumin"],
   },
   {
     name: "Kidney Function",
@@ -80,9 +81,13 @@ const COMMON_PANELS = [
   },
   {
     name: "Diabetes Markers",
-    biomarkers: ["HbA1c", "Fasting Glucose"],
+    biomarkers: ["HbA1c", "Glucose"],
   },
 ];
+
+/** What a control in a row is called: its biomarker, or the row's number. */
+const rowName = (entry: BiomarkerEntry, index: number): string =>
+  entry.biomarkerName || `biomarker ${index + 1}`;
 
 export function BiomarkerInputForm({
   onSubmit,
@@ -97,9 +102,15 @@ export function BiomarkerInputForm({
     null,
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const aiConsent = useAiConsent();
 
-  const { searchBiomarkers, getBiomarkerInfo } = useBiomarkersLibrary();
+  const {
+    searchBiomarkers,
+    getBiomarkerInfo,
+    isLoading: isLibraryLoading,
+    isError: isLibraryError,
+  } = useBiomarkersLibrary();
+
+  const consent = useAiConsent("google");
 
   const addEntry = () => {
     setEntries([...entries, { biomarkerName: "", value: "", unit: "" }]);
@@ -111,30 +122,18 @@ export function BiomarkerInputForm({
     }
   };
 
-  const updateEntry = (
-    index: number,
-    field: keyof BiomarkerEntry,
-    value: string | number,
-  ) => {
-    const newEntries = [...entries];
-    newEntries[index] = { ...newEntries[index], [field]: value };
-
-    // Auto-fill unit when biomarker is selected
-    if (field === "biomarkerName" && typeof value === "string") {
-      const biomarkerInfo = getBiomarkerInfo(value);
-      if (biomarkerInfo?.unit_of_measurement) {
-        newEntries[index].unit = biomarkerInfo.unit_of_measurement;
-      }
-    }
-
-    setEntries(newEntries);
+  const updateEntry = (index: number, change: Partial<BiomarkerEntry>) => {
+    setEntries((prev) =>
+      prev.map((entry, i) => (i === index ? { ...entry, ...change } : entry)),
+    );
   };
 
   const selectBiomarker = (index: number, biomarker: BiomarkerDefinition) => {
-    updateEntry(index, "biomarkerName", biomarker.biomarker_name);
-    if (biomarker.unit_of_measurement) {
-      updateEntry(index, "unit", biomarker.unit_of_measurement);
-    }
+    updateEntry(index, {
+      biomarkerName: biomarker.biomarker_name,
+      // The unit of the biomarker chosen before would be wrong for this one.
+      unit: biomarker.unit_of_measurement ?? "",
+    });
     setOpenBiomarkerIndex(null);
     setSearchQuery("");
   };
@@ -156,6 +155,7 @@ export function BiomarkerInputForm({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading || !consent.maySend()) return;
 
     const validEntries = entries
       .filter(
@@ -170,7 +170,6 @@ export function BiomarkerInputForm({
 
     if (validEntries.length === 0) return;
 
-    if (!aiConsent.granted()) return;
     onSubmit(validEntries, gender, age);
   };
 
@@ -192,19 +191,25 @@ export function BiomarkerInputForm({
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Quick Add Panels */}
           <div className="space-y-2">
-            <Label className="text-sm font-medium">
+            <p id="quick-add-label" className="text-sm font-medium">
               Quick Add Common Panels
-            </Label>
-            <div className="flex flex-wrap gap-2">
+            </p>
+            <div
+              role="group"
+              aria-labelledby="quick-add-label"
+              className="flex flex-wrap gap-2"
+            >
               {COMMON_PANELS.map((panel) => (
-                <Badge
+                <Button
                   key={panel.name}
+                  type="button"
                   variant="outline"
-                  className="cursor-pointer hover:bg-primary hover:text-primary-foreground transition-colors"
+                  size="sm"
+                  disabled={isLibraryLoading}
                   onClick={() => addPanel(panel.biomarkers)}
                 >
                   + {panel.name}
-                </Badge>
+                </Button>
               ))}
             </div>
           </div>
@@ -244,21 +249,29 @@ export function BiomarkerInputForm({
 
           {/* Biomarker Entries */}
           <div className="space-y-4">
-            <Label className="text-sm font-medium">Biomarker Readings</Label>
+            <p className="text-sm font-medium">Biomarker Readings</p>
 
             {entries.map((entry, index) => (
               <div key={index} className="flex gap-2 items-start">
                 <div className="flex-1">
                   <Popover
                     open={openBiomarkerIndex === index}
-                    onOpenChange={(open) =>
-                      setOpenBiomarkerIndex(open ? index : null)
-                    }
+                    onOpenChange={(open) => {
+                      setOpenBiomarkerIndex(open ? index : null);
+                      setSearchQuery("");
+                    }}
                   >
                     <PopoverTrigger asChild>
                       <Button
                         variant="outline"
+                        type="button"
                         role="combobox"
+                        aria-expanded={openBiomarkerIndex === index}
+                        aria-label={
+                          entry.biomarkerName
+                            ? `Biomarker ${index + 1}: ${entry.biomarkerName}`
+                            : `Select biomarker ${index + 1}`
+                        }
                         className="w-full justify-between"
                       >
                         {entry.biomarkerName || "Select biomarker..."}
@@ -266,19 +279,27 @@ export function BiomarkerInputForm({
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-[300px] p-0" align="start">
-                      <Command>
+                      {/* searchBiomarkers has filtered: a second filter on the
+                          name would drop matches on a code or synonym. */}
+                      <Command shouldFilter={false} label="Search biomarkers">
                         <CommandInput
                           placeholder="Search biomarkers..."
                           value={searchQuery}
                           onValueChange={setSearchQuery}
                         />
                         <CommandList>
-                          <CommandEmpty>No biomarker found.</CommandEmpty>
+                          <CommandEmpty>
+                            {isLibraryLoading
+                              ? "Loading biomarkers..."
+                              : isLibraryError
+                                ? "We could not load the biomarkers. Reload the page to try again."
+                                : "No biomarker found."}
+                          </CommandEmpty>
                           <CommandGroup>
                             {searchResults.map((bio) => (
                               <CommandItem
                                 key={bio.id}
-                                value={bio.biomarker_name}
+                                value={bio.id}
                                 onSelect={() => selectBiomarker(index, bio)}
                               >
                                 <div className="flex flex-col">
@@ -305,8 +326,9 @@ export function BiomarkerInputForm({
                     step="any"
                     value={entry.value}
                     onChange={(e) =>
-                      updateEntry(index, "value", e.target.value)
+                      updateEntry(index, { value: e.target.value })
                     }
+                    aria-label={`Value for ${rowName(entry, index)}`}
                     placeholder="Value"
                   />
                 </div>
@@ -315,7 +337,10 @@ export function BiomarkerInputForm({
                   <Input
                     type="text"
                     value={entry.unit}
-                    onChange={(e) => updateEntry(index, "unit", e.target.value)}
+                    onChange={(e) =>
+                      updateEntry(index, { unit: e.target.value })
+                    }
+                    aria-label={`Unit for ${rowName(entry, index)}`}
                     placeholder="Unit"
                   />
                 </div>
@@ -326,9 +351,10 @@ export function BiomarkerInputForm({
                   size="icon"
                   onClick={() => removeEntry(index)}
                   disabled={entries.length === 1}
+                  aria-label={`Remove ${rowName(entry, index)}`}
                   className="shrink-0"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
                 </Button>
               </div>
             ))}
@@ -345,18 +371,14 @@ export function BiomarkerInputForm({
             </Button>
           </div>
 
-          <AiConsent
-            service="google"
-            what="these readings, my age and my gender"
-            why="to explain them"
-            {...aiConsent.field}
-          />
-
           {/* Submit */}
+          <AiConsentBox consent={consent} />
+          <AiConsentReason consent={consent} />
           <Button
             type="submit"
-            disabled={!isValid || isLoading}
-            className="w-full"
+            aria-disabled={!isValid || isLoading || undefined}
+            {...consent.sendProps}
+            className="w-full aria-disabled:opacity-60"
           >
             {isLoading ? (
               <>

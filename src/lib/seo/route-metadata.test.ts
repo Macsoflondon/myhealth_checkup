@@ -1,10 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  buildCollectionHead,
   buildProviderHead,
   buildRouteHead,
   buildTestHead,
   canonicalUrl,
+  notFoundHead,
 } from "@/lib/seo/route-head";
 import { providers } from "@/constants/providers";
 import { validateJsonLd } from "@/lib/seo/structured-data";
@@ -53,7 +55,7 @@ describe("homepage metadata", () => {
   const head = buildRouteHead({
     title: "YourHealth Checkup | Private Blood Tests & Health Checks UK",
     description:
-      "Compare private blood tests, health checks and cancer screening from UKAS-accredited labs and CQC-regulated clinics.",
+      "Compare private blood tests, health checks and cancer screening from UK providers.",
     path: "/",
   });
 
@@ -82,6 +84,7 @@ describe("provider page metadata", () => {
     ]);
     expect(validateJsonLd(graph[0], { expectedUrl: url })).toEqual([]);
     expect(validateJsonLd(graph[1])).toEqual([]);
+    expect(graph[1].itemListElement[0].name).toBe("Providers we compare");
   });
 
   it("never publishes a rating", () => {
@@ -157,6 +160,11 @@ describe("test detail metadata", () => {
     expect(graph[1].offers.seller.name).toBe("Medichecks");
     expect(graph[1].offers.availability).toBeUndefined();
     expect(graph[2].itemListElement).toHaveLength(3);
+    // The name the page itself has at /trusted-providers.
+    expect(graph[2].itemListElement[0]).toMatchObject({
+      name: "Providers we compare",
+      item: `${SITE}/trusted-providers`,
+    });
   });
 
   it("drops the offer when no price is known rather than shipping an empty field", () => {
@@ -238,5 +246,74 @@ describe("validateJsonLd", () => {
     expect(issues.some((i) => i.message.includes("duplicate root @type"))).toBe(
       true,
     );
+  });
+});
+
+describe("the language alternates of a page", () => {
+  const alternates = (head: HeadLike) =>
+    (head.links ?? [])
+      .filter((link) => link["rel"] === "alternate")
+      .map((link) => [link["hrefLang"], link["href"]]);
+  const page = { title: "Page", description: "A page." };
+
+  it("name the page itself, at its canonical address", () => {
+    for (const head of [
+      buildRouteHead({ ...page, path: "/" }),
+      buildRouteHead({ ...page, path: "/compare?x=1" }),
+      buildCollectionHead({ ...page, path: "/tests/thyroid" }),
+      buildProviderHead({ providerId: "randox", providerName: "Randox" }),
+      buildTestHead({
+        providerId: "randox",
+        providerName: "Randox",
+        testId: "a",
+        testName: "A",
+      }),
+    ])
+      expect(alternates(head)).toEqual([
+        ["en-gb", canonicalOf(head)],
+        ["x-default", canonicalOf(head)],
+      ]);
+  });
+
+  it("are left out of a page search engines may not list", () => {
+    expect(
+      alternates(buildRouteHead({ ...page, path: "/q", indexable: false })),
+    ).toEqual([]);
+    expect(alternates(notFoundHead())).toEqual([]);
+  });
+
+  it("never come from the root route, whose links reach every page", () => {
+    expect(readFileSync("src/routes/__root.tsx", "utf8")).not.toMatch(
+      /hrefLang|hreflang/,
+    );
+  });
+});
+
+describe("the words of a page's head", () => {
+  it("gives each article its data once, in the route's head", () => {
+    // buildArticleHead holds the Article and the breadcrumb. Until 01/01/2027
+    // the testosterone page sent both a second time, in other words.
+    const again = readdirSync("src/pages")
+      .filter((file) => file.endsWith(".tsx"))
+      .filter((file) =>
+        /"@type": "(?:Article|BlogPosting)"/.test(
+          readFileSync(`src/pages/${file}`, "utf8"),
+        ),
+      );
+    expect(again).toEqual([]);
+  });
+
+  it("hold no em dash", () => {
+    const files = [
+      ...readdirSync("src/routes").map((file) => `src/routes/${file}`),
+      ...readdirSync("src/lib/seo").map((file) => `src/lib/seo/${file}`),
+    ].filter((file) => /\.tsx?$/.test(file) && !/\.test\./.test(file));
+    expect(files.length).toBeGreaterThan(100);
+    const found = files.filter((file) =>
+      readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "")
+        .includes("\u2014"),
+    );
+    expect(found).toEqual([]);
   });
 });

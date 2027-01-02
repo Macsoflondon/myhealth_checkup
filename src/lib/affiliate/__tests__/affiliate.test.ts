@@ -51,14 +51,14 @@ describe("source page and placement", () => {
 });
 
 describe("handleAffiliateAnchorClick", () => {
-  it("logs provider links with declared placement and test id, no personal data", () => {
-    document.body.innerHTML = `<div data-affiliate-test-id="t1"><a data-affiliate-placement="card" href="https://www.randoxhealth.com/x?utm=1">Book</a></div>`;
+  it("logs provider links with declared placement, no personal data", () => {
+    document.body.innerHTML = `<div><a data-affiliate-placement="card" href="https://www.randoxhealth.com/x?utm=1">Book</a></div>`;
     const a = document.querySelector("a")!;
     const send = vi.fn<(p: AffiliateClickPayload) => void>();
     const p = handleAffiliateAnchorClick(a, "/tests?secret=1", send);
     expect(p).toMatchObject({
       provider_id: "randox",
-      test_id: "t1",
+      test_id: null,
       placement: "card",
       source_page: "/tests",
       destination_host: "www.randoxhealth.com",
@@ -78,6 +78,31 @@ describe("handleAffiliateAnchorClick", () => {
     expect(
       handleAffiliateAnchorClick(document.querySelector("a")!, "/", vi.fn()),
     ).toBeNull();
+  });
+  it("opens the test the link shows now, not the one it showed at the last click", () => {
+    const first = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    for (const direct of [true, false]) {
+      document.body.innerHTML = `<a ${direct ? "data-affiliate-direct" : ""} data-affiliate-test-id="${first}" href="https://www.medichecks.com/first">Book</a>`;
+      const a = document.querySelector("a")!;
+      handleAffiliateAnchorClick(a, "/", vi.fn());
+      const opened = a.href;
+      // The same link again: one address, nothing stacked on it.
+      handleAffiliateAnchorClick(a, "/", vi.fn());
+      expect(a.href).toBe(opened);
+
+      // React keeps the element and writes the next test's address into it.
+      a.setAttribute("href", "https://www.randoxhealth.com/second");
+      a.dataset.affiliateTestId = second;
+      const click = handleAffiliateAnchorClick(a, "/", vi.fn());
+      expect(click).toMatchObject({
+        provider_id: "randox",
+        test_id: second,
+        destination_host: "www.randoxhealth.com",
+      });
+      if (direct) expect(a.href).toBe("https://www.randoxhealth.com/second");
+      else expect(new URL(a.href).searchParams.get("test")).toBe(second);
+    }
   });
   it("never throws when sending fails", () => {
     document.body.innerHTML = `<a href="https://medichecks.com/x">x</a>`;
@@ -143,6 +168,34 @@ describe("conversion CSV parsing", () => {
       "",
     ])
       expect(parseDate(text), text).toBeNull();
+  });
+  it("names an amount it cannot read, and never stores it as unknown", () => {
+    const csv =
+      "reference,date,order value,commission\n" +
+      "R1,01/02/2026,€100.00,5\nR2,01/02/2026,100,5 USD\nR3,01/02/2026,,\nR4,01/02/2026,£100,£5.50";
+    const { rows, errors } = parseConversionsCsv(csv, "medichecks");
+    expect(errors).toEqual([
+      'Row 2: order value "€100.00" is not an amount in pounds.',
+      'Row 3: commission "5 USD" is not an amount in pounds.',
+    ]);
+    expect(rows.map((r) => [r.network_reference, r.commission_gbp])).toEqual([
+      ["R3", null],
+      ["R4", 5.5],
+    ]);
+  });
+  it("never reads a decimal comma as thousands, nor another currency as pounds", () => {
+    expect(
+      ["12,50", "1.234,50", "1e3", "0x10", "£", "-"].map(parseMoney),
+    ).toEqual([null, null, null, null, null, null]);
+    expect(["12.5", "£1,234", "-3.20", "GBP 7", "0"].map(parseMoney)).toEqual([
+      12.5, 1234, -3.2, 7, 0,
+    ]);
+    const { rows, errors } = parseConversionsCsv(
+      "reference,date,commission,Commission Currency\nR1,01/02/2026,5,EUR\nR2,01/02/2026,5,gbp\nR3,01/02/2026,5,",
+      "medichecks",
+    );
+    expect(errors).toEqual(["Row 2: its amounts are in EUR, not pounds."]);
+    expect(rows.map((r) => r.network_reference)).toEqual(["R2", "R3"]);
   });
   it("maps network aliases and uses the chosen provider", () => {
     const csv = `Order ID,SubID,Status,Sale Amount,Commission,Date\nR1,${CID},approved,100,10,01/02/2026\nR2,,pending,50,5,02/02/2026`;

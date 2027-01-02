@@ -4,18 +4,18 @@
  * up here from rows is wrong without saying so. Each function checks the admin
  * role and the two-step sign-in itself.
  */
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { toReadError } from "@/lib/admin/read-error";
 
-// Not in the generated types until the migrations are applied.
-const db = supabase as unknown as SupabaseClient;
+type Figures =
+  "admin_live_metrics" | "admin_platform_health" | "admin_soc_summary";
 
-async function readFunction<T>(
-  name: string,
-  args?: Record<string, unknown>,
+/** A function that answers with one JSON object. */
+async function readFigures<T>(
+  name: Figures,
+  args?: { p_days?: number },
 ): Promise<T> {
-  const { data, error } = await db.rpc(name, args);
+  const { data, error } = await supabase.rpc(name, args);
   if (error) throw toReadError(error);
   if (data === null || data === undefined)
     throw new Error("The database gave an empty answer.");
@@ -69,7 +69,7 @@ export interface PlatformHealthFigures {
 }
 
 export const fetchPlatformHealth = (): Promise<PlatformHealthFigures> =>
-  readFunction("admin_platform_health");
+  readFigures("admin_platform_health");
 
 export interface FunctionStats {
   function_name: string;
@@ -87,8 +87,16 @@ export interface FunctionStats {
   last_failure_caller: string | null;
 }
 
-export const fetchFunctionStats = (hours: number): Promise<FunctionStats[]> =>
-  readFunction("admin_function_stats", { p_hours: hours });
+export async function fetchFunctionStats(
+  hours: number,
+): Promise<FunctionStats[]> {
+  const { data, error } = await supabase.rpc("admin_function_stats", {
+    p_hours: hours,
+  });
+  if (error) throw toReadError(error);
+  if (!data) throw new Error("The database gave an empty answer.");
+  return data;
+}
 
 export interface SocSummary {
   since: string;
@@ -102,10 +110,10 @@ export interface SocSummary {
     kept_from: string | null;
   };
   protected_calls: { total: number; denied: number };
+  /** not_started: runs whose SQL raised an error, as pg_cron saw them. */
   cron: { runs: number; not_started: number; failing_now: number };
   csp_reports: number;
   scraper_alerts: { raised: number; open: number };
-  operational_alerts: { raised: number; open: number };
   security_scans: { total: number; unreviewed_changes: number };
   latest_scan: {
     total: number;
@@ -120,7 +128,7 @@ export interface SocSummary {
 }
 
 export const fetchSocSummary = (days: number): Promise<SocSummary> =>
-  readFunction("admin_soc_summary", { p_days: days });
+  readFigures("admin_soc_summary", { p_days: days });
 
 export interface LiveMetrics {
   since: string;
@@ -136,7 +144,7 @@ export interface LiveMetrics {
 }
 
 export const fetchLiveMetrics = (): Promise<LiveMetrics> =>
-  readFunction("admin_live_metrics");
+  readFigures("admin_live_metrics");
 
 interface PriceChange {
   id: number;
@@ -158,7 +166,7 @@ export async function fetchPriceChanges(
   days: number,
   limit = 100,
 ): Promise<PriceChanges> {
-  const { data, error, count } = await db
+  const { data, error, count } = await supabase
     .from("provider_price_changes")
     .select(
       "id, provider_test_id, provider_id, test_name, old_price, new_price, changed_at",
@@ -168,6 +176,6 @@ export async function fetchPriceChanges(
     .order("changed_at", { ascending: false })
     .limit(limit);
   if (error) throw toReadError(error);
-  const rows = (data ?? []) as PriceChange[];
+  const rows: PriceChange[] = data ?? [];
   return { total: count ?? rows.length, rows };
 }

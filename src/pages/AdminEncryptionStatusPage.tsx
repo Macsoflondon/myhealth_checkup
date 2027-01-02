@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import {
   Card,
   CardContent,
@@ -27,6 +27,7 @@ import {
   Database,
 } from "lucide-react";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { errorText } from "@/lib/admin/read-error";
 import { logger } from "@/lib/logger";
 import { formatDateTimeYear } from "@/lib/os/format";
 
@@ -124,9 +125,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
         setError(
           timedOut
             ? "The audit timed out. Try re-running the check."
-            : e instanceof Error
-              ? e.message
-              : "Failed to load encryption status",
+            : errorText(e),
         );
       }
     } finally {
@@ -145,14 +144,14 @@ const AdminEncryptionStatusPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <Button onClick={fetchStatus} disabled={loading} variant="outline">
+        <BusyButton onClick={fetchStatus} busy={loading} variant="outline">
           {loading ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : (
             <RefreshCw className="mr-2 h-4 w-4" />
           )}
           Re-run check
-        </Button>
+        </BusyButton>
       </div>
 
       {error && (
@@ -239,7 +238,7 @@ const AdminEncryptionStatusPage: React.FC = () => {
                 <CardTitle>PII audit</CardTitle>
               </div>
               <CardDescription>
-                Per-column scan of <code>user_profiles</code>. Encrypted values
+                A check of each field of the member profiles. Encrypted values
                 start with <code>enc:</code>. Plaintext in a sensitive column
                 means the encrypt step was skipped.
               </CardDescription>
@@ -324,7 +323,8 @@ const AdminEncryptionStatusPage: React.FC = () => {
                       {data.decryption_probe.sample_table}.
                       {data.decryption_probe.sample_column}
                     </code>{" "}
-                    decrypted cleanly. The active key matches the data on disk.
+                    decrypted cleanly with the active key. The other values were
+                    not tried.
                   </AlertDescription>
                 </Alert>
               ) : (

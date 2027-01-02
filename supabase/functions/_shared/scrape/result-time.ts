@@ -83,3 +83,37 @@ export function resultTimeFromPage(text: string): string | null {
     ? "Same-day results available"
     : null;
 }
+
+/** One time a provider states, in the provider's own unit. */
+export interface StatedTime {
+  low: number;
+  high: number;
+  unit: "hours" | "days" | "working days" | "business days" | "weeks";
+}
+
+/** "4 h", "5 d", "24 hours", "2-3 working days", "4 to 6 weeks". */
+const STATED_TIME =
+  /(\d+)\s*(?:(?:to|[-\u2010-\u2015])\s*(\d+)\s*)?(working days?|business days?|hours?|hrs?|h|days?|d|weeks?|wks?)\b/i;
+
+const statedUnit = (written: string): StatedTime["unit"] => {
+  const unit = written.toLowerCase();
+  if (unit.startsWith("working")) return "working days";
+  if (unit.startsWith("business")) return "business days";
+  if (unit.startsWith("h")) return "hours";
+  return unit.startsWith("w") ? "weeks" : "days";
+};
+
+/** The first time in a text about results, or null. Nothing is converted. */
+export function statedTime(text: string | null | undefined): StatedTime | null {
+  const match = STATED_TIME.exec(text ?? "");
+  const low = Number(match?.[1]);
+  const high = Number(match?.[2] ?? match?.[1]);
+  if (!match || !(low > 0) || high < low) return null;
+  return { low, high, unit: statedUnit(match[3] ?? "") };
+}
+
+/** "5 days", "1 working day", "2\u20133 working days". */
+export function timeWords({ low, high, unit }: StatedTime): string {
+  const words = high === 1 ? unit.replace(/s$/, "") : unit;
+  return low === high ? `${high} ${words}` : `${low}\u2013${high} ${words}`;
+}

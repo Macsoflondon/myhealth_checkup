@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  askPage,
   crawlPaths,
+  parseRobots,
   type CheckState,
   type RouteCheck,
 } from "@/lib/admin/seo-crawl";
@@ -22,26 +24,21 @@ const SITE_HOSTS = new Set([
   "www.myhealthcheckup.co.uk",
 ]);
 
+/** Why a file could not be read, never the page that came in its place. */
+const unread = (file: string, status: number): string =>
+  status === 0
+    ? `${file} could not be read: no answer came. Check your connection.`
+    : `${file} could not be read: the site answered ${status}.`;
+
 async function fetchText(
   url: string,
 ): Promise<{ ok: boolean; status: number; text: string }> {
-  if (/^https?:\/\//i.test(url)) {
-    return {
-      ok: false,
-      status: 0,
-      text: "External URL in sitemap; not fetched",
-    };
-  }
   try {
     const res = await fetch(url, { cache: "no-store" });
     const text = await res.text();
     return { ok: res.ok, status: res.status, text };
-  } catch (err) {
-    return {
-      ok: false,
-      status: 0,
-      text: err instanceof Error ? err.message : String(err),
-    };
+  } catch {
+    return { ok: false, status: 0, text: "" };
   }
 }
 
@@ -53,27 +50,6 @@ function parseSitemap(xml: string): string[] {
   return out;
 }
 
-function parseRobots(text: string) {
-  const groups: { agent: string; disallow: string[]; allow: string[] }[] = [];
-  let current: { agent: string; disallow: string[]; allow: string[] } | null =
-    null;
-  let sitemap: string | undefined;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const [rawKey, ...rest] = line.split(":");
-    const key = rawKey.trim().toLowerCase();
-    const value = rest.join(":").trim();
-    if (key === "user-agent") {
-      current = { agent: value, disallow: [], allow: [] };
-      groups.push(current);
-    } else if (key === "disallow" && current) current.disallow.push(value);
-    else if (key === "allow" && current) current.allow.push(value);
-    else if (key === "sitemap") sitemap = value;
-  }
-  return { groups, sitemap };
-}
-
 const StatusIcon = ({ state }: { state: CheckState }) => {
   if (state === "ok")
     return <CheckCircle2 className="h-4 w-4 text-emerald-600" />;
@@ -81,6 +57,14 @@ const StatusIcon = ({ state }: { state: CheckState }) => {
   if (state === "warn")
     return <AlertTriangle className="h-4 w-4 text-amber-600" />;
   return <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />;
+};
+
+/** What the icon says, for a reader who cannot see it. */
+const STATE_TEXT: Record<CheckState, string> = {
+  ok: "Fine",
+  fail: "Failed",
+  warn: "Needs a look",
+  pending: "Not checked yet",
 };
 
 export function SeoStatusDashboard() {
@@ -98,14 +82,19 @@ export function SeoStatusDashboard() {
       const sm = await fetchText("/sitemap.xml");
       if (cancelled) return;
       setSitemapErr(null);
-      if (sm.ok) setSitemapUrls(parseSitemap(sm.text));
-      else setSitemapErr(`HTTP ${sm.status}: ${sm.text.slice(0, 200)}`);
+      const urls = sm.ok ? parseSitemap(sm.text) : [];
+      // A failed read leaves no older list beside its error. An answer with no
+      // address in it, such as a page in the file's place, is no sitemap.
+      setSitemapUrls(urls.length > 0 ? urls : null);
+      if (!sm.ok) setSitemapErr(unread("The sitemap", sm.status));
+      else if (urls.length === 0)
+        setSitemapErr("The sitemap answered, but it lists no page.");
 
       const rb = await fetchText("/robots.txt");
       if (cancelled) return;
       setRobotsErr(null);
-      if (rb.ok) setRobotsText(rb.text);
-      else setRobotsErr(`HTTP ${rb.status}: ${rb.text.slice(0, 200)}`);
+      setRobotsText(rb.ok ? rb.text : null);
+      if (!rb.ok) setRobotsErr(unread("robots.txt", rb.status));
     })();
     return () => {
       cancelled = true;
@@ -136,36 +125,39 @@ export function SeoStatusDashboard() {
     [robotsText],
   );
 
-  // A crawl that is still running when the admin leaves the section must not
-  // keep requesting pages or write to a screen that is gone.
-  const leftSection = useRef(false);
-  useEffect(() => {
-    leftSection.current = false;
-    return () => {
-      leftSection.current = true;
-    };
-  }, []);
+  // Leaving the section stops the check: no more pages are requested, the
+  // ones on their way are dropped, and nothing is written to a screen that is
+  // gone.
+  const crawl = useRef<AbortController | null>(null);
+  useEffect(() => () => crawl.current?.abort(), []);
 
   const runCrawlChecks = async () => {
     if (!sitemapPaths || sitemapPaths.length === 0) return;
+    crawl.current?.abort();
+    const { signal } = (crawl.current = new AbortController());
     setRunning(true);
-    const stopped = () => leftSection.current;
     const final = await crawlPaths(
       sitemapPaths,
-      fetchText,
+      (path) => askPage(path, signal),
       (progress) => {
-        if (!stopped()) setChecks(progress);
+        if (!signal.aborted) setChecks(progress);
       },
-      { shouldStop: stopped },
+      { shouldStop: () => signal.aborted },
     );
-    if (stopped()) return;
+    if (signal.aborted) return;
     setChecks(final);
     setRunning(false);
   };
 
   const failedCount = checks.filter((c) => c.status === "fail").length;
   const okCount = checks.filter((c) => c.status === "ok").length;
-  const noAnswerCount = checks.filter((c) => c.status === "warn").length;
+  const warned = checks.filter((c) => c.status === "warn");
+  const noAnswerCount = warned.filter((c) => !c.httpStatus).length;
+  const movedCount = warned.filter((c) => c.moved).length;
+  const degradedCount = warned.length - noAnswerCount - movedCount;
+  // Set after the first render: the server does not know the address.
+  const [host, setHost] = useState("");
+  useEffect(() => setHost(window.location.origin), []);
 
   return (
     <div className="space-y-6">
@@ -190,7 +182,11 @@ export function SeoStatusDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {sitemapErr && <p className="text-red-600">{sitemapErr}</p>}
+            {sitemapErr && (
+              <p role="alert" className="text-red-600">
+                {sitemapErr}
+              </p>
+            )}
             {sitemapPaths && (
               <>
                 <p>
@@ -222,7 +218,11 @@ export function SeoStatusDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            {robotsErr && <p className="text-red-600">{robotsErr}</p>}
+            {robotsErr && (
+              <p role="alert" className="text-red-600">
+                {robotsErr}
+              </p>
+            )}
             {robots && (
               <>
                 <p>
@@ -243,7 +243,11 @@ export function SeoStatusDashboard() {
                       key={i}
                       className="border rounded p-2 text-xs font-mono"
                     >
-                      <div className="font-semibold">User-agent: {g.agent}</div>
+                      {g.agents.map((agent) => (
+                        <div key={agent} className="font-semibold">
+                          User-agent: {agent}
+                        </div>
+                      ))}
                       {g.disallow.map((d, k) => (
                         <div key={`d${k}`}>Disallow: {d || "(empty)"}</div>
                       ))}
@@ -270,6 +274,16 @@ export function SeoStatusDashboard() {
                   <Badge variant={failedCount ? "destructive" : "secondary"}>
                     {failedCount} failed
                   </Badge>
+                  {degradedCount > 0 && (
+                    <Badge variant="destructive">
+                      {degradedCount} opened without data
+                    </Badge>
+                  )}
+                  {movedCount > 0 && (
+                    <Badge variant="destructive">
+                      {movedCount} moved to another address
+                    </Badge>
+                  )}
                   {noAnswerCount > 0 && (
                     <Badge variant="destructive">
                       {noAnswerCount} gave no answer
@@ -297,6 +311,12 @@ export function SeoStatusDashboard() {
           <p className="text-sm text-muted-foreground mb-3">
             Opens every page in the sitemap from your browser and reports its
             HTTP status. A search engine may get a different page.
+            {host && (
+              <>
+                {" "}
+                The pages are opened on <code>{host}</code>.
+              </>
+            )}
           </p>
           {checks.length === 0 ? (
             <p className="text-sm text-muted-foreground italic">
@@ -307,7 +327,9 @@ export function SeoStatusDashboard() {
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-muted">
                   <tr className="text-left">
-                    <th className="p-2 w-8"></th>
+                    <th className="p-2 w-8">
+                      <span className="sr-only">Result</span>
+                    </th>
                     <th className="p-2">Path</th>
                     <th className="p-2 w-20">Status</th>
                     <th className="p-2">Note</th>
@@ -318,6 +340,7 @@ export function SeoStatusDashboard() {
                     <tr key={c.path} className="border-t">
                       <td className="p-2">
                         <StatusIcon state={c.status} />
+                        <span className="sr-only">{STATE_TEXT[c.status]}</span>
                       </td>
                       <td className="p-2 font-mono">{c.path}</td>
                       <td className="p-2 font-mono">{c.httpStatus ?? "–"}</td>

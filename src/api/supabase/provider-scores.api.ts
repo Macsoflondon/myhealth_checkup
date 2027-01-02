@@ -1,10 +1,8 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { NOT_AVAILABLE_YET, toReadError } from "@/lib/admin/read-error";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 
-// Not in the generated types until the review listings change is applied. Both
-// functions check the admin role and the two-step sign-in themselves.
-const db = supabase as unknown as SupabaseClient;
+// Both functions check the admin role and the two-step sign-in themselves
+// (migration 20270102165200).
 
 export interface ProviderScoreRow {
   provider_id: string;
@@ -22,9 +20,9 @@ export interface ProviderScoreRow {
 }
 
 export async function fetchProviderScores(): Promise<ProviderScoreRow[]> {
-  const { data, error } = await db.rpc("admin_provider_scores");
+  const { data, error } = await supabase.rpc("admin_provider_scores");
   if (error) throw toReadError(error);
-  return (data ?? []) as ProviderScoreRow[];
+  return (data ?? []) as unknown as ProviderScoreRow[];
 }
 
 export interface ProviderScoreChange {
@@ -39,13 +37,11 @@ export async function setProviderScoreHidden({
   hidden,
   reason,
 }: ProviderScoreChange): Promise<void> {
-  const { error } = await db.rpc("admin_set_provider_score_hidden", {
+  const { error } = await supabase.rpc("admin_set_provider_score_hidden", {
     p_provider_id: providerId,
     p_hidden: hidden,
     p_reason: reason,
   });
-  if (!error) return;
-  if (toReadError(error).message === NOT_AVAILABLE_YET)
-    throw toReadError(error);
-  throw new Error(error.message);
+  // The database's own sentence says why a change was refused.
+  if (error) throw toWriteError(error);
 }

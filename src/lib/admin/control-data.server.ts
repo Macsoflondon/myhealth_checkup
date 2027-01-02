@@ -1,3 +1,7 @@
+import { allRows } from "../../../supabase/functions/_shared/all-rows";
+import { providerName } from "@/lib/os/format";
+import { AI_TOOLS, LEFT_OUT_DAYS, type AiLeftOut } from "./ai-left-out";
+import { alertSubject, alertWords } from "./alert-words";
 import {
   EXPORT_DATASETS,
   EXPORT_ROW_CAP,
@@ -25,14 +29,19 @@ async function admin() {
   return supabaseAdmin;
 }
 
-/** Reads every row, 1,000 at a time: Supabase returns no more in one answer. */
+/**
+ * Reads every row, 1,000 at a time: Supabase returns no more in one answer.
+ * The pages are cut by position, so the caller must sort by something no two
+ * rows share, and leave out rows written after the export began. Otherwise a
+ * row on a page edge is read twice or missed.
+ */
 export async function readPaged(
   page: (from: number, to: number) => Reply,
 ): Promise<{ rows: Row[]; capped: boolean }> {
   const rows: Row[] = [];
   for (let from = 0; from < EXPORT_ROW_CAP; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error("Catalogue read failed");
+    if (error) throw new Error("The database could not be read. Try again.");
     const batch = (data ?? []) as Row[];
     rows.push(...batch);
     if (batch.length < PAGE) return { rows, capped: false };
@@ -43,12 +52,17 @@ export async function readPaged(
 /** Page labels a sync has mistaken for biomarkers (service-role table). */
 export async function readJunkScrapeLabels(): Promise<string[]> {
   const db = await admin();
-  const { data, error } = await db
-    .from("known_scrape_junk_labels")
-    .select("label")
-    .limit(5000);
-  if (error) throw new Error("Junk label read failed");
-  return (data ?? []).map((row) => row.label);
+  // A part of the list would let a page label through as a biomarker.
+  const rows = await allRows<{ label: string }>((from, to) =>
+    db
+      .from("known_scrape_junk_labels")
+      .select("label")
+      .order("label")
+      .range(from, to),
+  ).catch(() => {
+    throw new Error("Junk label read failed");
+  });
+  return rows.map((row) => row.label);
 }
 
 export async function readExport(
@@ -56,6 +70,7 @@ export async function readExport(
 ): Promise<{ rows: Row[]; capped: boolean }> {
   const db = await admin();
   const columns = EXPORT_DATASETS[dataset].columns.join(",");
+  const startedAt = new Date().toISOString();
   switch (dataset) {
     case "tests_master":
       return readPaged((from, to) =>
@@ -79,6 +94,7 @@ export async function readExport(
           .from("provider_metadata")
           .select(columns)
           .order("provider_name")
+          .order("id")
           .range(from, to),
       );
     case "scraper_alerts":
@@ -86,7 +102,9 @@ export async function readExport(
         db
           .from("scraper_alerts")
           .select(columns)
+          .lte("created_at", startedAt)
           .order("created_at", { ascending: false })
+          .order("id")
           .range(from, to),
       );
     case "qualified_clicks": {
@@ -98,7 +116,9 @@ export async function readExport(
           .select(
             "click_id,clicked_at,provider_id,test_id,source_page,placement,destination_host,traffic_flag",
           )
+          .lte("clicked_at", startedAt)
           .order("clicked_at", { ascending: false })
+          .order("click_id")
           .range(from, to),
       );
       const kept = qualifiedClicks(rows as unknown as ClickRow[]).map(
@@ -110,6 +130,42 @@ export async function readExport(
       return { rows: kept, capped };
     }
   }
+}
+
+/** Counted in the database, for each AI tool that logs its replies. */
+export async function readAiLeftOut(now = Date.now()): Promise<AiLeftOut[]> {
+  const db = await admin();
+  const since = new Date(now - LEFT_OUT_DAYS * 86_400_000).toISOString();
+  return Promise.all(
+    AI_TOOLS.map(async ({ name, job, count: texts, flags = [] }) => {
+      if (job === null) return { name, figures: null };
+      // success is true when the AI answered and its answer was used.
+      const replies = () =>
+        db
+          .from("ai_operation_logs")
+          .select("id", { count: "exact", head: true })
+          .eq("job_type", job)
+          .eq("success", true)
+          .gte("created_at", since);
+      const note = `metadata->${texts ?? flags[0]}`;
+      const answers = await Promise.all([
+        replies(),
+        replies().not(note, "is", null),
+        texts
+          ? replies().filter(note, "gt", 0)
+          : replies().or(
+              flags.map((flag) => `metadata->>${flag}.eq.true`).join(","),
+            ),
+      ]);
+      const [all, recorded, leftOut] = answers.map(({ count, error }) => {
+        // A missing count is a failed read, not a nought.
+        if (error || count === null)
+          throw new Error("The database could not be read. Try again.");
+        return count;
+      });
+      return { name, figures: { replies: all, recorded, leftOut } };
+    }),
+  );
 }
 
 function dedupe(rows: Row[]): Row[] {
@@ -125,7 +181,8 @@ function dedupe(rows: Row[]): Row[] {
 async function collect(queries: Reply[]): Promise<Row[]> {
   const results = await Promise.all(queries);
   // A search that could not look everywhere must not answer "no matches".
-  if (results.some((result) => result.error)) throw new Error("Search failed");
+  if (results.some((result) => result.error))
+    throw new Error("The database could not be read. Try again.");
   return dedupe(
     results.flatMap((result) => (result.data ?? []) as Row[]),
   ).slice(0, HITS);
@@ -290,7 +347,7 @@ export async function runAdminSearch(
         hit(
           r,
           text(r["test_name"]),
-          `${text(r["provider_id"])}${r["price"] != null ? `, £${Number(r["price"]).toFixed(2)}` : ""}`,
+          `${providerName(text(r["provider_id"]))}${r["price"] != null ? `, £${Number(r["price"]).toFixed(2)}` : ""}`,
         ),
       ),
     },
@@ -316,7 +373,7 @@ export async function runAdminSearch(
         hit(
           r,
           text(r["message"]),
-          `${text(r["provider_id"])}, ${text(r["alert_type"])}, ${text(r["severity"])}, ${r["acknowledged"] ? "acknowledged" : "open"}`,
+          `${alertSubject(text(r["provider_id"]))}, ${alertWords(text(r["alert_type"]))}, ${text(r["severity"])}, ${r["acknowledged"] ? "acknowledged" : "open"}`,
         ),
       ),
     },
@@ -329,7 +386,7 @@ export async function runAdminSearch(
         hit(
           r,
           text(r["title"]),
-          `${text(r["source"])}, ${text(r["severity"])}, ${text(r["status"])}`,
+          `${text(r["source"]).replace(/-/g, " ")}, ${text(r["severity"])}, ${text(r["status"])}`,
         ),
       ),
     },

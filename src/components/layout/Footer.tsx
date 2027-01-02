@@ -1,7 +1,10 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- TODO: type properly; inherited from upstream merge 2026-07-10 */
 import { useState } from "react";
 import { Link } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
+import { refusalSentence } from "@/lib/function-refusal";
+
+/** Shown when the sign-up failed and the function gave no sentence of its own. */
+const SIGN_UP_FAILED = "We could not sign you up. Please try again.";
 
 const Footer = () => {
   return (
@@ -52,17 +55,19 @@ const StayInformedSection = () => {
     setError(null);
     setLoading(true);
     try {
-      const { data, error: fnErr } = await supabase.functions.invoke(
-        "newsletter-subscribe",
-        { body: { email: email.trim(), source: "footer", consent: true } },
-      );
-      if (fnErr || (data as any)?.error) {
-        setError((data as any)?.error || "Subscription failed. Try again.");
-      } else {
-        setSubmitted(true);
-      }
+      const { data, error: fnErr } = await supabase.functions.invoke<{
+        ok?: boolean;
+        error?: string;
+      }>("newsletter-subscribe", {
+        body: { email: email.trim(), source: "footer", consent: true },
+      });
+      // The function says in a sentence why it refused: too many requests,
+      // or a confirmation email that could not be sent.
+      if (fnErr) setError(await refusalSentence(fnErr, SIGN_UP_FAILED));
+      else if (data?.ok !== true) setError(data?.error || SIGN_UP_FAILED);
+      else setSubmitted(true);
     } catch {
-      setError("Subscription failed. Try again.");
+      setError(SIGN_UP_FAILED);
     } finally {
       setLoading(false);
     }
@@ -141,13 +146,6 @@ const StayInformedSection = () => {
             </SocialIcon>
           </div>
 
-          <Link
-            to="/admin/login"
-            className="mt-4 inline-flex min-h-11 items-center rounded-full border border-brand-turquoise/35 px-4 text-sm text-on-dark-muted hover:text-brand-turquoise transition-colors"
-          >
-            Sign in
-          </Link>
-
           {/* Copyright + Medical Disclaimer — pushed to bottom of column */}
           <div className="mt-6 sm:mt-auto w-full space-y-2 px-1">
             <p className="text-xs text-white/78 leading-snug text-center break-words">
@@ -162,11 +160,16 @@ const StayInformedSection = () => {
           <SectionHeading title="Stay informed" />
           <p className="text-white/90 text-xs sm:text-sm leading-relaxed mb-4">
             New tests, new providers, straight to your inbox. Provider updates
-            and platform improvements — when they matter.
+            and platform improvements, when they matter.
           </p>
           {submitted ? (
-            <p className="text-brand-turquoise font-heading font-bold text-sm tracking-wide">
-              Subscribed ✓ — thank you.
+            // Nobody is subscribed yet: the link in the email does that.
+            <p
+              role="status"
+              className="text-brand-turquoise font-heading font-bold text-sm tracking-wide"
+            >
+              Check your inbox. We have sent you a link to confirm your
+              subscription.
             </p>
           ) : (
             <div className="flex flex-col gap-2.5">
@@ -194,7 +197,10 @@ const StayInformedSection = () => {
                 {loading ? "Subscribing…" : "Subscribe"}
               </button>
               {error && (
-                <p role="alert" className="text-xs text-brand-pink mt-1">
+                <p
+                  role="alert"
+                  className="text-xs text-brand-pink-on-dark mt-1"
+                >
                   {error}
                 </p>
               )}
@@ -203,9 +209,10 @@ const StayInformedSection = () => {
           {/* Said where the address is collected: what we send, and where
               the rest is explained. */}
           <p className="mt-3 text-xs text-white/78 leading-relaxed">
-            Subscribe and we email you about new tests and providers. We do not
-            sell your email address. To unsubscribe at any time, reply to any of
-            our emails.{" "}
+            Subscribe and we email you a link to confirm your address. After
+            that we email you about new tests and providers. We give your
+            address only to the companies that store it and send our emails for
+            us. You can unsubscribe at any time.{" "}
             <Link
               to="/privacy-policy"
               className="underline underline-offset-2 hover:text-brand-turquoise"
@@ -230,7 +237,15 @@ const StayInformedSection = () => {
             Medical disclaimer:
           </span>{" "}
           This site provides comparison information only and does not constitute
-          medical advice.{" "}
+          medical advice. Clinical content reviewed by Nathanial Smith,
+          registered healthcare professional (HCPC registration PA43353).{" "}
+          <Link
+            to="/about/medical-review"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            About our reviewer
+          </Link>
+          {" \u00b7 "}
           <Link
             to="/legal"
             className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
@@ -250,6 +265,15 @@ const StayInformedSection = () => {
             className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
           >
             Trust &amp; security
+          </Link>
+          {/* The menus open with a script. The site map leads to every page
+              without one. */}
+          {" · "}
+          <Link
+            to="/sitemap"
+            className="inline-block py-1.5 underline hover:text-brand-pink transition-colors"
+          >
+            Site map
           </Link>
         </p>
       </div>

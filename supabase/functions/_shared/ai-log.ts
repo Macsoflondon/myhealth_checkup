@@ -2,8 +2,9 @@
 // shared pause those rows carry, and the register of prompt versions.
 //
 // success is true when Claude answered and the answer was used, false when a
-// call failed, and null when there is nothing to judge: no call was made
-// (paused, or over the site's own daily ceiling) or the visitor left first. A failed call names its cause in metadata.failure and, when
+// call failed or the count of paid calls could not be read, and null when there
+// is nothing to judge: no call was made (paused, or over the site's own daily
+// ceiling) or the visitor left first. A failed call names its cause in metadata.failure and, when
 // the fault would hit the next caller too, holds metadata.pause_until: every
 // instance reads that before it calls the AI, so one visitor waits for an
 // empty account and the next does not.
@@ -29,6 +30,19 @@ export const AI_FALLBACK_USED = "ai_fallback_used";
 export const AI_PAUSED = "ai_paused";
 /** No call was made: the site's own ceiling on paid calls was reached. */
 export const AI_CEILING_REACHED = "global_daily_limit_reached";
+/** No call was made: the count of paid calls could not be read. */
+export const AI_CEILING_UNREAD = "global_daily_limit_unread";
+export type AiSkipReason =
+  typeof AI_PAUSED | typeof AI_CEILING_REACHED | typeof AI_CEILING_UNREAD;
+
+const SKIP_TEXT: Record<AiSkipReason, string> = {
+  [AI_PAUSED]:
+    "No AI call was made: an earlier call failed and the pause had not ended.",
+  [AI_CEILING_REACHED]:
+    "No AI call was made: the daily ceiling on paid calls was reached.",
+  [AI_CEILING_UNREAD]:
+    "No AI call was made: the count of today's paid calls could not be read.",
+};
 
 type Metadata = Record<string, string | number | boolean | null>;
 
@@ -119,7 +133,7 @@ export function aiCallRow(
 /** The row for a request that was answered without calling Claude. */
 export function aiSkippedRow(
   context: AiLogContext,
-  reason: typeof AI_PAUSED | typeof AI_CEILING_REACHED,
+  reason: AiSkipReason,
   latencyMs: number,
   cause: ClaudeFailure | null = null,
 ): AiLogRow {
@@ -127,12 +141,11 @@ export function aiSkippedRow(
     job_type: context.jobType,
     prompt_version: context.promptVersion,
     model: null,
-    success: null,
+    // A counter that cannot be read is a fault, and keeps the AI off until it
+    // is mended. A pause or a full day is the limit doing its job.
+    success: reason === AI_CEILING_UNREAD ? false : null,
     error_type: reason,
-    error_message:
-      reason === AI_PAUSED
-        ? "No AI call was made: an earlier call failed and the pause had not ended."
-        : "No AI call was made: the daily ceiling on paid calls was reached.",
+    error_message: SKIP_TEXT[reason],
     latency_ms: Math.max(0, Math.round(latencyMs)),
     ...tokens(null),
     user_id: context.userId ?? null,

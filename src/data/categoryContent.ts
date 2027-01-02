@@ -1,3 +1,5 @@
+import { ownEntry } from "@/lib/own-entry";
+
 // SEO-optimised content for category landing pages
 
 export interface CategoryContent {
@@ -14,8 +16,8 @@ export interface CategoryContent {
     description: string;
     icon: string;
   }[];
-  healthConcerns: string[];
-  whoShouldTest: string[];
+  healthConcerns: string[]; /** Who the tests are for, in plain words. It never says who should test. */
+  whoItIsFor: string[];
   faqs: {
     question: string;
     answer: string;
@@ -31,17 +33,15 @@ const categoryContent: Record<string, CategoryContent> = {
     slug: "hormones",
     title: "Hormone blood tests UK | Compare prices | YourHealth Checkup",
     metaDescription:
-      "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more, analysed in UKAS-accredited labs.",
+      "Compare hormone blood tests from UK private providers. Check testosterone, oestrogen, cortisol and more.",
     heroTitle: "Hormone tests",
-    heroSubtitle:
-      "Understand your hormonal balance with comprehensive hormone testing from trusted UK providers",
+    heroSubtitle: "Compare hormone tests from UK providers",
     introduction:
-      "Hormones are chemical messengers that regulate virtually every function in your body, from metabolism and mood to sleep and reproduction. A hormone blood test can reveal imbalances that may be causing symptoms like fatigue, weight changes, mood swings, or fertility issues. Our platform compares hormone tests from UKAS-accredited UK laboratories, helping you find the right test at the best price.",
+      "Hormones are chemical messengers that regulate virtually every function in your body, from metabolism and mood to sleep and reproduction. A hormone blood test measures the level of one or more of them. Our platform compares hormone tests from UK providers by price, biomarkers, sample and result time.",
     benefits: [
       {
         title: "Understand your balance",
-        description:
-          "Identify hormonal imbalances that could be affecting your energy, mood, weight, and overall wellbeing.",
+        description: "See the level of each hormone the test measures.",
         icon: "Scale",
       },
       {
@@ -51,9 +51,9 @@ const categoryContent: Record<string, CategoryContent> = {
         icon: "TrendingUp",
       },
       {
-        title: "Personalised insights",
+        title: "What a result means",
         description:
-          "Get actionable recommendations based on your unique hormonal profile.",
+          "A result outside the range is a reason to see your GP. The test does not give a diagnosis.",
         icon: "Sparkles",
       },
     ],
@@ -67,34 +67,31 @@ const categoryContent: Record<string, CategoryContent> = {
       "Sleep disturbances",
       "Brain fog or concentration issues",
     ],
-    whoShouldTest: [
-      "Adults experiencing unexplained symptoms",
-      "Those going through perimenopause or menopause",
-      "Men concerned about testosterone levels",
-      "Anyone with thyroid concerns",
-      "Athletes optimising performance",
-      "Those on hormone replacement therapy",
+    whoItIsFor: [
+      "Adults who want to see the level of a hormone",
+      "People on hormone treatment, with their clinician's advice",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "What hormones are typically tested in a hormone panel?",
         answer:
-          "A comprehensive hormone panel typically includes testosterone, oestrogen, progesterone, cortisol, DHEA, thyroid hormones (TSH, T3, T4), and sometimes growth hormone markers. The specific biomarkers depend on the test you choose.",
+          "That depends on the panel. Examples are testosterone, oestradiol, progesterone, cortisol and thyroid hormones. Each test's page lists what it measures.",
       },
       {
         question: "When is the best time to test hormones?",
         answer:
-          "For most accurate results, hormone tests should be done in the morning (before 10am) when levels are most stable. Women should test on specific days of their cycle - typically day 2-5 for FSH/LH or day 21 for progesterone.",
+          "Testosterone and cortisol are highest in the morning, so a test may ask for a morning sample. Doctors test progesterone about day 21 of a 28-day cycle to see whether you have ovulated. Follow the instructions your provider sends.",
       },
       {
         question: "Do I need to fast before a hormone test?",
         answer:
-          "Most hormone tests don't require fasting, but some comprehensive panels that include metabolic markers may recommend a 10-12 hour fast. Always check the specific test requirements.",
+          "Follow the instructions your provider sends. A panel that also measures glucose or cholesterol may ask you to fast.",
       },
       {
         question: "How long do hormone test results take?",
         answer:
-          "Most hormone test results are available within 2-5 working days, depending on the provider and complexity of the panel. Some providers offer express results for an additional fee.",
+          "It depends on the test and its provider. Each test's page shows the time its provider states.",
       },
     ],
     relatedCategories: ["thyroid", "womens-health", "mens-health", "fertility"],
@@ -114,29 +111,28 @@ const categoryContent: Record<string, CategoryContent> = {
     slug: "thyroid",
     title: "Thyroid function tests UK | Compare prices | YourHealth Checkup",
     metaDescription:
-      "Compare thyroid blood tests from trusted UK providers. Check TSH, T3, T4 & thyroid antibodies. Fast results from UKAS accredited labs. Find your perfect test today.",
+      "Compare thyroid blood tests from UK providers. See which measure TSH, T3, T4 and thyroid antibodies.",
     heroTitle: "Thyroid tests",
-    heroSubtitle:
-      "Comprehensive thyroid testing to check your metabolism, energy levels, and overall thyroid health",
+    heroSubtitle: "Compare tests that measure thyroid hormones and antibodies",
     introduction:
-      "Your thyroid gland controls your metabolism, affecting everything from your weight and energy levels to your heart rate and body temperature. Thyroid disorders are common, affecting around 1 in 20 people in the UK, yet often go undiagnosed. Compare thyroid tests from UK providers by biomarkers, sample method, result times and price.",
+      "Your thyroid gland controls your metabolism, affecting everything from your weight and energy levels to your heart rate and body temperature. About 1 in 20 people have a thyroid disorder. Compare thyroid tests from UK providers by biomarkers, sample method, result times and price.",
     benefits: [
       {
-        title: "Complete thyroid picture",
+        title: "More than TSH",
         description:
-          "Go beyond basic TSH testing with comprehensive panels that include T3, T4, and thyroid antibodies.",
+          "Some panels measure T3, T4 and thyroid antibodies as well as TSH.",
         icon: "Activity",
       },
       {
-        title: "Early detection",
+        title: "What a result means",
         description:
-          "Identify thyroid issues early, before they significantly impact your health and quality of life.",
+          "A result outside the range is a reason to see your GP. The test does not give a diagnosis.",
         icon: "Search",
       },
       {
         title: "Monitor treatment",
         description:
-          "Track your thyroid function if you're on medication or managing a thyroid condition.",
+          "Compare one result with the next. Your GP arranges the tests your treatment needs.",
         icon: "LineChart",
       },
     ],
@@ -150,34 +146,31 @@ const categoryContent: Record<string, CategoryContent> = {
       "Depression or mood changes",
       "Family history of thyroid problems",
     ],
-    whoShouldTest: [
-      "Those with unexplained fatigue or weight changes",
-      "Women planning pregnancy",
-      "People with family history of thyroid disease",
-      "Those with autoimmune conditions",
-      "Anyone on thyroid medication",
-      "Women during or after menopause",
+    whoItIsFor: [
+      "Adults who want to see their thyroid hormone levels",
+      "People who take thyroid medicine, with their clinician's advice",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "What's the difference between TSH and full thyroid panel?",
         answer:
-          "A TSH test only measures thyroid-stimulating hormone, which indicates if your thyroid is over or underactive. A full panel includes Free T3, Free T4, and thyroid antibodies, giving a complete picture of thyroid function and detecting autoimmune conditions like Hashimoto's.",
+          "A TSH test measures thyroid-stimulating hormone. A high or low TSH can be a sign of an underactive or overactive thyroid. A full panel adds free T3, free T4 and thyroid antibodies, which help doctors diagnose autoimmune conditions such as Hashimoto's thyroiditis.",
       },
       {
         question: "Should I stop my thyroid medication before testing?",
         answer:
-          "No, don't stop your medication unless your doctor advises otherwise. However, many providers recommend taking your blood sample before your morning medication dose for the most accurate results.",
+          "No. Do not stop your medicine unless your doctor tells you to. Ask your provider or pharmacist when to take your dose on the day of the test.",
       },
       {
         question: "Can I test for thyroid antibodies?",
         answer:
-          "Yes, many comprehensive thyroid panels include TPO and TG antibodies, which can detect autoimmune thyroid conditions like Hashimoto's thyroiditis or Graves' disease.",
+          "Yes. Some thyroid panels measure TPO and TG antibodies. They can help doctors diagnose autoimmune thyroid conditions such as Hashimoto's thyroiditis.",
       },
       {
         question: "How often should I test my thyroid?",
         answer:
-          "If you have a thyroid condition, testing every 6-12 months is typical. For those on stable medication, annual testing may suffice. Those with symptoms should test and discuss results with their GP.",
+          "If you take levothyroxine for an underactive thyroid, NICE asks doctors to consider a TSH test every three months until your level is stable, then once a year. Your GP arranges these tests. If you have symptoms, see your GP.",
       },
     ],
     relatedCategories: [
@@ -203,23 +196,23 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "General health blood tests UK | Full health checks | YourHealth Checkup",
     metaDescription:
-      "Compare comprehensive health check blood tests from UK's top private providers. Cholesterol, liver, kidney function and more from UKAS accredited labs.",
+      "Compare comprehensive health check blood tests from UK private providers. Cholesterol, liver, kidney function and more.",
     heroTitle: "General health tests",
     heroSubtitle:
-      "Comprehensive health screening to understand your overall wellbeing and catch issues early",
+      "Compare panels that measure several body systems in one test",
     introduction:
-      "A general health blood test provides a comprehensive snapshot of your overall health, screening for common conditions and identifying potential issues before they become serious. These tests typically cover multiple body systems including liver function, kidney function, cholesterol, blood sugar, and key vitamins. Regular health checks are one of the most proactive steps you can take for your long-term wellbeing.",
+      "A general health blood test measures markers from several body systems on one day. Panels often cover liver function, kidney function, cholesterol, blood sugar and some vitamins. A result inside the range does not rule out illness, so see your GP about any symptom.",
     benefits: [
       {
-        title: "Complete health overview",
+        title: "Several markers in one test",
         description:
-          "Screen multiple body systems in one test, from heart health to organ function and nutrient levels.",
+          "One panel can measure cholesterol, blood sugar, liver and kidney markers and some vitamins.",
         icon: "Heart",
       },
       {
-        title: "Early warning system",
+        title: "What a result means",
         description:
-          "Detect potential health issues before symptoms appear, enabling early intervention.",
+          "A result outside the range is a reason to see your GP. The test does not give a diagnosis.",
         icon: "AlertCircle",
       },
       {
@@ -234,36 +227,33 @@ const categoryContent: Record<string, CategoryContent> = {
       "No specific symptoms but proactive about health",
       "Starting a new fitness or diet programme",
       "Family history of chronic conditions",
-      "Haven't had blood tests in over a year",
       "Preparing for life insurance medical",
     ],
-    whoShouldTest: [
-      "Adults over 30 seeking baseline health data",
-      "Those with sedentary lifestyles",
-      "People with family history of heart disease or diabetes",
-      "Anyone wanting to optimise their health",
-      "Those embarking on lifestyle changes",
+    whoItIsFor: [
+      "Adults who want to see several markers in one test",
+      "People who want a result to compare with a later one",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "How many biomarkers are in a general health test?",
         answer:
-          "General health tests typically include 20-50+ biomarkers, covering liver function, kidney function, cholesterol, blood sugar, full blood count, iron, and key vitamins. More comprehensive tests include additional markers like hormones and inflammation markers.",
+          "It varies. Each test's page gives its number of biomarkers and lists them. Panels often cover liver and kidney function, cholesterol, blood sugar, blood cells, iron and some vitamins.",
       },
       {
         question: "Do I need to fast before a general health blood test?",
         answer:
-          "Most general health tests require a 10-12 hour fast for accurate cholesterol and blood sugar readings. You can drink water during this time. Check your specific test requirements.",
+          "Some panels ask you to fast. You can drink water while you fast. Follow the instructions your provider sends.",
       },
       {
         question: "How often should I have a general health check?",
         answer:
-          "For healthy adults, an annual health check is recommended. Those with existing conditions or risk factors may benefit from more frequent testing as advised by their healthcare provider.",
+          "No rule fits everyone. In England the NHS invites adults aged 40 to 74 to a free NHS Health Check every five years. The invitation leaves out people who take statins or already have certain conditions, such as diabetes or heart disease. If you have a condition or a risk factor, ask your GP how often to test.",
       },
       {
         question: "What do abnormal results mean?",
         answer:
-          "Abnormal results don't always indicate a problem - they may be normal for you. Results include reference ranges, and many tests offer GP review or advice on next steps. Always discuss concerning results with a healthcare professional.",
+          "Abnormal results don't always indicate a problem - they may be normal for you. Compare your result with the reference range on your report. Some tests include a clinical review, and a test's page says so where the provider states it. Always discuss concerning results with a healthcare professional.",
       },
     ],
     relatedCategories: ["heart-health", "diabetes", "vitamins", "liver-kidney"],
@@ -272,7 +262,6 @@ const categoryContent: Record<string, CategoryContent> = {
       "full health MOT",
       "comprehensive blood test UK",
       "private health screening",
-      "annual health check",
     ],
   },
 
@@ -283,7 +272,7 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Women's health blood tests UK | hormone and fertility tests | YourHealth Checkup",
     metaDescription:
-      "Compare women's health blood tests from trusted UK providers. Check hormones, fertility, menopause markers & more. Discreet home testing with fast results.",
+      "Compare women's health blood tests from UK providers. Check hormones, fertility and menopause markers.",
     heroTitle: "Women's health tests",
     heroSubtitle:
       "Comprehensive testing designed for women's unique health needs at every life stage",
@@ -298,14 +287,13 @@ const categoryContent: Record<string, CategoryContent> = {
       },
       {
         title: "Hormone insights",
-        description:
-          "Understand your unique hormonal profile and how it affects your health and symptoms.",
+        description: "See the level of each hormone the test measures.",
         icon: "Activity",
       },
       {
         title: "Fertility assessment",
         description:
-          "Check ovarian reserve and reproductive hormones for family planning decisions.",
+          "Some tests measure AMH, a marker of ovarian reserve. It does not predict whether you will conceive naturally.",
         icon: "Baby",
       },
     ],
@@ -319,34 +307,31 @@ const categoryContent: Record<string, CategoryContent> = {
       "Hair thinning or skin changes",
       "Low libido",
     ],
-    whoShouldTest: [
-      "Women experiencing menstrual irregularities",
-      "Those planning pregnancy in the next 1-2 years",
-      "Women over 35 considering fertility",
-      "Those experiencing perimenopause symptoms",
-      "Women on HRT wanting to monitor levels",
-      "Anyone with PCOS or suspected hormonal issues",
+    whoItIsFor: [
+      "Women who want to compare hormone, fertility and menopause panels",
+      "Women on hormone replacement therapy, with their clinician's advice",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "When should I take a women's hormone test?",
         answer:
-          "Timing depends on what you're testing. For ovarian reserve (AMH, FSH), test on day 2-5 of your cycle. For progesterone, test on day 21 (or 7 days after ovulation). Some tests like AMH can be done any time.",
+          "Timing depends on the hormone. Doctors test progesterone about day 21 of a 28-day cycle to see whether you have ovulated. AMH can be tested on any day. For other hormones, follow the instructions your provider sends.",
       },
       {
         question: "Can I test for menopause at home?",
         answer:
-          "Yes, home finger-prick tests can check FSH, LH, and oestradiol levels that indicate perimenopause or menopause. Results should be discussed with your GP for proper interpretation.",
+          "Home kits can measure FSH, LH and oestradiol. If you are 45 or over, doctors rarely need a blood test and go by your age and symptoms. Talk to your GP about your symptoms.",
       },
       {
-        question: "What tests should I do before trying to conceive?",
+        question: "Do I need tests before I try to conceive?",
         answer:
-          "Pre-conception tests often include AMH (ovarian reserve), thyroid function, vitamin D, folate, and iron. Some women also test FSH, LH, and oestradiol for a complete fertility picture.",
+          "Ask your GP, who can tell you whether a test would help. If you have tried to conceive for a year, see your GP. Go sooner if you are a woman aged 36 or over.",
       },
       {
         question: "Do the tests include a doctor's review?",
         answer:
-          "Many providers include GP review with women's health tests. Check the specific test details - some offer this as standard, others as an optional add-on.",
+          "That depends on the test. Some providers include a clinical review and some offer one for a fee. A test's page says so where the provider states it.",
       },
     ],
     relatedCategories: ["hormones", "fertility", "thyroid", "menopause"],
@@ -367,29 +352,29 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Men's health blood tests UK | testosterone and prostate tests | YourHealth Checkup",
     metaDescription:
-      "Compare men's health blood tests from UK providers: testosterone, PSA and heart health markers, analysed by UKAS-accredited labs.",
+      "Compare men's health blood tests from UK providers: testosterone, PSA and heart health markers.",
     heroTitle: "Men's health tests",
     heroSubtitle:
       "Comprehensive testing for men's unique health needs, from hormones to heart health",
     introduction:
-      "Men's health testing focuses on the specific health concerns that affect men, including testosterone levels, prostate health, cardiovascular risk, and metabolic function. Many men put off health checks, but regular testing can catch issues early when they're most treatable. Our platform compares men's health tests from trusted UK providers, making it easy to take control of your health.",
+      "Men's health testing focuses on the specific health concerns that affect men, including testosterone levels, prostate health, cardiovascular risk, and metabolic function. We compare men's health tests from UK providers by price, biomarkers, sample and result time.",
     benefits: [
       {
         title: "Testosterone insights",
         description:
-          "Understand your testosterone levels and how they affect energy, mood, and vitality.",
+          "See your total testosterone, and your free testosterone where the test measures it.",
         icon: "Zap",
       },
       {
-        title: "Prostate screening",
+        title: "PSA tests",
         description:
-          "PSA testing for early detection of prostate issues, especially important for men over 50.",
+          "PSA can rise with prostate cancer and with other conditions. Talk to your GP before you choose a PSA test.",
         icon: "Shield",
       },
       {
         title: "Heart health focus",
         description:
-          "Men's tests often emphasise cardiovascular markers given higher male heart disease risk.",
+          "Some men's panels measure cholesterol and other heart markers.",
         icon: "Heart",
       },
     ],
@@ -403,34 +388,32 @@ const categoryContent: Record<string, CategoryContent> = {
       "Sleep problems",
       "Reduced motivation or 'drive'",
     ],
-    whoShouldTest: [
-      "Men over 40 seeking baseline health data",
-      "Those experiencing low testosterone symptoms",
-      "Men with family history of prostate cancer",
-      "Athletes monitoring hormone levels",
-      "Those on TRT wanting to track levels",
-      "Men experiencing unexplained fatigue",
+    whoItIsFor: [
+      "Men who want to compare testosterone, PSA and heart panels",
+      "Men on testosterone treatment, with their clinician's advice",
+      "Men who have talked to a GP about a PSA test",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "What testosterone level is considered low?",
         answer:
-          "Total testosterone below 8 nmol/L is generally considered low. Levels between 8-12 nmol/L may be borderline. However, symptoms matter too - some men with 'normal' levels still experience symptoms. Free testosterone is also important.",
+          "The British Society for Sexual Medicine treats a total testosterone below 12 nmol/L as low or borderline, and asks for a second test. From 8 to 12 nmol/L, it advises doctors to work out free testosterone as well. A doctor reads the result beside your symptoms.",
       },
       {
-        question: "When should men start PSA testing?",
+        question: "Can I ask for a PSA test?",
         answer:
-          "Discuss with your GP, but generally men over 50 (or 45 with family history or Black ethnicity) should consider PSA testing. It's a personal decision based on risk factors and preferences.",
+          "Men, and anyone with a prostate, can ask a GP about a PSA test. The GP explains the benefits and risks first. If you are over 45 and you are Black, or your father or brother has had prostate cancer, speak to your GP about your risk.",
       },
       {
         question: "Is morning testing important for testosterone?",
         answer:
-          "Yes, testosterone levels are highest in the morning and can drop 30% by afternoon. For accurate results, test before 10am and ideally fasted.",
+          "Yes. Testosterone is highest in the morning. The British Society for Sexual Medicine advises a sample between 7am and 11am, after a fast where possible.",
       },
       {
         question: "What's included in a comprehensive men's health test?",
         answer:
-          "Comprehensive tests typically include testosterone (total and free), PSA, cholesterol panel, liver and kidney function, blood sugar, thyroid, and key vitamins like D and B12.",
+          "That depends on the panel. Examples are testosterone, PSA, cholesterol, liver and kidney markers, blood sugar and some vitamins. Each test's page lists what it measures.",
       },
     ],
     relatedCategories: [
@@ -458,27 +441,25 @@ const categoryContent: Record<string, CategoryContent> = {
     metaDescription:
       "Compare fertility blood tests from UK providers. Check AMH, FSH, LH and other reproductive hormones, with home kit and clinic options.",
     heroTitle: "Fertility tests",
-    heroSubtitle:
-      "Comprehensive fertility testing to support your family planning journey",
+    heroSubtitle: "Compare tests that measure reproductive hormones",
     introduction:
-      "Fertility testing provides valuable insights into your reproductive health, whether you're planning to conceive soon or want to understand your fertility potential for the future. These tests measure key hormones like AMH (Anti-Müllerian Hormone), FSH, and LH that indicate ovarian reserve and reproductive function. Our platform compares fertility tests from specialist UK providers.",
+      "Fertility blood tests measure hormones such as AMH (Anti-Müllerian Hormone), FSH and LH. AMH is a marker of ovarian reserve. NICE tells doctors not to use it to predict natural conception. Our platform compares fertility tests from specialist UK providers.",
     benefits: [
       {
-        title: "Know your fertility",
-        description:
-          "Understand your ovarian reserve and reproductive hormone levels for informed family planning.",
+        title: "See your hormone levels",
+        description: "See your AMH and other reproductive hormones, by test.",
         icon: "Baby",
       },
       {
         title: "Plan ahead",
         description:
-          "Get insights that help you make decisions about timing and fertility preservation options.",
+          "Talk to a fertility clinic before you decide about timing or egg freezing.",
         icon: "Calendar",
       },
       {
-        title: "Specialist support",
+        title: "What a result means",
         description:
-          "Many tests include review by fertility specialists who can explain your results.",
+          "Take your results to your GP or a fertility clinic. A test's page says so where the provider states that a clinician reviews them.",
         icon: "Users",
       },
     ],
@@ -492,34 +473,31 @@ const categoryContent: Record<string, CategoryContent> = {
       "PCOS diagnosis or symptoms",
       "Age-related fertility concerns",
     ],
-    whoShouldTest: [
-      "Women wanting to understand their fertility timeline",
-      "Those considering egg freezing",
-      "Couples who have been trying to conceive",
-      "Women with irregular periods or PCOS",
-      "Anyone with family history of early menopause",
-      "Women over 35 planning pregnancy",
+    whoItIsFor: [
+      "Adults who want to see their reproductive hormone levels",
+      "Women thinking about egg freezing, with a fertility clinic's advice",
+      "If you have tried to conceive for a year, see your GP. Go sooner if you are a woman aged 36 or over.",
     ],
     faqs: [
       {
         question: "What is AMH and why is it important?",
         answer:
-          "AMH (Anti-Müllerian Hormone) indicates your ovarian reserve - the number of eggs remaining. Unlike FSH, AMH can be tested any day of your cycle and gives insight into your fertility timeline and potential response to IVF.",
+          "AMH (Anti-Müllerian Hormone) is a marker of ovarian reserve, the eggs you have left. It can be tested on any day of your cycle. Fertility clinics use it to predict how your ovaries will respond to treatment. NICE tells doctors not to use it to predict natural conception.",
       },
       {
         question: "When should I take a fertility test?",
         answer:
-          "AMH can be tested any day. For a complete picture including FSH and LH, test on day 2-5 of your menstrual cycle. If testing progesterone to confirm ovulation, test on day 21 (or 7 days after suspected ovulation).",
+          "AMH can be tested on any day. Doctors test progesterone about day 21 of a 28-day cycle to see whether you have ovulated. For FSH and LH, follow the instructions your provider sends.",
       },
       {
         question: "Do fertility tests tell me if I can get pregnant?",
         answer:
-          "Fertility tests indicate your hormonal profile and ovarian reserve, but many factors affect conception. Normal results are encouraging but don't guarantee pregnancy; abnormal results don't mean you can't conceive. Results should be discussed with a fertility specialist.",
+          "No. They show hormone levels, and many other things affect conception. A result inside the range does not promise a pregnancy, and one outside it does not mean you cannot conceive. Talk to your GP or a fertility clinic.",
       },
       {
         question: "Should my partner also be tested?",
         answer:
-          "Yes, male factor contributes to around 40-50% of fertility issues. Male fertility tests check sperm count, motility, and morphology. Many providers offer couples' packages.",
+          "Yes. A fertility problem can affect either partner, or both. Male fertility tests measure hormones in the blood or look at a sperm sample. Each test's page lists what it measures.",
       },
     ],
     relatedCategories: ["womens-health", "hormones", "mens-health", "pcos"],
@@ -540,23 +518,23 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Heart health blood tests UK | Cholesterol & cardiac tests | YourHealth Checkup",
     metaDescription:
-      "Compare heart health blood tests from trusted UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk. Fast results from UKAS labs.",
+      "Compare heart health blood tests from UK providers. Check cholesterol, triglycerides, inflammation markers & cardiac risk.",
     heroTitle: "Heart health tests",
     heroSubtitle:
-      "Comprehensive cardiac screening to assess your cardiovascular risk and heart health",
+      "Compare tests that measure cholesterol and other heart markers",
     introduction:
-      "Heart disease remains the leading cause of death in the UK, yet it's largely preventable with early detection and lifestyle changes. Heart health blood tests measure key markers like cholesterol, triglycerides, and inflammation that indicate cardiovascular risk. Our platform compares cardiac tests from UKAS-accredited UK providers, helping you take proactive steps to protect your heart.",
+      "Heart health blood tests measure markers such as cholesterol, triglycerides and inflammation, which doctors use to judge cardiovascular risk. We compare these tests from UK providers by price, biomarkers, sample and result time.",
     benefits: [
       {
-        title: "Know your risk",
+        title: "One part of your risk",
         description:
-          "Assess your cardiovascular risk with comprehensive lipid panels and cardiac markers.",
+          "Doctors use your cholesterol with other facts about you to work out your risk.",
         icon: "Heart",
       },
       {
         title: "Beyond basic cholesterol",
         description:
-          "Advanced tests measure particle size, inflammation, and emerging cardiac risk markers.",
+          "Some tests add ApoB, Lp(a) or hs-CRP, a marker of inflammation.",
         icon: "Activity",
       },
       {
@@ -576,34 +554,32 @@ const categoryContent: Record<string, CategoryContent> = {
       "Stress or anxiety",
       "Poor diet high in saturated fats",
     ],
-    whoShouldTest: [
-      "Adults over 40 (or 35 with risk factors)",
-      "Those with family history of heart disease",
-      "People with high blood pressure",
-      "Those with diabetes or metabolic syndrome",
-      "Anyone on statins or cholesterol medication",
-      "Those making lifestyle changes for heart health",
+    whoItIsFor: [
+      "Adults who want to see their cholesterol and other heart markers",
+      "People who take cholesterol medicine, with their clinician's advice",
+      "People who are changing what they eat or how active they are",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "What's the difference between good and bad cholesterol?",
         answer:
-          "LDL ('bad' cholesterol) can build up in arteries causing blockages. HDL ('good' cholesterol) helps remove LDL from arteries. Ideally, LDL should be below 3 mmol/L and HDL above 1 mmol/L for men, 1.2 mmol/L for women.",
+          "LDL ('bad' cholesterol) can build up in artery walls. HDL ('good' cholesterol) carries cholesterol back to the liver. As a guide for healthy adults, HEART UK gives LDL below 3.0 mmol/L, and HDL above 1.0 mmol/L for men and 1.2 mmol/L for women.",
       },
       {
         question: "Do I need to fast for a cholesterol test?",
         answer:
-          "Current guidelines suggest fasting isn't essential for most people, but a 10-12 hour fast gives the most accurate triglyceride readings. Check your specific test requirements.",
+          "Most people do not need to. Some tests ask you to fast for up to 12 hours before the sample. Follow the instructions your provider sends.",
       },
       {
         question: "What are advanced cardiac markers?",
         answer:
-          "Beyond standard cholesterol, advanced tests may include apolipoprotein B, Lp(a), hs-CRP (inflammation), and LDL particle size. These provide deeper insight into cardiovascular risk.",
+          "Some tests add apolipoprotein B, Lp(a), hs-CRP (a marker of inflammation) or LDL particle size. Ask your GP what a result means for your risk.",
       },
       {
         question: "How often should I test heart health markers?",
         answer:
-          "For those at average risk, every 4-6 years is typical. Those with elevated risk, existing conditions, or on medication should test more frequently - often annually.",
+          "Ask your GP. In England the NHS Health Check includes a cholesterol test every five years for adults aged 40 to 74. It leaves out people who take statins or already have certain conditions. If that is you, ask your GP how often to test.",
       },
     ],
     relatedCategories: [
@@ -629,29 +605,26 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Diabetes blood tests UK | HbA1c & glucose tests | YourHealth Checkup",
     metaDescription:
-      "Compare diabetes blood tests from UK's trusted providers. Check HbA1c, fasting glucose & insulin resistance. Monitor blood sugar control. Fast, accurate results.",
+      "Compare diabetes blood tests from UK providers. See which measure HbA1c, fasting glucose and insulin resistance.",
     heroTitle: "Diabetes tests",
-    heroSubtitle:
-      "Comprehensive blood sugar testing to detect, monitor, and manage diabetes",
+    heroSubtitle: "Compare tests that measure blood sugar",
     introduction:
-      "Diabetes affects over 4.9 million people in the UK, with many more undiagnosed or at risk. Blood tests for diabetes measure how well your body manages blood sugar, helping detect pre-diabetes early when lifestyle changes can prevent progression. Our platform compares diabetes tests from trusted UK providers, whether you're screening for risk or monitoring an existing condition.",
+      "Blood tests for diabetes measure how your body manages blood sugar. We compare them from UK providers, for a first check or to monitor a condition you know about. Your GP confirms a diagnosis.",
     benefits: [
       {
-        title: "Early detection",
+        title: "What a result means",
         description:
-          "Identify pre-diabetes early when lifestyle changes can prevent type 2 diabetes.",
+          "A raised result is a reason to see your GP, who can repeat the test and confirm it.",
         icon: "AlertCircle",
       },
       {
         title: "Monitor control",
-        description:
-          "HbA1c shows your average blood sugar over 2-3 months for effective management.",
+        description: "HbA1c shows your average blood sugar over 2 to 3 months.",
         icon: "LineChart",
       },
       {
-        title: "Comprehensive screening",
-        description:
-          "Advanced tests assess insulin resistance and metabolic function.",
+        title: "Beyond HbA1c",
+        description: "Some tests also measure fasting glucose or insulin.",
         icon: "Activity",
       },
     ],
@@ -665,34 +638,31 @@ const categoryContent: Record<string, CategoryContent> = {
       "Previous gestational diabetes",
       "PCOS diagnosis",
     ],
-    whoShouldTest: [
-      "Adults over 45 (or younger with risk factors)",
-      "Those with BMI over 25",
-      "People with family history of type 2 diabetes",
-      "Women with history of gestational diabetes",
-      "Those with PCOS",
-      "Anyone with pre-diabetes monitoring progression",
+    whoItIsFor: [
+      "Adults who want to see their average blood sugar",
+      "People with diabetes or pre-diabetes, beside the tests their care team arranges",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
         question: "What's the difference between HbA1c and fasting glucose?",
         answer:
-          "Fasting glucose shows blood sugar at one point in time. HbA1c measures average blood sugar over the past 2-3 months, giving a better picture of overall control. HbA1c below 42 mmol/mol is normal, 42-47 is pre-diabetes, 48+ indicates diabetes.",
+          "Fasting glucose shows blood sugar at one point in time. HbA1c shows your average blood sugar over the last 2 to 3 months. The NHS describes an HbA1c below 42 mmol/mol as normal. From 42 to 47 mmol/mol you may be at risk of diabetes, and at 48 mmol/mol or above you may have it. Your GP confirms a diagnosis.",
       },
       {
         question: "Do I need to fast for diabetes tests?",
         answer:
-          "HbA1c doesn't require fasting. Fasting glucose tests require a 10-12 hour fast. Some comprehensive metabolic panels also require fasting.",
+          "You can eat and drink as normal before an HbA1c test. A fasting glucose test asks you to fast. Follow the instructions your provider sends.",
       },
       {
         question: "What is insulin resistance?",
         answer:
-          "Insulin resistance means your cells don't respond well to insulin, causing high blood sugar. Tests for fasting insulin alongside glucose can calculate insulin resistance (HOMA-IR), identifying risk before glucose levels rise.",
+          "Insulin resistance means your cells do not respond well to insulin. Some panels measure fasting insulin and glucose and report a score called HOMA-IR. Ask your GP what the score means for you.",
       },
       {
-        question: "How often should diabetics test HbA1c?",
+        question: "How often do people with diabetes have an HbA1c test?",
         answer:
-          "People with diabetes typically test HbA1c every 3-6 months. Those with well-controlled diabetes may test every 6 months. New diagnoses or medication changes may require more frequent testing.",
+          "People with diabetes usually have one every 3 to 6 months. Your care team arranges the test and decides how often you need it.",
       },
     ],
     relatedCategories: [
@@ -718,29 +688,28 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Vitamin & mineral blood tests UK | Deficiency tests | YourHealth Checkup",
     metaDescription:
-      "Compare vitamin and mineral blood tests from UK providers. Check vitamin D, B12, iron, folate & more. Identify deficiencies affecting your energy and health.",
+      "Compare vitamin and mineral blood tests from UK providers. Check vitamin D, B12, iron, folate & more.",
     heroTitle: "Vitamin and mineral tests",
-    heroSubtitle:
-      "Identify nutritional deficiencies that could be affecting your energy, mood, and overall health",
+    heroSubtitle: "Compare tests that measure vitamin and mineral levels",
     introduction:
-      "Vitamins and minerals are essential for hundreds of bodily functions, yet deficiencies are surprisingly common in the UK. Low vitamin D affects around 1 in 5 adults, while B12 deficiency is common in vegetarians and older adults. A blood test can identify deficiencies causing symptoms like fatigue, brain fog, or poor immunity, enabling targeted supplementation.",
+      "Your body needs small amounts of vitamins and minerals. A national survey from 2019 to 2023 found low vitamin D in 18% of UK adults aged 19 to 64. Vegans can run low on vitamin B12 if they eat no fortified food and take no supplement. A blood test measures your levels. Ask your GP or a pharmacist before you take a supplement.",
     benefits: [
       {
-        title: "Identify deficiencies",
+        title: "See your levels",
         description:
-          "Discover specific nutrient gaps that may be causing unexplained symptoms.",
+          "Your report shows each level beside the laboratory's range.",
         icon: "Search",
       },
       {
         title: "Optimise supplementation",
         description:
-          "Stop guessing - know exactly which supplements your body actually needs.",
+          "A result shows which levels are low. Ask your GP or a pharmacist before you take a supplement.",
         icon: "Pill",
       },
       {
-        title: "Boost energy",
+        title: "Look into tiredness",
         description:
-          "Address iron, B12, and vitamin D deficiencies that commonly cause fatigue.",
+          "Low iron, vitamin B12 or folate can cause tiredness. So can many other things, so see your GP.",
         icon: "Zap",
       },
     ],
@@ -754,29 +723,26 @@ const categoryContent: Record<string, CategoryContent> = {
       "Dietary restrictions (vegan, vegetarian)",
       "Limited sun exposure",
     ],
-    whoShouldTest: [
-      "Those with persistent fatigue",
-      "Vegetarians and vegans (especially for B12)",
-      "People with limited sun exposure",
-      "Those with digestive conditions",
-      "Older adults (absorption decreases with age)",
-      "Anyone with restricted diets",
+    whoItIsFor: [
+      "Adults who want to see their vitamin and mineral levels",
+      "Vegans who want to check their vitamin B12",
+      "If you have symptoms, see your GP first",
     ],
     faqs: [
       {
-        question: "Which vitamins are most commonly deficient in the UK?",
+        question: "How common is low vitamin D in the UK?",
         answer:
-          "Vitamin D is the most common deficiency due to limited sunlight, followed by iron (especially in women), vitamin B12 (especially in vegans/vegetarians and older adults), and folate.",
+          "A national survey from 2019 to 2023 found a level below 25 nmol/L in 18% of UK adults aged 19 to 64, and in 12% of those aged 65 or over. Low levels were more common from January to March than in summer.",
       },
       {
-        question: "What vitamin D level is optimal?",
+        question: "What vitamin D level is enough?",
         answer:
-          "Optimal vitamin D is generally 75-150 nmol/L. Below 25 nmol/L is deficiency, 25-50 nmol/L is insufficiency. Many UK adults fall below optimal, especially in winter months.",
+          "A level above 50 nmol/L is enough for almost everyone, and a level below 25 nmol/L is deficient. A level between the two may be too low for some people. Laboratories differ, so use the range on your report.",
       },
       {
         question: "Should I stop supplements before testing?",
         answer:
-          "For accurate baseline results, some providers recommend stopping supplements 7-14 days before testing. However, if monitoring your supplemented levels, continue as normal. Check specific test instructions.",
+          "Follow the instructions your provider sends. Ask your GP or a pharmacist before you stop anything a doctor told you to take.",
       },
       {
         question: "Can I test multiple vitamins at once?",
@@ -802,69 +768,60 @@ const categoryContent: Record<string, CategoryContent> = {
     title:
       "Cancer marker blood tests UK | PSA, CEA & CA125 | YourHealth Checkup",
     metaDescription:
-      "Compare cancer screening blood tests from UK's trusted providers. Check PSA, CEA, CA125 & other tumour markers. Early detection from UKAS accredited laboratories.",
+      "Compare cancer screening blood tests from UK providers. Check PSA, CEA, CA125 & other tumour markers.",
     heroTitle: "Cancer screening tests",
-    heroSubtitle: "Tumour marker testing for early detection and peace of mind",
+    heroSubtitle: "Compare blood tests that measure tumour markers",
     introduction:
-      "Cancer marker blood tests (tumour markers) can support early detection and monitoring of certain cancers. While not diagnostic on their own, elevated markers can prompt further investigation when symptoms or risk factors are present. Our platform compares cancer marker tests from trusted UK providers, all using UKAS-accredited laboratories for reliable results.",
+      "Tumour markers are substances in the blood that some cancers raise. Other conditions raise them too, and a normal result does not rule cancer out. We compare these tests from UK providers. See your GP about any symptom, whatever the result.",
     benefits: [
       {
-        title: "Early detection support",
+        title: "What a raised marker means",
         description:
-          "Tumour markers can help detect some cancers earlier when treatment is most effective.",
+          "It does not mean you have cancer. Other conditions raise the same markers, so see your GP.",
         icon: "Search",
       },
       {
         title: "Monitor treatment",
         description:
-          "Track marker levels during and after treatment to assess effectiveness.",
+          "Hospital teams use some markers to follow cancer during and after treatment.",
         icon: "Activity",
       },
       {
-        title: "Peace of mind",
+        title: "What a normal result means",
         description:
-          "For those with family history or concerns, regular screening provides reassurance.",
+          "It does not rule cancer out. Keep NHS screening appointments and report any symptom.",
         icon: "Shield",
       },
     ],
     healthConcerns: [
       "Family history of cancer",
-      "Unexplained weight loss",
-      "Persistent fatigue",
-      "Changes in bowel habits",
-      "Unusual lumps or swelling",
-      "Post-cancer treatment monitoring",
-      "Age-related screening",
-      "General peace of mind",
+      "Follow-up after cancer treatment",
     ],
-    whoShouldTest: [
-      "Those with strong family history of specific cancers",
-      "People experiencing concerning symptoms",
-      "Post-treatment cancer patients (monitoring)",
-      "Men over 50 for PSA screening",
-      "Those wanting baseline readings",
-      "Individuals with genetic predisposition",
+    whoItIsFor: [
+      "Adults who have talked to a GP about a tumour marker test",
+      "People in follow-up after cancer, when their hospital team advises it",
+      "If you have a symptom, see your GP. Do not wait for a private test",
     ],
     faqs: [
       {
         question: "Can blood tests detect cancer?",
         answer:
-          "Blood tests for tumour markers can indicate increased risk or presence of certain cancers, but they're not diagnostic. Elevated markers require further investigation - many non-cancerous conditions can also raise markers. They're best used alongside other screening methods.",
+          "No tumour marker can diagnose cancer on its own, and none is accurate enough to screen everyone. Some cancers raise a marker and so do other conditions, so a raised result needs more tests. A normal result does not rule cancer out.",
       },
       {
         question: "What is PSA testing?",
         answer:
-          "PSA (Prostate-Specific Antigen) is a protein produced by the prostate. Elevated levels may indicate prostate cancer, but also benign conditions like enlarged prostate. It's typically recommended for men over 50, or earlier with risk factors.",
+          "PSA (Prostate-Specific Antigen) is a protein produced by the prostate. Elevated levels may indicate prostate cancer, but also benign conditions like enlarged prostate. Men, and anyone with a prostate, can ask a GP about a PSA test.",
       },
       {
         question: "What does CA125 test for?",
         answer:
-          "CA125 is often elevated in ovarian cancer, but also in endometriosis, pregnancy, and other conditions. It's most useful for monitoring ovarian cancer treatment rather than general screening in low-risk women.",
+          "CA125 is a protein that often rises with ovarian cancer. Endometriosis, pregnancy and periods can raise it too. Doctors use it when symptoms suggest ovarian cancer. In a UK trial, screening women with it did not cut deaths from ovarian cancer.",
       },
       {
         question: "How often should I test cancer markers?",
         answer:
-          "For general screening in those without symptoms, annual testing may be considered. Post-cancer treatment, more frequent monitoring is typical (every 3-6 months initially). Discuss with your doctor based on personal risk.",
+          "Ask your GP before you book one. If you have had cancer, your hospital team decides which markers to test and when.",
       },
     ],
     relatedCategories: [
@@ -892,9 +849,8 @@ export const getCategoryContent = (slug: string): CategoryContent | null => {
     .replace(/'/g, "");
 
   // Try direct match
-  if (categoryContent[normalisedSlug]) {
-    return categoryContent[normalisedSlug];
-  }
+  const direct = ownEntry(categoryContent, normalisedSlug);
+  if (direct) return direct;
 
   // Try matching by name or alternative slugs
   const slugMappings: Record<string, string> = {
@@ -924,10 +880,6 @@ export const getCategoryContent = (slug: string): CategoryContent | null => {
     "tumour-markers": "cancer-screening",
   };
 
-  const mappedSlug = slugMappings[normalisedSlug];
-  if (mappedSlug && categoryContent[mappedSlug]) {
-    return categoryContent[mappedSlug];
-  }
-
-  return null;
+  const mappedSlug = ownEntry(slugMappings, normalisedSlug);
+  return (mappedSlug && ownEntry(categoryContent, mappedSlug)) || null;
 };

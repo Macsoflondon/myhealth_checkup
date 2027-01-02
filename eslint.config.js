@@ -17,7 +17,6 @@ export default tseslint.config(
       // Written by the @lovable.dev/mcp-js Vite plugin on every build from
       // src/lib/mcp. Lint the source, not the bundle.
       "supabase/functions/mcp/index.ts",
-      "supabase/functions/mcp-public/index.ts",
       // Byte-identical copy of the package's runtime files.
       "supabase/functions/_vendor/**",
     ],

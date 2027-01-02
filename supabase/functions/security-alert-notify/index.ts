@@ -31,12 +31,6 @@ import {
 } from "./alerts.ts";
 import { RESEND_TEST_SENDER, sendAlertEmail } from "./send.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
-
 // Resend only sends from verified domains. Until myhealthcheckup.co.uk is
 // verified there, send.ts falls back to Resend's own test sender.
 const DEFAULT_FROM_ADDRESS = "support@myhealthcheckup.co.uk";
@@ -54,7 +48,7 @@ interface DeliveryRow {
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 
 /** Best effort: a failed write is logged and never changes the answer. */
@@ -72,9 +66,6 @@ async function recordDelivery(
 
 Deno.serve(
   withInvocationLog("security-alert-notify", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response("ok", { headers: corsHeaders });
-
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 

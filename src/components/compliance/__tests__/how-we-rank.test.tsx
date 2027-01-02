@@ -157,9 +157,10 @@ describe("/how-we-rank against the real sort controls", () => {
         }
       />,
     );
-    const headings = [...container.querySelectorAll("th")]
-      .filter((cell) => /cursor-pointer/.test(cell.className))
-      .map((cell) => cell.textContent);
+    // A heading that sorts says so (aria-sort) and holds a real button.
+    const headings = [...container.querySelectorAll("th[aria-sort]")].map(
+      (cell) => cell.querySelector("button")?.textContent,
+    );
     expect(headings).toEqual(said.choices);
     expect(container.querySelector("tbody tr")?.textContent).toMatch(/Zinc/);
   });

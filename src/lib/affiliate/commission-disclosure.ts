@@ -105,7 +105,7 @@ export function commissionCopy(
     note: `${statement} This does not change the price you pay or the order of results.`,
     privacy: {
       received:
-        "From a provider's affiliate network, which can tell us that a booking followed a click.",
+        "From a provider's affiliate network, which can tell us that a booking followed a click. That report holds a reference, the provider, the date and the amounts. We store no name or contact details from it.",
       reference: `Links to ${names} carry a code that shows the visit came from us. Where the affiliate network supports it, the random reference is added too, so the network can tell us if a booking followed.`,
       use: "We use this to measure which links are used and to check the commission we are owed. Commission does not change the price you pay or the order of results.",
     },
@@ -114,7 +114,11 @@ export function commissionCopy(
 
 export const COMMISSION = commissionCopy();
 
-/** public/llms.txt with its commission line brought up to date. */
+/**
+ * llms.txt with its commission line brought up to date. The /llms.txt route
+ * answers with this, and commission-claims.test.tsx keeps the line in
+ * src/discovery/llms.txt the same.
+ */
 export function withCommissionLine(
   llms: string,
   copy: CommissionCopy = COMMISSION,

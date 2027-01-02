@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -9,16 +10,18 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const edgeInvoke = vi.hoisted(() => vi.fn());
+const table = vi.hoisted(() => ({
+  answer: { data: [] as unknown[] | null, error: null as unknown, count: 0 },
+}));
 vi.mock("@/lib/edgeInvoke", () => ({ edgeInvoke }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/integrations/supabase/client", async () => ({
+  supabase: (await import("@/test/query-stub")).queryStub(() => table.answer),
+}));
 
 import type { CategoryReviewTest } from "@/api/supabase/categoryRules.api";
-import {
-  changeFor,
-  describeReview,
-  sectionsWithoutRule,
-} from "@/lib/admin/category-review";
+import { changeFor, describeReview } from "@/lib/admin/category-review";
 import { NormalizeCategoriesCard } from "../NormalizeCategoriesCard";
+import { SectionMappingAuditPanel } from "../SectionMappingAuditPanel";
 
 const pages = [
   { slug: "diabetes", label: "Diabetes", page_path: "/tests/diabetes" },
@@ -43,6 +46,7 @@ const review = (tests: CategoryReviewTest[], over = {}) => ({
   matching: tests.length,
   pages,
   tests,
+  sections_without_rule: [],
   ...over,
 });
 const show = () =>
@@ -54,7 +58,10 @@ const show = () =>
 const applied = () =>
   edgeInvoke.mock.calls.filter(([, body]) => body.action === "apply");
 
-beforeEach(() => edgeInvoke.mockReset());
+beforeEach(() => {
+  edgeInvoke.mockReset();
+  table.answer = { data: [], error: null, count: 0 };
+});
 
 describe("category normaliser", () => {
   it("shows what needs a look as soon as it opens, and changes nothing", async () => {
@@ -210,22 +217,49 @@ describe("category normaliser", () => {
   });
 });
 
-describe("sections without a rule", () => {
-  it("counts only tests nobody has placed, by the provider's section", () => {
+describe("category rules", () => {
+  it("lists the sections with no rule that the database counted", async () => {
+    // The test itself is not among the 200 the answer holds.
+    edgeInvoke.mockResolvedValue(
+      review([], {
+        open: 260,
+        sections_without_rule: [
+          {
+            provider_id: "medichecks",
+            source_section: "wellness",
+            tests: 2,
+            example: "New HbA1c Test",
+          },
+        ],
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SectionMappingAuditPanel />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("Sections with no rule (1)")).toBeTruthy();
     expect(
-      sectionsWithoutRule([
-        test({ source_section: "wellness" }),
-        test({ id: "b", source_section: "wellness" }),
-        test({ id: "c", source_section: "heart", decided_by: "rule" }),
-        test({ id: "d" }),
-      ]),
-    ).toEqual([
-      {
-        provider_id: "medichecks",
-        source_section: "wellness",
-        tests: 2,
-        example: "New HbA1c Test",
-      },
-    ]);
+      screen.getByText("2 tests, for example New HbA1c Test"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/has a checked rule/)).toBeNull();
+  });
+
+  it("claims no rules when they could not be read, and names no function", async () => {
+    table.answer = { data: null, error: { message: "timeout" }, count: 0 };
+    edgeInvoke.mockRejectedValue(
+      new Error("normalize-test-categories [500]: The check did not finish."),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SectionMappingAuditPanel />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("timeout")).toBeTruthy();
+    expect(screen.queryByText(/0 rules/)).toBeNull();
+    cleanup();
+    show();
+    expect(await screen.findByText("The check did not finish.")).toBeTruthy();
+    expect(screen.queryByText(/normalize-test-categories/)).toBeNull();
   });
 });

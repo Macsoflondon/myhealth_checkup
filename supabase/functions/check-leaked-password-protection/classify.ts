@@ -34,11 +34,13 @@ function weakPasswordReasons(error: Record<string, unknown>): string[] {
     : [];
 }
 
-function messageOf(error: unknown): string {
-  if (isRecord(error) && typeof error["message"] === "string") {
-    return error["message"];
-  }
-  return typeof error === "string" ? error : "unrecognised error";
+/**
+ * The service's code for its refusal, a fixed word such as "signup_disabled".
+ * Never its message, or the runtime's when no answer came.
+ */
+function codeOf(error: unknown): string | null {
+  const code = isRecord(error) ? error["code"] : null;
+  return typeof code === "string" && /^[a-z_]{1,60}$/.test(code) ? code : null;
 }
 
 export function classifyProbe(outcome: ProbeOutcome): ProbeClassification {
@@ -56,14 +58,17 @@ export function classifyProbe(outcome: ProbeOutcome): ProbeClassification {
       }
       return {
         status: "unknown",
-        detail: `Probe inconclusive: the probe password broke another password rule (${
+        detail: `We cannot tell. The test password broke another password rule (${
           reasons.length ? reasons.join(", ") : "no reasons given"
-        }), so the leaked-password check could not be observed.`,
+        }), so the sign-in server did not reach the leaked password check.`,
       };
     }
+    const code = codeOf(error);
     return {
       status: "unknown",
-      detail: `Probe inconclusive: ${messageOf(error)}`,
+      detail: code
+        ? `We cannot tell. The sign-in server refused the test account (${code}).`
+        : "We cannot tell. The sign-in server did not answer the test. Try again.",
     };
   }
 
@@ -77,6 +82,7 @@ export function classifyProbe(outcome: ProbeOutcome): ProbeClassification {
 
   return {
     status: "unknown",
-    detail: "Probe inconclusive: no error and no user were returned.",
+    detail:
+      "We cannot tell. The sign-in server gave no usable answer. Try again.",
   };
 }

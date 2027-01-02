@@ -30,3 +30,7 @@ export declare const compareMigrationSets: (
 ) => ParityResult;
 export declare const formatParityReport: (result: ParityResult) => string;
 export declare const parseExclusionRegistry: (contents: string) => string[];
+export declare const renamePlan: (
+  remoteVersions: readonly string[],
+  files: readonly string[],
+) => { from: string; to: string }[];

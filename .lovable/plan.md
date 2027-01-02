@@ -1,3 +1,5 @@
+> Superseded on 29/12/2026: `ai-human-context` uses Claude through `supabase/functions/_shared/claude.ts`. The line numbers and the `gpt-4o-mini` call below describe the file as it was at 5c7b536. The caps still hold and are in `_shared/public-ai-limits.ts`.
+
 # Part 18: critical finding lov_finding_480de5730a85d750
 
 ## Finding (from the scan, word for word)

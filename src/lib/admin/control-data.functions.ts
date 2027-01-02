@@ -8,7 +8,11 @@ import {
   type ExportDatasetId,
 } from "./control-data";
 import { requireAdminMfa } from "./require-admin-mfa";
-import { readExport, runAdminSearch } from "./control-data.server";
+import {
+  readAiLeftOut,
+  readExport,
+  runAdminSearch,
+} from "./control-data.server";
 
 export const adminSearch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -42,4 +46,11 @@ export const adminExport = createServerFn({ method: "POST" })
     const { rows, capped } = await readExport(data.dataset);
     // Sent as JSON text: rows hold lists and nested values of mixed shape.
     return { json: JSON.stringify(rows), capped };
+  });
+
+export const adminAiLeftOut = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdminMfa(context);
+    return readAiLeftOut();
   });

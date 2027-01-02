@@ -2,17 +2,19 @@ import { useState, useMemo } from "react";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
-import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
 import { priceHeadline } from "@/lib/collection-routes";
 import { DEFAULT_MEDICHECKS_SORT } from "@/lib/listing-order";
 import { priceRows } from "@/lib/viewPricing";
+import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import { PROVIDER_CARD_COLUMNS } from "@/services/provider-grid-tests";
+import { fromProviderTest } from "@/lib/universalTestAdapter";
 import MainLayout from "@/layouts/MainLayout";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   CollectionHeader,
   SortControl,
-  MedichecksTestCard,
   CollectionPagination,
   type MedichecksSortOption,
 } from "@/components/providers/medichecks";
@@ -29,19 +31,23 @@ const MedichecksMensHealthPage = () => {
   );
   const [currentPage, setCurrentPage] = useState(1);
 
-  const { data: tests, isLoading } = useQuery({
+  const {
+    data: tests,
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["medichecks-mens-health-tests"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("provider_tests")
-        .select(
-          "id, test_name, description, biomarker_count, sample_type, image_url",
-        )
+        .select(PROVIDER_CARD_COLUMNS)
         .eq("provider_id", "medichecks")
         .eq("is_active", true)
-        .or(
-          "category.ilike.%men%,category.ilike.%male%,category.ilike.%testosterone%,category.ilike.%prostate%,category.ilike.%fertility%",
-        );
+        // The page itself, not words in a label: "men" also matched "Women's
+        // Health", so eight women's tests were listed here.
+        .eq("canonical_category", "mens-health");
 
       if (error) throw error;
       return priceRows(data ?? []);
@@ -75,13 +81,6 @@ const MedichecksMensHealthPage = () => {
     return sortedTests.slice(start, start + ITEMS_PER_PAGE);
   }, [sortedTests, currentPage]);
 
-  const generateTestSlug = (testName: string) => {
-    return testName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "");
-  };
-
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -89,19 +88,11 @@ const MedichecksMensHealthPage = () => {
 
   return (
     <MainLayout>
-      <Helmet>
-        <title>Medichecks men's health tests | YourHealth Checkup</title>
-        <meta
-          name="description"
-          content="Support your wellbeing with our Men's Health blood test collection. Check testosterone, prostate health, fertility and more with home test kits or clinic appointments."
-        />
-      </Helmet>
-
       <div className="min-h-screen bg-background">
         <CollectionHeader
-          title="Men's Health Checks and Blood Tests"
-          intro="Support your wellbeing with our Men's Health collection. Our range of health checks can help you learn more about what your body needs now, and how to set yourself up for the future. Whether you're looking to optimise your performance, check fertility, or monitor key hormones, we have a test for you."
-          breadcrumb={["Men's Health Checks And Blood Tests"]}
+          title="Medichecks men's health blood tests"
+          intro="These are the men's health tests we list from Medichecks. Each shows its price, what it measures and how you give the sample. You book with Medichecks, on its own website."
+          breadcrumb={["Medichecks men's health blood tests"]}
         />
 
         <section className="py-6 md:py-8">
@@ -109,7 +100,7 @@ const MedichecksMensHealthPage = () => {
             <SortControl
               value={sortBy}
               onChange={setSortBy}
-              resultCount={sortedTests.length}
+              resultCount={tests?.length}
             />
 
             {isLoading ? (
@@ -133,22 +124,20 @@ const MedichecksMensHealthPage = () => {
                   </div>
                 ))}
               </div>
+            ) : isError && !tests ? (
+              <ReadFailed
+                message="We could not load these tests just now."
+                busy={isFetching}
+                onRetry={() => void refetch()}
+              />
             ) : (
               <>
                 <AffiliateCommissionNote className="mb-4" />
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
                   {paginatedTests.map((test) => (
-                    <MedichecksTestCard
+                    <UniversalTestCard
                       key={test.id}
-                      id={test.id}
-                      testName={test.test_name}
-                      description={test.description}
-                      biomarkerCount={test.biomarker_count}
-                      price={test.price}
-                      collectionRoutes={test.collection_routes}
-                      sampleType={test.sample_type}
-                      imageUrl={test.image_url}
-                      slug={generateTestSlug(test.test_name)}
+                      test={fromProviderTest(test)}
                     />
                   ))}
                 </div>

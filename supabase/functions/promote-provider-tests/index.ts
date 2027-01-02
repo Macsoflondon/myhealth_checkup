@@ -13,28 +13,29 @@ import {
   authAdminProbe,
   isServiceRoleCaller,
 } from "../_shared/service-role-auth.ts";
-import type { MasterRow } from "./match.ts";
-import { DETAIL_COLUMNS, type Listing, type StoredMapping } from "./plan.ts";
-import { runPromotion, type PromotionStore } from "./run.ts";
+import { loadBiomarkerNames } from "../_shared/scrape/biomarker-names.ts";
+import {
+  DETAIL_COLUMNS,
+  type Listing,
+  type StoredMapping,
+  type StoredMaster,
+} from "./plan.ts";
+import {
+  runAlone,
+  runPromotion,
+  type PromotionRunRow,
+  type PromotionStore,
+} from "./run.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-};
 const PAGE = 1000;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 
-interface StoredMaster extends Omit<MasterRow, "biomarker_count"> {
-  biomarkers: unknown;
-}
-
-function databaseStore(db: SupabaseClient): PromotionStore {
+function databaseStore(db: SupabaseClient): PromotionStore & PromotionRunRow {
   const readAll = async <T>(
     table: string,
     columns: string,
@@ -54,7 +55,24 @@ function databaseStore(db: SupabaseClient): PromotionStore {
       if (!data || data.length < PAGE) return rows;
     }
   };
-  const startedAt = new Date().toISOString();
+  /** The reason a write failed, for the run's answer. The detail is logged. */
+  const refused = ({
+    error,
+  }: {
+    error: { message: string } | null;
+  }): string | null => {
+    if (!error) return null;
+    console.error("[promote-provider-tests] write refused:", error.message);
+    return "the database refused it";
+  };
+  let runId: string | null = null;
+  const finish = async (columns: Record<string, unknown>) => {
+    const { error } = await db
+      .from("scrape_run_log")
+      .update({ ...columns, completed_at: new Date().toISOString() })
+      .eq("id", runId);
+    if (error) console.error("promotion run log failed:", error.message);
+  };
 
   return {
     listings: () =>
@@ -70,70 +88,79 @@ function databaseStore(db: SupabaseClient): PromotionStore {
           "id,test_name,category,created_at,biomarkers",
           true,
         )
-      ).map(({ biomarkers, ...master }) => ({
+      ).map((master) => ({
         ...master,
         biomarker_count:
-          Array.isArray(biomarkers) && biomarkers.length > 0
-            ? biomarkers.length
+          Array.isArray(master.biomarkers) && master.biomarkers.length > 0
+            ? master.biomarkers.length
             : null,
       })),
     mappings: () =>
       readAll<StoredMapping>(
         "provider_test_mapping",
-        `id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status,${DETAIL_COLUMNS.join(",")}`,
+        `id,provider_id,test_master_id,provider_test_uuid,provider_test_id,provider_test_name,current_price,provider_url,sample_collection_method,turnaround_time_days,availability_status,confirmed_test_id,${DETAIL_COLUMNS.join(",")}`,
         false,
       ),
+    names: () => loadBiomarkerNames(db),
     insertMasters: async (rows) =>
-      (await db.from("tests_master").insert(rows)).error?.message ?? null,
+      refused(await db.from("tests_master").insert(rows)),
     upsertMappings: async (rows) =>
-      (
+      refused(
         await db.from("provider_test_mapping").upsert(
           rows.map((row) => ({
             ...row,
             last_scraped_at: new Date().toISOString(),
           })),
           { onConflict: "provider_id,test_master_id" },
-        )
-      ).error?.message ?? null,
+        ),
+      ),
     moveDetails: async (to, details) =>
-      (
+      refused(
         await db
           .from("provider_test_mapping")
           .update(details)
           .eq("provider_id", to.provider_id)
-          .eq("test_master_id", to.test_master_id)
-      ).error?.message ?? null,
+          .eq("test_master_id", to.test_master_id),
+      ),
     retireMappings: async (ids) =>
-      (
+      refused(
         await db
           .from("provider_test_mapping")
           .update({ availability_status: "discontinued" })
-          .in("id", ids)
-      ).error?.message ?? null,
+          .in("id", ids),
+      ),
     setMasterCategory: async (ids, category) =>
-      (await db.from("tests_master").update({ category }).in("id", ids)).error
-        ?.message ?? null,
-    log: async (outcome) => {
-      const { error } = await db.from("scrape_run_log").insert({
-        started_at: startedAt,
-        completed_at: new Date().toISOString(),
+      refused(await db.from("tests_master").update({ category }).in("id", ids)),
+    setMasterBiomarkers: async (id, biomarkers) =>
+      refused(
+        await db.from("tests_master").update({ biomarkers }).eq("id", id),
+      ),
+    begin: async () => {
+      const { data, error } = await db.rpc("begin_promotion_run");
+      if (error) throw new Error(`run could not begin: ${error.message}`);
+      runId = typeof data === "string" ? data : null;
+      return runId !== null;
+    },
+    fail: () =>
+      finish({
+        status: "failed",
+        details: {
+          error: "The run stopped because of an error before it finished.",
+        },
+      }),
+    log: (outcome) =>
+      finish({
         status: outcome.success ? "completed" : "partial",
         tests_scraped: outcome.processed,
         tests_promoted: outcome.mapped,
         mappings_upserted: outcome.mappings_upserted,
         details: outcome,
-        trigger_source: "promote-provider-tests",
-      });
-      if (error) console.error("promotion run log failed:", error.message);
-    },
+      }),
   };
 }
 
 Deno.serve(
   withInvocationLog("promote-provider-tests", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response("ok", { headers: corsHeaders });
-
     const url = Deno.env.get("SUPABASE_URL")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     // The site server's key string can differ from this function's own, so the
@@ -150,12 +177,16 @@ Deno.serve(
         ? body.provider_id
         : undefined;
     try {
-      const outcome = await runPromotion(
-        databaseStore(
-          createClient(url, serviceKey, { auth: { persistSession: false } }),
-        ),
-        { provider: typeof provider === "string" ? provider : undefined },
+      const store = databaseStore(
+        createClient(url, serviceKey, { auth: { persistSession: false } }),
       );
+      const outcome = await runAlone(store, () =>
+        runPromotion(store, {
+          provider: typeof provider === "string" ? provider : undefined,
+        }),
+      );
+      // The run that is working does this one's job too.
+      if (outcome === null) return json({ already_running: true });
       // A run that left a test out has not succeeded, and says so in its status
       // too: that is what the function log and the health check read.
       return json(outcome, outcome.success ? 200 : 500);
@@ -163,7 +194,7 @@ Deno.serve(
       return internalErrorResponse(
         "promote-provider-tests",
         error,
-        corsHeaders,
+        {},
         { body: { success: false } },
       );
     }

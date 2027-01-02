@@ -18,7 +18,7 @@ export function LinkChecks() {
   return (
     <Panel
       title="Link checks"
-      subtitle="Opens the provider's page for every listed test, daily at 05:15 UTC. A test whose page is gone loses its booking button until the page is back."
+      subtitle="Opens the provider's page for every listed test, daily at 05:15 UTC (06:15 in summer). A test whose page is gone loses its booking button until the page is back."
       actions={
         <ConfirmButton
           size="sm"

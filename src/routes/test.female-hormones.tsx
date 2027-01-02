@@ -1,17 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const FemaleHormonesTestPage = lazy(
-  () => import("@/pages/FemaleHormonesTestPage"),
-);
+import FemaleHormonesTestPage from "@/pages/FemaleHormonesTestPage";
 
 export const Route = createFileRoute("/test/female-hormones")({
   // The catalogue service loads with this route, not in every page's entry script.
   loader: async ({ context }) => {
-    const { educationalCatalogueQuery } =
+    const { educationalPanelQuery } =
       await import("@/services/educational-test-catalogue");
-    return context.queryClient.ensureQueryData(educationalCatalogueQuery);
+    // Nothing is returned: the query cache already carries the rows in the HTML.
+    await context.queryClient.ensureQueryData(
+      educationalPanelQuery("female-hormones"),
+    );
   },
   head: () =>
     buildRouteHead({

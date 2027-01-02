@@ -1,3 +1,4 @@
+import type { SearchMatch } from "@/lib/search-match";
 /**
  * Core entity type definitions
  * Single source of truth for all entity interfaces
@@ -8,7 +9,7 @@ interface Test {
   id: string;
   name: string;
   provider: string;
-  price: number;
+  price: number | null;
   category: string;
   description: string;
   available: boolean;
@@ -17,16 +18,20 @@ interface Test {
 interface TestFeatures {
   turnaround: string;
   collection: string;
-  bioMarkers?: string;
 }
 
 export interface CompareTestData extends Test {
   features: TestFeatures;
+  /** The provider's id. `provider` is its name, which is no id for two of them. */
+  providerId?: string;
+  /** Why a search found it. Absent outside a search. */
+  searchMatch?: SearchMatch;
   providerLogo: string;
   dataSource?: "live" | "cache" | "database";
   lastUpdated?: string;
-  accreditations?: string[];
   biomarkerCount?: number;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   biomarkersList?: string[];
   turnaroundDays?: number;
   userRating?: number;

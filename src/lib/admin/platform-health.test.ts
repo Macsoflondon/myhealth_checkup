@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type {
   HealthCheck,
@@ -195,6 +196,62 @@ describe("platformHealth", () => {
     expect(to("cron:mhc-lml")).toBe("/control/automations");
   });
 
+  it("leaves a name the database already wrote as it is", () => {
+    const { reasons } = platformHealth(
+      figures({
+        checks: [
+          check("provider_blogs", {
+            status: "down",
+            detail:
+              "Nothing new or old read from: Lola Health (last read 07/12/2026).",
+          }),
+          check("price_sync:randox", {
+            label: "Price sync: Randox Health",
+            status: "down",
+            detail: "A sync was incomplete on each of the last three days.",
+          }),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    const text = reasons.map((r) => `${r.label} ${r.detail}`).join(" ");
+    expect(text).toContain("from: Lola Health (last read");
+    expect(text).toContain("Price sync: Randox Health A sync");
+  });
+
+  it("names the provider and the plugin, never their ids", () => {
+    const { reasons } = platformHealth(
+      figures({
+        checks: [
+          check("result_times:lola-health", {
+            label: "Result times read from pages: lola-health",
+            status: "down",
+            detail: "The last two page reads for lola-health found none.",
+          }),
+          check("plugin:search_console", {
+            label: "AI OS plugin search_console",
+            status: "down",
+            detail: null,
+          }),
+          check("provider_blogs", {
+            status: "down",
+            detail:
+              "Nothing new or old read from: lola-health (last read 07/12/2026), randox (never read).",
+          }),
+        ],
+      }),
+      [],
+      NOW,
+    );
+    const text = reasons.map((r) => `${r.label} ${r.detail}`).join(" ");
+    expect(text).toContain("pages: Lola Health");
+    expect(text).toContain("reads for Lola Health found none");
+    expect(text).toContain("Google Search Console");
+    expect(text).toContain("from: Lola Health (last read 07/12/2026)");
+    expect(text).not.toMatch(/lola-health|search_console|randox/);
+  });
+
   it("names a check that failed but does not count yet", () => {
     const health = platformHealth(
       figures({ checks: [check("site:a", { consecutive_failures: 1 })] }),
@@ -227,6 +284,77 @@ describe("staleSyncReason", () => {
     expect(
       staleSyncReason(sync({ active_tests: 0, last_cycle: null }), NOW),
     ).toBeNull();
+  });
+});
+
+describe("a check that has stopped", () => {
+  const at = (last_checked_at: string) =>
+    platformHealth(
+      figures({ checks: [check("site:a", { last_checked_at })] }),
+      [sync()],
+      NOW,
+    );
+
+  it("is not taken for one that passes", () => {
+    expect(at("2026-12-29T12:31:00Z").silent).toBe(false);
+    const stopped = at("2026-12-29T12:29:00Z");
+    expect(stopped).toMatchObject({ silent: true, score: 70 });
+    expect(stopped.reasons.map((r) => r.id)).toEqual(["checks-silent"]);
+  });
+
+  it("says nothing on a copy where no check has run", () => {
+    expect(platformHealth(figures({ checks: [] }), [], NOW)).toMatchObject({
+      silent: false,
+      score: null,
+    });
+  });
+});
+
+describe("the page behind each check", () => {
+  const MIGRATIONS = "supabase/migrations";
+  const newest = readdirSync(MIGRATIONS)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+    .map((file) => readFileSync(`${MIGRATIONS}/${file}`, "utf8"))
+    .filter((sql) =>
+      /create or replace function public\.system_health_check\(\)/i.test(sql),
+    )
+    .at(-1)!;
+  // 'check_id', 'price_sync:' || ...   The probes name theirs in the list of
+  // requests: 'site:' || u, 'page:' || u, 'sitemap', 'ai_engine'.
+  const ids = [
+    ...[...newest.matchAll(/'check_id', '([a-z_]+:?)'/g)].map((m) => m[1]!),
+    "site:",
+    "page:",
+    "sitemap",
+    "ai_engine",
+  ].map((id) => (id.endsWith(":") ? `${id}x` : id));
+  const slugs = readFileSync(
+    "src/components/control/sectionRegistry.ts",
+    "utf8",
+  );
+  const pageOf = (id: string): string =>
+    platformHealth(
+      figures({ checks: [check(id, { status: "down" })] }),
+      [],
+      NOW,
+    ).reasons.find((r) => r.id === id)!.to;
+
+  it("finds the checks the database makes", () => {
+    expect(ids).toEqual(
+      expect.arrayContaining(["provider_blogs", "email_sender", "cron:x"]),
+    );
+    expect(ids.length).toBeGreaterThan(20);
+  });
+
+  it("is a page of Crux Control, and Plugins only for a plugin", () => {
+    for (const id of ids) {
+      const to = pageOf(id);
+      expect(slugs, id).toContain(`slug: "${to.replace("/control/", "")}"`);
+      expect(to === "/control/plugins", id).toBe(/plugin/.test(id));
+    }
+    expect(pageOf("provider_blogs")).toBe("/control/automations");
+    expect(pageOf("complaints_unnotified")).toBe("/control/complaints");
   });
 });
 

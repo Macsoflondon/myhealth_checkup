@@ -66,6 +66,8 @@ interface Write {
 
 async function run(
   pages: Partial<Record<"medichecks" | "goodbody" | "lola", Response>>,
+  /** A provider whose listed tests cannot be read. */
+  unreadable = "",
 ) {
   const writes: Write[] = [];
   const fetched: string[] = [];
@@ -104,12 +106,23 @@ async function run(
             const provider = (
               url.searchParams.get("provider_id") ?? ""
             ).replace("eq.", "");
+            if (unreadable !== "" && provider === unreadable)
+              return Response.json(
+                { message: 'relation "secret_table" is gone', code: "42P01" },
+                { status: 400 },
+              );
             return Response.json(CATALOGUE[provider] ?? []);
           }
           writes.push({
             query: decodeURIComponent(url.search),
             body: await req.json(),
           });
+          // Only a write for one test or one provider, not the first sweep.
+          if (unreadable === "writes" && !url.search.includes("not.in"))
+            return Response.json(
+              { message: 'relation "secret_table" is locked', code: "55P03" },
+              { status: 400 },
+            );
           return new Response(null, { status: 204 });
         }
         return faked(input, init);
@@ -206,10 +219,10 @@ Deno.test(
     });
     assertEquals(status, 502);
     assertEquals(body.success, false);
-    assert(
-      ["medichecks", "goodbody-clinic"].every((provider) =>
-        body.error?.includes(provider),
-      ),
+    // The health check emails this sentence: names, and no id or status code.
+    assertEquals(
+      body.error,
+      "Not refreshed: Medichecks (Firecrawl, the service that opens the page, refused the request), Goodbody Clinic (best-seller section not found).",
     );
     assertEquals(
       writes.some(
@@ -218,6 +231,21 @@ Deno.test(
           /id=eq\.(m|g)\d/.test(w.query),
       ),
       false,
+    );
+  },
+);
+
+Deno.test(
+  "a page that refuses us is told without its status code",
+  async () => {
+    const { body } = await run({
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: new Response("", { status: 403 }),
+    });
+    assertEquals(
+      body.error,
+      "Not refreshed: Lola Health (the provider refused to show us the page).",
     );
   },
 );
@@ -240,4 +268,51 @@ Deno.test("a provider that marks no best seller loses its labels", async () => {
     writes.some((w) => w.query.includes("eq.l1")),
     false,
   );
+});
+
+Deno.test("a database fault is told in our words, not its own", async () => {
+  const { status, body } = await run(
+    {
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: html(LOLA),
+    },
+    "lola-health",
+  );
+  assertEquals(status, 502);
+  assert(body.error?.includes("its listed tests could not be read"));
+  assertEquals(JSON.stringify(body).includes("secret_table"), false);
+});
+
+Deno.test(
+  "a failed fetch is told in our words, not the runtime's",
+  async () => {
+    const { status, body } = await run({
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: new Response(
+        new ReadableStream({
+          start: (stream) =>
+            stream.error(new TypeError("connect to 10.0.0.1 refused")),
+        }),
+      ),
+    });
+    assertEquals(status, 502);
+    assert(body.error?.includes("Lola Health (its page could not be read)"));
+    assertEquals(JSON.stringify(body).includes("10.0.0.1"), false);
+  },
+);
+
+Deno.test("labels that cannot be saved are told in our words too", async () => {
+  const { status, body } = await run(
+    {
+      medichecks: html(MEDICHECKS),
+      goodbody: html(GOODBODY),
+      lola: html(LOLA),
+    },
+    "writes",
+  );
+  assertEquals(status, 502);
+  assert(JSON.stringify(body).includes("its labels could not be saved"));
+  assertEquals(JSON.stringify(body).includes("secret_table"), false);
 });

@@ -10,10 +10,11 @@ import {
   collectionMethod,
   type CollectionRoutes,
   type FeeColumns,
-  listingTotal,
   sampleTypeChange,
 } from "./collection-routes.ts";
-import { turnaroundColumns } from "./parseTurnaround.ts";
+import { descriptionColumns } from "./description.ts";
+import { readMarkerEntries } from "./normaliseBiomarkers.ts";
+import { resultTimeColumns } from "./parseTurnaround.ts";
 import type { MeasurementType } from "./provider-markers.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
@@ -36,13 +37,30 @@ export interface ListingFacts {
   routes: CollectionRoutes;
   /** Null when the provider's fee rules say it all: nothing is then stored. */
   fee: FeeColumns | null;
+  /**
+   * The price the provider shows as the one before a reduction (a Shopify
+   * compare-at price, a struck-through price), or null when it shows none.
+   */
+  wasPrice: number | null;
   sample: string | null;
-  turnaround: string | null;
+  /**
+   * Null when what was read states no result time: a stored one is then
+   * removed. Absent when the source does not hold it, or was not read in this
+   * run: a stored one then stays.
+   */
+  turnaround?: string | null;
   description: string | null;
   markers: PublishedMarkers;
   measures: MeasurementType;
-  /** True when the page says a clinician reviews the results. */
-  reviewed: boolean;
+  /** The number of foods it states, which is no number of biomarkers. */
+  foodCount?: number | null;
+  /**
+   * What the page says about a clinician reviewing the results: true when it
+   * states one, false when it states there is none (clinician-review.ts).
+   * Absent when the source does not hold it, or was not read in this run: a
+   * stored answer then stays.
+   */
+  reviewed?: boolean | null;
   /** The provider's own shop sections, first the one it files the test under. */
   sections: readonly ShopSection[];
   imageUrl: string | null;
@@ -51,13 +69,64 @@ export interface ListingFacts {
 /** The stored values a refresh has to respect. */
 export interface StoredListing {
   sample_type?: string | null;
-  clinical_review_type?: string | null;
-  clinical_review_fee?: number | string | null;
 }
 
 type Columns = Record<string, unknown>;
 
-/** The columns every run refreshes from the provider's page. */
+/** What refreshedColumns() writes, to read back and compare. */
+export const REFRESHED_COLUMNS = [
+  "url",
+  "scrape_source_url",
+  "price",
+  "base_price",
+  "price_not_stated",
+  "home_kit_available",
+  "clinic_visit_available",
+  "home_phlebotomy_option",
+  "clinic_phlebotomy_cost",
+  "home_phlebotomy_cost",
+  "collection_fee_type",
+  "collection_fee_amount",
+  "in_stock",
+  "sample_type",
+  "turnaround_raw",
+  "turnaround_days",
+  "turnaround_hours",
+  "turnaround_unit",
+  "turnaround_days_text",
+  "turnaround_not_stated",
+  "description_scraped",
+  "description",
+  "description_source",
+  "biomarkers_not_stated",
+  "gp_review_included",
+  "original_price",
+  "was_price",
+] as const;
+
+/**
+ * The was price as stored: what the provider shows now, and only when it is
+ * above the price. Empty otherwise, so one from an older run never stays. It
+ * is never worked out. Both columns hold it: the site and the listing read
+ * original_price, Crux Control lists was_price.
+ */
+export function wasPriceColumns(
+  price: number,
+  wasPrice: number | null | undefined,
+): { original_price: number | null; was_price: number | null } {
+  const was =
+    typeof wasPrice === "number" &&
+    Number.isFinite(wasPrice) &&
+    wasPrice - price >= 0.005
+      ? Math.round(wasPrice * 100) / 100
+      : null;
+  return { original_price: was, was_price: was };
+}
+
+/**
+ * The columns every run refreshes from the provider's page. The total is not
+ * among them: the database works it out when it stores the row.
+ */
 export function refreshedColumns(
   facts: ListingFacts,
   stored: StoredListing,
@@ -72,29 +141,20 @@ export function refreshedColumns(
     last_validated_at: stamp,
     ...collectionColumns(facts.routes),
     ...facts.fee,
-    total_expected_cost: listingTotal(facts.price, facts.fee, {
-      type: stored.clinical_review_type ?? null,
-      fee:
-        stored.clinical_review_fee == null
-          ? null
-          : Number(stored.clinical_review_fee),
-    }),
+    ...wasPriceColumns(facts.price, facts.wasPrice),
   };
+  // Written on every read, as stated or not stated: a review the page no longer
+  // states must not stay claimed.
+  if (facts.reviewed !== undefined)
+    columns["gp_review_included"] = facts.reviewed;
   if (facts.inStock !== null) columns["in_stock"] = facts.inStock;
   const sample = sampleTypeChange(stored.sample_type, facts.sample);
   if (sample) columns["sample_type"] = sample;
-  const time = facts.turnaround ? turnaroundColumns(facts.turnaround) : null;
-  if (time) {
-    columns["turnaround_days_text"] = facts.turnaround;
-    columns["turnaround_not_stated"] = false;
-    Object.assign(columns, time);
-  }
-  if (facts.description) {
-    columns["description_scraped"] = facts.description;
-    columns["description"] = facts.description;
-    columns["description_source"] = "scraped_verbatim";
-    columns["description_generated_at"] = stamp;
-  }
+  if (facts.turnaround !== undefined)
+    Object.assign(columns, resultTimeColumns(facts.turnaround));
+  // The provider's own words, or empty: a stored description the page no
+  // longer gives is removed.
+  Object.assign(columns, descriptionColumns(facts.description, stamp));
   return columns;
 }
 
@@ -115,12 +175,13 @@ const NO_ROUTE_STATED = {
 export function newListing(
   providerId: string,
   facts: ListingFacts,
-  labFacts: Record<string, boolean>,
   stamp: string,
 ): Columns & { provider_id: string; test_name: string } {
-  const { list, count } = facts.markers;
+  const { names, stated } = readMarkerEntries(facts.markers.list);
+  const list = names.length > 0 ? names : null;
+  const count = facts.markers.count ?? stated;
   const refreshed = refreshedColumns(facts, {}, stamp);
-  const timed = "turnaround_days_text" in refreshed;
+  const timed = typeof refreshed["turnaround_days_text"] === "string";
   const routed = "home_kit_available" in refreshed;
   const [section] = facts.sections;
   return {
@@ -139,14 +200,16 @@ export function newListing(
         ? null
         : "Home test kit",
     measurement_type: facts.measures,
-    biomarkers_list: list ? [...list] : null,
-    biomarker_count: count ?? list?.length ?? null,
+    biomarkers_list: list,
+    biomarker_count:
+      count === null ? (list?.length ?? null) : Math.max(count, names.length),
+    biomarker_count_qualifier:
+      count !== null && count >= names.length
+        ? (facts.markers.qualifier ?? null)
+        : null,
+    food_count: facts.foodCount ?? null,
     biomarkers_not_stated: !list,
-    ...(timed
-      ? {}
-      : { turnaround_unit: "not_stated", turnaround_not_stated: true }),
-    // The column defaults to true, so a page that says nothing needs a null.
-    gp_review_included: facts.reviewed ? true : null,
+    ...(timed ? {} : resultTimeColumns(null)),
     ...(section
       ? {
           source_section: section.key,
@@ -156,7 +219,6 @@ export function newListing(
         }
       : {}),
     ...(facts.imageUrl ? { image_url: facts.imageUrl } : {}),
-    ...labFacts,
     is_addon: false,
     is_active: true,
     data_status:

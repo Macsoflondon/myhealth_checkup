@@ -10,7 +10,7 @@
 // provider-test-images/randox/kit/. mhc-randox-scrape never writes image_url.
 // Auth: x-mhc-sync-secret header only, against Vault mhc_sync_secret; a ?secret= URL is refused (401).
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { checkMhcSyncSecret } from "../_shared/mhc-auth.ts";
+import { checkMhcSyncSecret, syncRefusal } from "../_shared/mhc-auth.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 
 const BLOB =
@@ -138,15 +138,26 @@ Deno.serve(
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
     const auth = await checkMhcSyncSecret(req, supabase, "randox-kit-images");
-    if (!auth.ok) return new Response("unauthorized", { status: 401 });
+    const refused = syncRefusal(auth);
+    if (refused) return refused;
 
     const { data: rows, error: readErr } = await supabase
       .from("provider_tests")
       .select("id,test_name,url,image_url")
       .eq("provider_id", "randox")
       .eq("is_active", true);
-    if (readErr || !rows)
-      return json({ ok: false, error: readErr?.message ?? "no rows" }, 500);
+    if (readErr || !rows) {
+      if (readErr) console.error("[randox-kit-images]", readErr.message);
+      return json(
+        {
+          ok: false,
+          error: readErr
+            ? "The stored Randox tests could not be read."
+            : "There is no listed Randox test.",
+        },
+        500,
+      );
+    }
 
     const kitFor = new Map<string, string>();
     for (const [kit, paths] of Object.entries(KIT_MAP))
@@ -191,7 +202,8 @@ Deno.serve(
         cacheControl: "31536000",
       });
       if (up.error) {
-        results.push({ kit, error: up.error.message });
+        console.error(`[randox-kit-images] ${kit}:`, up.error.message);
+        results.push({ kit, error: "the picture could not be stored" });
         continue;
       }
       const publicUrl = supabase.storage.from(BUCKET).getPublicUrl(objectPath)
@@ -202,13 +214,14 @@ Deno.serve(
         .in("id", ids)
         .eq("provider_id", "randox")
         .select("id");
+      if (error) console.error(`[randox-kit-images] ${kit}:`, error.message);
       results.push({
         kit,
         bytes: bytes.length,
         url: publicUrl,
         expected: ids.length,
         updated: data?.length ?? 0,
-        error: error?.message,
+        error: error ? "the tests could not be updated" : undefined,
       });
     }
     const ok =

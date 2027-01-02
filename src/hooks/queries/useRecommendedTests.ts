@@ -4,9 +4,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { withoutSoldOut } from "@/services/sold-out-tests";
 import { TestDataTransformer } from "@/services/transformers/testDataTransformer";
 import type { CompareTestData } from "@/services/CompareService";
-import { logger } from "@/lib/logger";
+import { isSafeCategorySlug } from "@/lib/category-slug";
+import { sanitiseSearchTerm } from "@/lib/search-term";
 import { priceRows } from "@/lib/viewPricing";
 import { COMPARE_SELECT } from "@/services/queryBuilders/testQueryBuilder";
 import {
@@ -16,13 +18,17 @@ import {
 } from "@/constants/categories";
 
 const recommendedQueryKeys = {
-  byCategory: (category: string) => ["recommended", "tests", category] as const,
+  byCategory: (category: string, limit: number) =>
+    ["recommended", "tests", category, limit] as const,
 };
 
-const escapeIlike = (s: string) => s.replace(/[%,()]/g, " ").trim();
-
+/** Tests on their own: an add-on needs a main test, so none is recommended. */
 const recommendedBaseQuery = () =>
-  supabase.from("provider_tests").select(COMPARE_SELECT).eq("is_active", true);
+  supabase
+    .from("provider_tests")
+    .select(COMPARE_SELECT)
+    .eq("is_active", true)
+    .not("is_addon", "is", true);
 
 function applyCategoryFilter(
   query: ReturnType<typeof recommendedBaseQuery>,
@@ -37,7 +43,7 @@ function applyCategoryFilter(
     }
     query = query.or(
       nameFilter.includeNames
-        .map((n) => `test_name.ilike.%${escapeIlike(n)}%`)
+        .map((n) => `test_name.ilike.%${sanitiseSearchTerm(n)}%`)
         .join(","),
     );
     if (nameFilter.excludeNames) {
@@ -63,68 +69,62 @@ export function recommendedTestsQueryOptions(
   limit: number = 8,
 ) {
   return {
-    queryKey: recommendedQueryKeys.byCategory(category),
+    queryKey: recommendedQueryKeys.byCategory(category, limit),
     queryFn: async (): Promise<CompareTestData[]> => {
-      try {
-        // First try to get popular tests for this category
-        const popularQuery = applyCategoryFilter(
-          recommendedBaseQuery(),
-          category,
-        )
-          .eq("is_popular", true)
-          .order("popularity_rank", { ascending: true, nullsFirst: false })
-          .limit(limit);
+      // The category comes from the address. Nothing but a plain slug may
+      // reach a filter string.
+      if (category && !isSafeCategorySlug(category)) return [];
 
-        const { data: popularData, error: popularError } = await popularQuery;
-        if (popularError) {
-          logger.error("Error fetching popular tests:", popularError);
-        }
+      // First try to get popular tests for this category
+      const popularQuery = applyCategoryFilter(recommendedBaseQuery(), category)
+        .eq("is_popular", true)
+        .order("popularity_rank", { ascending: true, nullsFirst: false })
+        .limit(limit);
 
-        if (popularData && popularData.length >= 4) {
-          return TestDataTransformer.transformMultiple(
-            await priceRows(popularData),
-          );
-        }
+      const { data: popularRows, error: popularError } = await popularQuery;
+      if (popularError) throw popularError;
+      // A test its provider has sold out is not recommended.
+      const popularData = await withoutSoldOut(popularRows ?? []);
 
-        // Fallback: cheapest matching tests in the category
-        const fallbackQuery = applyCategoryFilter(
-          recommendedBaseQuery(),
-          category,
-        )
-          .not("price", "is", null)
-          .order("price", { ascending: true })
-          .limit(limit * 2);
-
-        const { data: fallbackData, error: fallbackError } =
-          await fallbackQuery;
-        if (fallbackError) {
-          logger.error("Error fetching fallback tests:", fallbackError);
-          return TestDataTransformer.transformMultiple(
-            await priceRows(popularData ?? []),
-          );
-        }
-
-        const allTests = [...(popularData || []), ...(fallbackData || [])];
-        const uniqueTests = allTests.filter(
-          (test, index, self) =>
-            self.findIndex((t) => t.id === test.id) === index,
-        );
-
-        const providerCount: Record<string, number> = {};
-        const diverseTests = uniqueTests.filter((test) => {
-          const count = providerCount[test.provider_id] || 0;
-          if (count >= 2) return false;
-          providerCount[test.provider_id] = count + 1;
-          return true;
-        });
-
+      if (popularData.length >= 4) {
         return TestDataTransformer.transformMultiple(
-          await priceRows(diverseTests.slice(0, limit)),
+          await priceRows(popularData),
         );
-      } catch (error) {
-        logger.error("Error in useRecommendedTests:", error);
-        return [];
       }
+
+      // Fallback: cheapest matching tests in the category
+      const fallbackQuery = applyCategoryFilter(
+        recommendedBaseQuery(),
+        category,
+      )
+        .not("price", "is", null)
+        .order("price", { ascending: true })
+        .limit(limit * 2);
+
+      const { data: fallbackData, error: fallbackError } = await fallbackQuery;
+      if (fallbackError) throw fallbackError;
+
+      // The cheapest matching tests fill the gaps.
+      const allTests = [
+        ...popularData,
+        ...(await withoutSoldOut(fallbackData || [])),
+      ];
+      const uniqueTests = allTests.filter(
+        (test, index, self) =>
+          self.findIndex((t) => t.id === test.id) === index,
+      );
+
+      const providerCount: Record<string, number> = {};
+      const diverseTests = uniqueTests.filter((test) => {
+        const count = providerCount[test.provider_id] || 0;
+        if (count >= 2) return false;
+        providerCount[test.provider_id] = count + 1;
+        return true;
+      });
+
+      return TestDataTransformer.transformMultiple(
+        await priceRows(diverseTests.slice(0, limit)),
+      );
     },
     staleTime: 5 * 60 * 1000,
     enabled: true,

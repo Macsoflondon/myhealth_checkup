@@ -20,7 +20,7 @@ const FairTradingPolicy = () => {
         <div className="mt-4">
           <CompanyDetails>
             <dt className="font-semibold">Telephone</dt>
-            <dd>07776330508</dd>
+            <dd>{COMPANY.telephone}</dd>
           </CompanyDetails>
         </div>
       </div>
@@ -180,7 +180,7 @@ const FairTradingPolicy = () => {
                 </a>
               </li>
               <li>
-                <strong>Telephone:</strong> 07776330508
+                <strong>Telephone:</strong> {COMPANY.telephone}
               </li>
               <li>
                 <strong>Registered office:</strong> {COMPANY.registeredOffice}

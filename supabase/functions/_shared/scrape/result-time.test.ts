@@ -1,6 +1,11 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
-import { turnaroundColumns } from "./parseTurnaround.ts";
-import { resultTimeFromFact, resultTimeFromPage } from "./result-time.ts";
+import { resultTimeColumns, turnaroundColumns } from "./parseTurnaround.ts";
+import {
+  resultTimeFromFact,
+  resultTimeFromPage,
+  statedTime,
+  timeWords,
+} from "./result-time.ts";
 
 Deno.test("a results fact gives the provider's own time", () => {
   for (const [text, expected, days] of [
@@ -89,3 +94,37 @@ Deno.test(
     );
   },
 );
+
+Deno.test("a stated time keeps its number, range and unit", () => {
+  for (const [text, words, days] of [
+    ["4 h", "4 hours", 1],
+    ["5 d", "5 days", 5],
+    ["Within 24 hours of arrival", "24 hours", 1],
+    ["2 to 3 working days", "2\u20133 working days", 3],
+    ["4-6 weeks", "4\u20136 weeks", 42],
+    ["10 business days", "10 business days", 10],
+  ] as const) {
+    const time = statedTime(text);
+    const said = time && timeWords(time);
+    assertEquals(said, words, text);
+    assertEquals(turnaroundColumns(said)?.turnaround_days, days, text);
+  }
+  for (const text of [null, "", "soon", "5 doses", "3 heart markers", "0 days"])
+    assertEquals(statedTime(text), null, String(text));
+});
+
+Deno.test("no stated time empties every result time column", () => {
+  assertEquals(resultTimeColumns(null), {
+    turnaround_days_text: null,
+    turnaround_raw: null,
+    turnaround_days: null,
+    turnaround_hours: null,
+    turnaround_unit: "not_stated",
+    turnaround_not_stated: true,
+  });
+  assertEquals(resultTimeColumns("Results soon"), resultTimeColumns(null));
+  assertEquals(
+    resultTimeColumns("Results in 2 to 3 weeks").turnaround_days,
+    21,
+  );
+});

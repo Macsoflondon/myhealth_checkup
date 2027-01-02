@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@/lib/router-compat";
 import { supabase } from "@/integrations/supabase/client";
+import { BusyButton } from "@/components/control/busy-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ type RecoveryResponse = {
   token?: string;
   expiresInMinutes?: number;
   message?: string;
+  backupCodesLeft?: boolean;
 };
 
 const readRecoveryError = async (error: unknown): Promise<string> => {
@@ -67,6 +69,8 @@ const AdminRecovery = () => {
       }
       if (data?.success) {
         toast.success("Account recovered. MFA cleared. You can now sign in.");
+        if (data.backupCodesLeft && data.message)
+          toast.warning(data.message, { duration: Infinity });
         setDone(true);
       } else {
         toast.error(data?.error || "Recovery failed.");
@@ -100,8 +104,9 @@ const AdminRecovery = () => {
           <AlertDescription className="text-amber-200 text-xs">
             Recovery tokens expire after 15 minutes and can only be used once,
             for the administrator account they were issued to. This resets that
-            account's password and clears its multi-factor devices. No account
-            privileges are granted here, and every attempt is logged.
+            account's password, signs it out of every browser and clears its
+            multi-factor devices. No account privileges are granted here. One
+            network may make 10 attempts an hour, and each is logged.
           </AlertDescription>
         </Alert>
 
@@ -181,9 +186,11 @@ const AdminRecovery = () => {
               />
             </div>
 
-            <Button
+            <BusyButton
               type="submit"
-              disabled={loading || !token || !email || !newPassword}
+              busy={loading}
+              busyText="Recovering the account"
+              disabled={!token || !email || !newPassword}
               className="w-full"
             >
               {loading ? (
@@ -197,7 +204,7 @@ const AdminRecovery = () => {
                   Reset password &amp; clear MFA
                 </>
               )}
-            </Button>
+            </BusyButton>
           </form>
         )}
 

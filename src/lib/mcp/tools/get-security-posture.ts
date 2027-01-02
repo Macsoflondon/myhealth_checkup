@@ -1,13 +1,23 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 import { z } from "zod";
+import { allRows } from "../../../../supabase/functions/_shared/all-rows";
 import { maskPii } from "../shared";
 import { runAdminTool } from "../admin-guard";
+
+type Incident = {
+  severity: string | null;
+  entity: string | null;
+  title: string | null;
+};
+
+/** Incidents listed one by one. The totals count every one. */
+const LISTED = 100;
 
 export default defineTool({
   name: "get_security_posture",
   title: "Get security posture",
   description:
-    "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
+    "Latest security scan snapshot metadata, open SOC incidents by severity, and recent CSP violation counts. No patient data; pseudonymous user IDs included; no secrets. Totals count every row; the 100 most recent open incidents are listed. Incident titles and entities are truncated to 200 characters with IP and email addresses masked.",
   inputSchema: {
     days: z
       .number()
@@ -41,34 +51,36 @@ export default defineTool({
             .order("scanned_at", { ascending: false })
             .limit(1)
             .maybeSingle(),
-          client
-            .from("soc_incidents")
-            .select(
-              "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at",
-            )
-            .neq("status", "resolved")
-            .order("last_seen_at", { ascending: false })
-            .limit(100),
-          client
-            .from("csp_reports")
-            .select("violated_directive, blocked_uri, received_at")
-            .gte("received_at", since)
-            .limit(2000),
+          allRows<Incident>((from, to) =>
+            client
+              .from("soc_incidents")
+              .select(
+                "id, cluster_key, source, entity, severity, status, title, signal_count, first_seen_at, last_seen_at",
+              )
+              .not("status", "in", "(resolved,suppressed)")
+              .order("last_seen_at", { ascending: false })
+              .order("id")
+              .range(from, to),
+          ),
+          allRows<{ violated_directive: string | null }>((from, to) =>
+            client
+              .from("csp_reports")
+              .select("id, violated_directive")
+              .gte("received_at", since)
+              .order("id")
+              .range(from, to),
+          ),
         ]);
-
-        const firstError = snapshot.error ?? incidents.error ?? csp.error;
-        if (firstError) return { error: firstError.message };
+        if (snapshot.error) return { error: snapshot.error.message };
 
         const bySeverity = new Map<string, number>();
-        for (const i of incidents.data ?? []) {
-          const key = (i as { severity: string | null }).severity ?? "unknown";
+        for (const i of incidents) {
+          const key = i.severity ?? "unknown";
           bySeverity.set(key, (bySeverity.get(key) ?? 0) + 1);
         }
         const cspByDirective = new Map<string, number>();
-        for (const r of csp.data ?? []) {
-          const key =
-            (r as { violated_directive: string | null }).violated_directive ??
-            "unknown";
+        for (const r of csp) {
+          const key = r.violated_directive ?? "unknown";
           cspByDirective.set(key, (cspByDirective.get(key) ?? 0) + 1);
         }
 
@@ -101,19 +113,14 @@ export default defineTool({
                     : 0,
                 }
               : null,
-            open_incidents_total: incidents.data?.length ?? 0,
+            open_incidents_total: incidents.length,
             open_incidents_by_severity: Object.fromEntries(bySeverity),
-            open_incidents: (
-              (incidents.data ?? []) as Array<{
-                entity: string | null;
-                title: string | null;
-              }>
-            ).map((i) => ({
+            open_incidents: incidents.slice(0, LISTED).map((i) => ({
               ...i,
               entity: maskPii(i.entity),
               title: maskPii(i.title),
             })),
-            csp_reports_total: csp.data?.length ?? 0,
+            csp_reports_total: csp.length,
             csp_reports_by_directive: Object.fromEntries(
               [...cspByDirective.entries()].sort((a, b) => b[1] - a[1]),
             ),

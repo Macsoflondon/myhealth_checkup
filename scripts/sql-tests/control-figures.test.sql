@@ -145,11 +145,26 @@ end $$;
 insert into public.api_rate_limits (endpoint, client_key, request_count, window_start) values
   ('a', 'x', 3, now() - interval '5 minutes'), ('b', 'x', 2, now()), ('a', 'y', 9, now() - interval '2 hours');
 insert into public.affiliate_clicks (traffic_flag) values (null), ('bot');
+-- A page sweep in the last hour: twelve clicks on one page inside a minute.
+-- The Clicks section leaves them out, so Live metrics does too (20270102174401).
+insert into public.affiliate_clicks (source_page, clicked_at)
+select '/provider/swept', now() - interval '20 minutes' + n * interval '5 seconds' from generate_series(0, 11) n;
+-- Nine clicks on another page inside a minute stay: a sweep starts at ten.
+insert into public.affiliate_clicks (source_page, clicked_at)
+select '/tests/thyroid', now() - interval '30 minutes' + n * interval '6 seconds' from generate_series(0, 8) n;
+-- Ten clicks over exactly 120 seconds are a sweep, and over 121 they are not.
+insert into public.affiliate_clicks (source_page, clicked_at)
+select v.page, now() - interval '40 minutes' + n * v.length / 9
+from (values ('/ten-in-120', interval '120 seconds'), ('/ten-in-121', interval '121 seconds')) v(page, length), generate_series(0, 9) n;
+-- Outside the hour.
+insert into public.affiliate_clicks (source_page, clicked_at) values ('/compare', now() - interval '61 minutes');
 do $$
 declare l jsonb := public.admin_live_metrics();
 begin
+  perform pg_temp.check_that((l ->> 'provider_clicks')::int = 20,
+    'provider clicks of the last hour leave out a page sweep of up to 120 seconds and a click marked on arrival, got ' || (l ->> 'provider_clicks'));
   perform pg_temp.check_that((l ->> 'limited_requests')::int = 5 and (l ->> 'limited_callers')::int = 1
-    and (l ->> 'provider_clicks')::int = 1 and (l ->> 'function_failures')::int = 2
+    and (l ->> 'function_failures')::int = 2
     and (l ->> 'function_refusals')::int = 1, 'the last hour');
   perform pg_temp.check_that((public.admin_soc_summary(7) #>> '{rate_limits,requests}')::int = 5, 'rate limit counters cover the last hour only');
 end $$;
@@ -227,4 +242,45 @@ select pg_temp.check_that(
   and not has_function_privilege('anon', 'public.get_biomarker_validation_issues()', 'EXECUTE')
   and not has_table_privilege('anon', 'public.provider_price_changes', 'SELECT'), 'visitors can call and read none of it');
 reset role;
+-- mcp_price_movements() (20270102174325): one change leaves one history row, so
+-- it reads the recorded changes.
+delete from public.provider_price_changes;
+insert into public.provider_tests (id, provider_id, test_name)
+select ('40000000-0000-0000-0000-00000000000' || n)::uuid, 'randox', 'Movement ' || n from generate_series(1, 5) n;
+insert into public.provider_price_changes (provider_test_id, provider_id, test_name, old_price, new_price, changed_at)
+select ('40000000-0000-0000-0000-00000000000' || n)::uuid, p, t, a, b, now() - ago
+from (values
+  (1, 'goodbody-clinic', 'Up once', 100, 120, interval '3 days'),
+  (2, 'medichecks', 'Down, then up a little', 80, 60, interval '20 days'),
+  (2, 'medichecks', 'Down, then up a little', 60, 64, interval '10 days'),
+  (3, 'medichecks', 'There and back', 50, 40, interval '9 days'),
+  (3, 'medichecks', 'There and back', 40, 50, interval '8 days'),
+  (4, 'randox', 'Long ago', 10, 20, interval '40 days'),
+  (5, 'randox', 'From nothing', 0, 20, interval '1 day')) v(n, p, t, a, b, ago);
+select pg_temp.as_user(true, 'aal2');
+create function pg_temp.moves(p jsonb) returns text[] language sql as $$
+  select array_agg(format('%s %s>%s %s%%', x ->> 'test_name', x ->> 'from_price', x ->> 'to_price', coalesce(x ->> 'change_percentage', '?')) order by ord)
+  from jsonb_array_elements(p -> 'movements') with ordinality e(x, ord)
+$$;
+select pg_temp.check_that(pg_temp.moves(public.mcp_price_movements(30)) =
+  array['Up once 100>120 20.00%', 'From nothing 0>20 ?%', 'Down, then up a little 80>64 -20.00%'], 'price movements run from the first change to the last, for every provider');
+select pg_temp.check_that((public.mcp_price_movements(30, 'medichecks') ->> 'movements_total')::int = 1
+  and pg_temp.moves(public.mcp_price_movements(30, null, 'down')) = array['Down, then up a little 80>64 -20.00%']
+  and (public.mcp_price_movements(60, null, 'up', 50) ->> 'movements_total')::int = 1
+  and jsonb_array_length(public.mcp_price_movements(30, null, 'any', 0, 1) -> 'movements') = 1, 'they are filtered by provider, direction, size and number');
+-- The older log beside it keeps its own window and provider.
+insert into public.price_history (test_id, provider, old_price, new_price, changed_at) values
+  ('log-1', 'Medichecks', 10, 12, now() - interval '2 days'),
+  ('log-2', 'Randox', 10, 8, now() - interval '3 days'),
+  ('log-3', 'Medichecks', 10, 14, now() - interval '40 days');
+select pg_temp.check_that((public.mcp_price_movements(30) ->> 'price_history_total')::int = 2
+  and public.mcp_price_movements(30, 'medichecks') #>> '{price_history_log,0,test_id}' = 'log-1'
+  and (public.mcp_price_movements(30, 'medichecks') ->> 'price_history_total')::int = 1, 'the older price log is read for the same days and provider');
+do $$ begin
+  perform pg_temp.as_user(false, 'aal2');
+  perform public.mcp_price_movements(30);
+  raise exception 'FAIL: a user who is not an admin reads price movements';
+exception when insufficient_privilege then raise notice 'ok: only an admin reads price movements';
+end $$;
+select pg_temp.check_that(not has_function_privilege('anon', 'public.mcp_price_movements(integer, text, text, numeric, integer)', 'EXECUTE'), 'visitors cannot call it');
 do $$ begin raise notice 'ALL PASSED'; end $$;

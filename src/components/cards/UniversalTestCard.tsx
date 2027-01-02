@@ -1,5 +1,5 @@
 import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
-import { measuredLabel, measurementNoun } from "@/lib/measured-label";
+import { measuredLabel, measuredNoun } from "@/lib/measured-label";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { isExcludedListing } from "@/lib/excluded-listings";
 import { isTestAddon } from "@/lib/test-addon-status";
@@ -14,8 +14,10 @@ import {
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { canBookDirect } from "@/lib/booking-link-state";
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { bookingWords } from "@/lib/booking-words";
+import React, { useEffect, useId, useRef, useState } from "react";
+import { DetailDialog } from "@/components/common/DetailDialog";
+import { DialogTitle } from "@/components/ui/dialog";
 import {
   Clock,
   Home,
@@ -30,12 +32,20 @@ import { getProviderMeta } from "@/constants/providerMeta";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { getProviderLogo } from "@/constants/providers";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
+import {
+  AccreditationChips,
+  AccreditationDetailList,
+  useHasAccreditation,
+} from "@/components/providers/AccreditationBadges";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { compareStore, useCompareItems } from "@/stores/compareStore";
+import { MAX_COMPARE_IDS } from "@/lib/compareUrl";
 import type { CompareTestData } from "@/types";
 import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
 import { stripCollectionFeeText } from "@/lib/resolve-test-fields";
 import { BiomarkerChipList } from "@/components/tests/BiomarkerChipList";
-import { excerptTestDescription } from "@/lib/test-summary";
+import { cardDescription } from "@/lib/test-summary";
 import { displayTurnaround } from "@/lib/resolve-test-fields";
 import { baseTestId } from "@/lib/collectionVariants";
 import { formatTestCardHeadline } from "@/utils/format-test-card-headline";
@@ -44,6 +54,10 @@ import { resolveTestCardImage } from "@/lib/resolve-test-card-image";
 import { describeSampleType } from "@/lib/sampleType";
 import { providerDescriptionExcerpt } from "@/lib/provider-description-excerpt";
 
+/** The words of a Compare button that can take no more tests. */
+const COMPARE_FULL_TEXT = "Compare full";
+const COMPARE_FULL_REASON = `Compare full: you can compare ${MAX_COMPARE_IDS} tests. Remove one to add this one.`;
+
 /** Largest rendered width of the card's product image, in CSS pixels. */
 const CARD_IMAGE_DISPLAY_WIDTH = 325;
 const CARD_IMAGE_SIZES =
@@ -51,14 +65,19 @@ const CARD_IMAGE_SIZES =
 import { trackFunnelEvent } from "@/lib/funnelTracking";
 import {
   categoryMenuIconFor,
-  resolveCategoryMenuName,
   textSafeAccent,
 } from "@/components/header/menuIcons";
+import { readableOnOwnTint } from "@/lib/contrast";
+import { categoryLabel } from "@/lib/category-label";
 
 // ─── Design tokens (kept inline to mirror AtHomeTestsPage exactly) ───────────
 const UTC_NAVY = "#081129";
 const UTC_TURQUOISE = "#22c0d4";
 const UTC_PINK = "#e70d69";
+/** Pink for small text on a pink tint, where UTC_PINK is 4.22:1. */
+const UTC_PINK_ON_TINT = "#c40a5a";
+/** How much of its colour a category label has behind it. */
+const CATEGORY_TINT = 0.1;
 const UTC_TINT = "#f0f4fa";
 
 // ─── Universal test data ─────────────────────────────────────────────────────
@@ -68,6 +87,7 @@ export interface UniversalTestData {
   test_name: string;
   category?: string | null;
   category_color?: string | null;
+  /** The provider's words: undefined until they are read, null when none. */
   description?: string | null;
   /** The provider's price for the test alone. Shown through priceHeadline(). */
   price?: number | null;
@@ -84,6 +104,8 @@ export interface UniversalTestData {
   /** What the count actually measures: biomarkers | cancers | allergens | conditions */
   measurement_type?: string | null;
   biomarker_count?: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  count_label?: string | null;
   biomarkers_list?: { value: string }[] | string[] | null;
 
   symptoms?: string[] | null;
@@ -97,23 +119,31 @@ export interface UniversalTestData {
   image_is_stock?: boolean | null;
 
   is_popular?: boolean;
-  home_kit_available?: boolean;
-  clinic_visit_available?: boolean;
+  /** Null when the listing does not say. */
+  home_kit_available?: boolean | null;
+  clinic_visit_available?: boolean | null;
   is_addon?: boolean;
   purchase_notes?: string | null;
 }
 
-/** Short verbatim excerpt of the provider description (or factual generated summary) for the card. */
-const summaryFor = (test: UniversalTestData, providerName?: string): string =>
-  excerptTestDescription(test.description, {
+/** The provider's words for the card, or a sentence from the listing's data. */
+const summaryFor = (test: UniversalTestData, providerName?: string) =>
+  cardDescription(test.description, {
     testName: test.test_name,
     providerName: providerName ?? null,
     measurementCount: test.biomarker_count ?? null,
     measurementType: test.measurement_type ?? null,
-    sampleType: test.sample_type ?? null,
+    // The words beside it on the card, so a panel is no "1 biomarker" here.
+    measurementLabel: test.biomarker_count
+      ? measuredLabel(test)
+      : (test.count_label ?? null),
+    sampleType:
+      describeCardSample(test).token === "capillary"
+        ? describeCardSample(test).label
+        : (test.sample_type ?? null),
     collectionMethod: test.collection_method ?? null,
     turnaroundText: displayTurnaround(test.turnaround_days_text),
-    category: test.category ?? null,
+    category: categoryLabel(test.category),
     homeKitAvailable: test.home_kit_available ?? null,
     clinicVisitAvailable: test.clinic_visit_available ?? null,
   });
@@ -121,19 +151,32 @@ const summaryFor = (test: UniversalTestData, providerName?: string): string =>
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 // normalizeBiomarkers now lives in @/utils/normalize-biomarkers (shared).
 
+/**
+ * The view gives every capillary sample one token. The device is named only
+ * when the listing's own words name it.
+ */
+function describeCardSample(t: UniversalTestData) {
+  const info = describeSampleType(t.sample_type);
+  if (info.token !== "capillary") return info;
+  return describeSampleType(
+    [t.sample_type, t.collection_method].find((text) =>
+      /quick\s?draw/i.test(text ?? ""),
+    ) ?? "Capillary blood",
+  );
+}
+
 /** Short, honest sample/collection descriptor for the compact card. */
 function collectionLabel(t: UniversalTestData): string {
   if (t.is_addon) return "Same sample as the main test";
   const summary = routeSummary(t.collection_routes);
   if (summary) return summary;
-  const info = describeSampleType(t.sample_type);
-  if (info.token === "capillary") return "QuickDraw device (no finger-prick)";
+  const info = describeCardSample(t);
   if (info.token === "venous") return "Venous draw";
   if (info.token && info.label) return info.label;
   if (t.home_kit_available && t.clinic_visit_available) return "Home or clinic";
   if (t.home_kit_available) return "At-home kit";
   if (t.clinic_visit_available) return "Clinic visit";
-  return "Not stated";
+  return "Collection not stated";
 }
 
 /** Full collection detail for the detail modal — never guesses. */
@@ -146,7 +189,7 @@ function collectionDetail(t: UniversalTestData): string {
   const method = stripCollectionFeeText(t.collection_method);
   if (method) return method;
 
-  const info = describeSampleType(t.sample_type);
+  const info = describeCardSample(t);
   const sample =
     info.token === "finger_prick"
       ? "Finger-prick blood sample"
@@ -159,7 +202,7 @@ function collectionDetail(t: UniversalTestData): string {
         : t.clinic_visit_available
           ? "in-clinic appointment"
           : null;
-  if (sample && setting) return `${sample} — ${setting}`;
+  if (sample && setting) return `${sample}, ${setting}`;
   if (sample) return sample;
   if (setting) return setting.charAt(0).toUpperCase() + setting.slice(1);
   return "Collection method not stated by this provider";
@@ -174,7 +217,7 @@ function toCompareData(t: UniversalTestData): CompareTestData {
     id: baseTestId(t.id),
     name: t.test_name,
     provider: meta.displayName,
-    price: t.price ?? 0,
+    price: t.price ?? null,
     collection_routes: t.collection_routes,
     is_addon: t.is_addon,
     category: t.category || "",
@@ -183,10 +226,10 @@ function toCompareData(t: UniversalTestData): CompareTestData {
     features: {
       turnaround: displayTurnaround(t.turnaround_days_text) ?? "",
       collection: collectionLabel(t),
-      bioMarkers: t.biomarker_count ? String(t.biomarker_count) : undefined,
     },
     providerLogo: logo,
     biomarkerCount: t.biomarker_count ?? undefined,
+    countLabel: t.count_label ?? null,
     url: t.url || undefined,
   };
 }
@@ -195,7 +238,9 @@ function toCompareData(t: UniversalTestData): CompareTestData {
 export const UniversalTestDetailModal: React.FC<{
   test: UniversalTestData;
   onClose: () => void;
-}> = ({ test, onClose }) => {
+  /** Gets the focus back when the element that opened the details cannot. */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
+}> = ({ test, onClose, returnFocusTo }) => {
   const providerDescription = test.description?.trim() ?? "";
   const aboutExcerpt = providerDescriptionExcerpt(providerDescription);
   const meta = getProviderMeta(test.provider_id);
@@ -203,474 +248,448 @@ export const UniversalTestDetailModal: React.FC<{
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
+  const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
   const handleCompareToggle = () => compareStore.toggle(toCompareData(test));
-  const noun = measurementNoun(test.measurement_type, test.category);
+  const noun = measuredNoun(test);
   const headline = priceHeadline(test);
   const others = otherRoutes(test);
+  const hasAccreditation = useHasAccreditation(test.provider_id);
+  const soldOut = useSoldOutTests().isSoldOut(test.id);
+  const words = bookingWords(test, {
+    providerName: meta.displayName,
+    testName: test.test_name,
+    standalone: {
+      text: "Book",
+      name: `Book ${test.test_name} on the provider's website (opens in a new tab)`,
+    },
+  });
 
-  // Close on Escape and lock background scroll while the modal is open.
-  React.useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [onClose]);
-
-  if (typeof document === "undefined") return null;
-
-  // Portalled to <body> and layered above the sticky category toolbar
-  // (z-[1000]) and the floating mobile menu chip (z-[1200]).
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[2000] flex items-center justify-center p-4"
-      style={{ background: "rgba(8,17,41,0.7)" }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={test.test_name}
-      onClick={onClose}
+  return (
+    <DetailDialog
+      onClose={onClose}
+      returnFocusTo={returnFocusTo}
+      className="max-w-2xl"
     >
       <div
-        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white"
-        style={{ boxShadow: "0 24px 60px rgba(8,17,41,0.3)" }}
-        onClick={(e) => e.stopPropagation()}
+        style={{
+          background: UTC_NAVY,
+          borderRadius: "16px 16px 0 0",
+          padding: "24px",
+        }}
       >
-        <div
-          style={{
-            background: UTC_NAVY,
-            borderRadius: "16px 16px 0 0",
-            padding: "24px",
-          }}
-        >
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-              {logo && (
-                <div
-                  className="rounded-lg flex-shrink-0"
-                  style={{
-                    background: "#fff",
-                    width: 44,
-                    height: 44,
-                    padding: 6,
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3">
+            {logo && (
+              <div
+                className="rounded-lg flex-shrink-0"
+                style={{
+                  background: "#fff",
+                  width: 44,
+                  height: 44,
+                  padding: 6,
+                }}
+              >
+                <img
+                  width={160}
+                  height={64}
+                  src={logo}
+                  alt={meta.displayName}
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-contain"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = "none";
                   }}
-                >
-                  <img
-                    width={160}
-                    height={64}
-                    src={logo}
-                    alt={meta.displayName}
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-full object-contain"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = "none";
-                    }}
-                  />
-                </div>
-              )}
-              <div>
-                <div
-                  style={{
-                    fontFamily: "'Montserrat',sans-serif",
-                    fontWeight: 600,
-                    fontSize: 13,
-                    color: UTC_TURQUOISE,
-                  }}
-                >
-                  {meta.displayName}
-                </div>
-                <div
-                  style={{
-                    fontFamily: "'Montserrat',sans-serif",
-                    fontWeight: 700,
-                    fontSize: 20,
-                    color: "#fff",
-                    lineHeight: 1.2,
-                  }}
-                >
-                  {normaliseMedicalAcronyms(test.test_name)}
-                </div>
+                />
               </div>
-            </div>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="flex-shrink-0 rounded-full p-1.5 hover:bg-white/10 transition-colors"
-            >
-              <X size={20} color="#fff" />
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-4 mt-4">
+            )}
             <div>
               <div
                 style={{
-                  color: UTC_PINK,
                   fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 700,
-                  fontSize: 28,
+                  fontWeight: 600,
+                  fontSize: 13,
+                  color: UTC_TURQUOISE,
                 }}
               >
-                {headline.text}
+                {meta.displayName}
               </div>
+              <DialogTitle
+                style={{
+                  fontFamily: "'Montserrat',sans-serif",
+                  fontWeight: 700,
+                  letterSpacing: "normal",
+                  fontSize: 20,
+                  color: "#fff",
+                  lineHeight: 1.2,
+                }}
+              >
+                {normaliseMedicalAcronyms(test.test_name)}
+              </DialogTitle>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="flex-shrink-0 rounded-full p-1.5 hover:bg-white/10 transition-colors"
+          >
+            <X size={20} color="#fff" />
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-4 mt-4">
+          <div>
+            <div
+              style={{
+                color: UTC_PINK,
+                fontFamily: "'Montserrat',sans-serif",
+                fontWeight: 700,
+                fontSize: 28,
+              }}
+            >
+              {headline.text}
+            </div>
+            <div
+              style={{
+                color: "#fff",
+                fontSize: 13,
+                fontWeight: 600,
+                fontFamily: "Montserrat,sans-serif",
+              }}
+            >
+              {headline.label}
+            </div>
+            {headline.note && (
+              <div
+                style={{
+                  color: "#fbbf24",
+                  fontSize: 12,
+                  fontFamily: "Montserrat,sans-serif",
+                  marginTop: 2,
+                }}
+              >
+                {headline.note}
+              </div>
+            )}
+            {others.length > 0 && (
+              <ul
+                aria-label="Other ways to give your sample"
+                style={{
+                  marginTop: 8,
+                  color: "#fff",
+                  fontSize: 13,
+                  fontFamily: "Montserrat,sans-serif",
+                }}
+              >
+                {others.map((offer) => (
+                  <li key={offer.route} style={{ marginTop: 2 }}>
+                    <strong>{routePriceText(offer)}</strong> {offer.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {displayTurnaround(test.turnaround_days_text) && (
+            <div className="flex items-center gap-1.5">
+              <Clock size={14} color={UTC_TURQUOISE} />
+              <div>
+                <div
+                  style={{
+                    color: "#fff",
+                    fontSize: 13,
+                    fontFamily: "Montserrat,sans-serif",
+                  }}
+                >
+                  {displayTurnaround(test.turnaround_days_text)}
+                </div>
+                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                  Turnaround
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5">
+            <FlaskConical size={14} color={UTC_TURQUOISE} />
+            <div>
               <div
                 style={{
                   color: "#fff",
                   fontSize: 13,
-                  fontWeight: 600,
                   fontFamily: "Montserrat,sans-serif",
                 }}
               >
-                {headline.label}
+                {measuredLabel(test) ??
+                  `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not stated`}
               </div>
-              {headline.note && (
-                <div
-                  style={{
-                    color: "#fbbf24",
-                    fontSize: 12,
-                    fontFamily: "Montserrat,sans-serif",
-                    marginTop: 2,
-                  }}
-                >
-                  {headline.note}
-                </div>
-              )}
-              {others.length > 0 && (
-                <ul
-                  aria-label="Other ways to give your sample"
-                  style={{
-                    marginTop: 8,
-                    color: "#fff",
-                    fontSize: 13,
-                    fontFamily: "Montserrat,sans-serif",
-                  }}
-                >
-                  {others.map((offer) => (
-                    <li key={offer.route} style={{ marginTop: 2 }}>
-                      <strong>{routePriceText(offer)}</strong> {offer.label}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            {displayTurnaround(test.turnaround_days_text) && (
-              <div className="flex items-center gap-1.5">
-                <Clock size={14} color={UTC_TURQUOISE} />
-                <div>
-                  <div
-                    style={{
-                      color: "#fff",
-                      fontSize: 13,
-                      fontFamily: "Montserrat,sans-serif",
-                    }}
-                  >
-                    {displayTurnaround(test.turnaround_days_text)}
-                  </div>
-                  <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
-                    Turnaround
-                  </div>
-                </div>
-              </div>
-            )}
-            <div className="flex items-center gap-1.5">
-              <FlaskConical size={14} color={UTC_TURQUOISE} />
-              <div>
-                <div
-                  style={{
-                    color: "#fff",
-                    fontSize: 13,
-                    fontFamily: "Montserrat,sans-serif",
-                  }}
-                >
-                  {measuredLabel(test) ??
-                    `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not published`}
-                </div>
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
-                  {test.biomarker_count != null && test.biomarker_count > 0
-                    ? noun.caption
-                    : "By this provider"}
-                </div>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                {test.count_label ||
+                (test.biomarker_count != null && test.biomarker_count > 0)
+                  ? noun.caption
+                  : "By this provider"}
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
-              <Syringe size={14} color={UTC_TURQUOISE} />
-              <div>
-                <div
-                  style={{
-                    color: "#fff",
-                    fontSize: 13,
-                    fontFamily: "Montserrat,sans-serif",
-                  }}
-                >
-                  {collectionDetail(test)}
-                </div>
-                <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
-                  Collection
-                </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Syringe size={14} color={UTC_TURQUOISE} />
+            <div>
+              <div
+                style={{
+                  color: "#fff",
+                  fontSize: 13,
+                  fontFamily: "Montserrat,sans-serif",
+                }}
+              >
+                {collectionDetail(test)}
+              </div>
+              <div style={{ color: "rgba(255,255,255,0.5)", fontSize: 12 }}>
+                Collection
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <div
-          style={{
-            padding: "24px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 20,
-          }}
-        >
-          <section>
-            <h4 className="text-xs font-semibold text-brand-navy uppercase tracking-wider mb-2">
-              About this test
-            </h4>
-            <p className="text-sm text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
-              {aboutExcerpt || "Provider description unavailable."}
-            </p>
-            {providerDescription !== aboutExcerpt && (
-              <details key={test.id} className="mt-3 text-brand-navy">
-                <summary className="cursor-pointer text-sm font-semibold underline underline-offset-4 rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
-                  Read full description
-                </summary>
-                <p className="mt-2 text-sm text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
-                  {providerDescription}
-                </p>
-              </details>
-            )}
-          </section>
-
-          {test.who_should_test && (
-            <div>
-              <div
-                style={{
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 600,
-                  fontSize: 13,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                  color: UTC_NAVY,
-                  marginBottom: 8,
-                }}
-              >
-                Who Should Test
-              </div>
-              <p
-                style={{
-                  fontFamily: "Montserrat,sans-serif",
-                  fontSize: 14,
-                  color: "#475569",
-                  lineHeight: 1.6,
-                }}
-              >
-                {test.who_should_test}
+      <div
+        style={{
+          padding: "24px",
+          display: "flex",
+          flexDirection: "column",
+          gap: 20,
+        }}
+      >
+        <section>
+          <h4 className="text-xs font-semibold text-brand-navy uppercase tracking-wider mb-2">
+            About this test
+          </h4>
+          <p className="text-sm text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
+            {aboutExcerpt || "Provider description unavailable."}
+          </p>
+          {providerDescription !== aboutExcerpt && (
+            <details key={test.id} className="mt-3 text-brand-navy">
+              <summary className="cursor-pointer text-sm font-semibold underline underline-offset-4 rounded-sm focus-visible:outline-2 focus-visible:outline-ring">
+                Read full description
+              </summary>
+              <p className="mt-2 text-sm text-brand-navy/80 leading-relaxed whitespace-pre-line break-words">
+                {providerDescription}
               </p>
-            </div>
+            </details>
           )}
+        </section>
 
-          <BiomarkerChipList
-            biomarkers={biomarkers}
-            publishedCount={test.biomarker_count}
-            noun={noun.plural}
-          />
-
-          {(test.symptoms || []).length > 0 && (
-            <div>
-              <div
-                style={{
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 600,
-                  fontSize: 13,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                  color: UTC_NAVY,
-                  marginBottom: 8,
-                }}
-              >
-                Related Symptoms
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {(test.symptoms || []).map((s, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      background: "#fff5f9",
-                      color: UTC_PINK,
-                      border: `1px solid ${UTC_PINK}30`,
-                      fontFamily: "Montserrat,sans-serif",
-                      fontSize: 12,
-                      padding: "4px 10px",
-                      borderRadius: 20,
-                    }}
-                  >
-                    {s}
-                  </span>
-                ))}
-              </div>
+        {test.who_should_test && (
+          <div>
+            <div
+              style={{
+                fontFamily: "'Montserrat',sans-serif",
+                fontWeight: 600,
+                fontSize: 13,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+                color: UTC_NAVY,
+                marginBottom: 8,
+              }}
+            >
+              Who the provider says it is for
             </div>
-          )}
-
-          {(meta.ukas || meta.cqc) && (
-            <div>
-              <div
-                style={{
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 600,
-                  fontSize: 13,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.08em",
-                  color: UTC_NAVY,
-                  marginBottom: 8,
-                }}
-              >
-                Standards & Accreditation
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {meta.ukas && (
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle size={16} color={UTC_TURQUOISE} />
-                    <span
-                      style={{
-                        fontFamily: "Montserrat,sans-serif",
-                        fontSize: 13,
-                        color: "#475569",
-                      }}
-                    >
-                      UKAS accredited lab
-                    </span>
-                  </div>
-                )}
-                {meta.cqc && (
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle size={16} color={UTC_TURQUOISE} />
-                    <span
-                      style={{
-                        fontFamily: "Montserrat,sans-serif",
-                        fontSize: 13,
-                        color: "#475569",
-                      }}
-                    >
-                      CQC regulated
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div
-            style={{
-              background: UTC_TINT,
-              borderLeft: `3px solid ${UTC_TURQUOISE}`,
-              borderRadius: 6,
-              padding: "12px 14px",
-            }}
-          >
             <p
               style={{
                 fontFamily: "Montserrat,sans-serif",
-                fontSize: 12,
-                color: "#64748b",
-                margin: 0,
+                fontSize: 14,
+                color: "#475569",
+                lineHeight: 1.6,
               }}
             >
-              YourHealth Checkup is an independent comparison platform. We do
-              not provide medical advice. Always confirm test details, pricing,
-              and availability directly with the provider before booking.
+              {test.who_should_test}
             </p>
           </div>
+        )}
 
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              onClick={handleCompareToggle}
-              className="flex items-center justify-center gap-2 rounded-full"
+        <BiomarkerChipList
+          biomarkers={biomarkers}
+          publishedCount={test.biomarker_count}
+          countLabel={test.count_label}
+          noun={noun.plural}
+        />
+
+        {(test.symptoms || []).length > 0 && (
+          <div>
+            <div
               style={{
-                background: inCompare ? UTC_TURQUOISE : "#fff",
-                color: inCompare ? "#fff" : UTC_NAVY,
-                border: `2px solid ${UTC_TURQUOISE}`,
+                fontFamily: "'Montserrat',sans-serif",
+                fontWeight: 600,
+                fontSize: 13,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+                color: UTC_NAVY,
+                marginBottom: 8,
+              }}
+            >
+              Related Symptoms
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(test.symptoms || []).map((s, i) => (
+                <span
+                  key={i}
+                  style={{
+                    background: "#fff5f9",
+                    color: UTC_PINK_ON_TINT,
+                    border: `1px solid ${UTC_PINK}30`,
+                    fontFamily: "Montserrat,sans-serif",
+                    fontSize: 12,
+                    padding: "4px 10px",
+                    borderRadius: 20,
+                  }}
+                >
+                  {s}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* From the accreditation record only. A provider the record does
+              not show has no section here. */}
+        {hasAccreditation && (
+          <div>
+            <div
+              style={{
+                fontFamily: "'Montserrat',sans-serif",
+                fontWeight: 600,
+                fontSize: 13,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+                color: UTC_NAVY,
+                marginBottom: 8,
+              }}
+            >
+              Accreditation and registration
+            </div>
+            <AccreditationDetailList
+              providerId={test.provider_id}
+              showLinks={false}
+              className="font-[Montserrat,sans-serif] text-[13px] text-slate-600"
+            />
+          </div>
+        )}
+
+        <div
+          style={{
+            background: UTC_TINT,
+            borderLeft: `3px solid ${UTC_TURQUOISE}`,
+            borderRadius: 6,
+            padding: "12px 14px",
+          }}
+        >
+          <p
+            style={{
+              fontFamily: "Montserrat,sans-serif",
+              fontSize: 12,
+              color: "#475569",
+              margin: 0,
+            }}
+          >
+            YourHealth Checkup is an independent comparison platform. We do not
+            provide medical advice. Always confirm test details, pricing, and
+            availability directly with the provider before booking.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <button
+            onClick={handleCompareToggle}
+            aria-disabled={compareFull || undefined}
+            aria-label={compareFull ? COMPARE_FULL_REASON : undefined}
+            title={compareFull ? COMPARE_FULL_REASON : undefined}
+            className="flex items-center justify-center gap-2 rounded-full"
+            style={{
+              background: inCompare ? UTC_TURQUOISE : "#fff",
+              color: UTC_NAVY,
+              border: `2px solid ${UTC_TURQUOISE}`,
+              fontFamily: "'Montserrat',sans-serif",
+              fontWeight: 700,
+              fontSize: 15,
+              padding: "14px 24px",
+              flex: 1,
+              cursor: "pointer",
+              transition: "all 150ms",
+            }}
+          >
+            {inCompare
+              ? "\u2713 In Compare"
+              : compareFull
+                ? COMPARE_FULL_TEXT
+                : "+ Compare"}
+          </button>
+          {soldOut ? (
+            <SoldOutNotice className="flex-1 px-6 py-3.5 text-[15px]" />
+          ) : canBookDirect(test.url, test.url_verified) ? (
+            <a
+              href={test.url}
+              target="_blank"
+              rel={providerUrlRel(test.url)}
+              aria-label={words.name}
+              data-affiliate-test-id={baseTestId(test.id)}
+              onClick={() => {
+                void trackFunnelEvent("provider_click", {
+                  provider_id: test.provider_id,
+                  test_id: baseTestId(test.id),
+                });
+              }}
+              className="flex items-center justify-center gap-2 rounded-full text-center"
+              style={{
+                background: UTC_PINK,
+                color: "#fff",
                 fontFamily: "'Montserrat',sans-serif",
                 fontWeight: 700,
                 fontSize: 15,
                 padding: "14px 24px",
+                textDecoration: "none",
                 flex: 1,
-                cursor: "pointer",
-                transition: "all 150ms",
+              }}
+              onMouseEnter={(e) =>
+                (e.currentTarget.style.background = "#c40a5a")
+              }
+              onMouseLeave={(e) =>
+                (e.currentTarget.style.background = UTC_PINK)
+              }
+            >
+              {words.text}
+            </a>
+          ) : (
+            <a
+              href={`/contact?test=${encodeURIComponent(baseTestId(test.id))}`}
+              aria-label={`Enquire about ${test.test_name}`}
+              className="flex items-center justify-center gap-2 rounded-full"
+              style={{
+                background: UTC_PINK,
+                color: "#fff",
+                fontFamily: "'Montserrat',sans-serif",
+                fontWeight: 700,
+                fontSize: 15,
+                padding: "14px 24px",
+                textDecoration: "none",
+                flex: 1,
               }}
             >
-              {inCompare ? "\u2713 In Compare" : "+ Compare"}
-            </button>
-            {canBookDirect(test.url, test.url_verified) ? (
-              <a
-                href={test.url}
-                target="_blank"
-                rel={providerUrlRel(test.url)}
-                aria-label={`Book ${test.test_name} on the provider's website (opens in a new tab)`}
-                data-affiliate-test-id={test.id}
-                onClick={() => {
-                  void trackFunnelEvent("provider_click", {
-                    provider_id: test.provider_id,
-                    test_id: test.id,
-                  });
-                }}
-                className="flex items-center justify-center gap-2 rounded-full"
-                style={{
-                  background: UTC_PINK,
-                  color: "#fff",
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 700,
-                  fontSize: 15,
-                  padding: "14px 24px",
-                  textDecoration: "none",
-                  flex: 1,
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = "#c40a5a")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = UTC_PINK)
-                }
-              >
-                Book
-              </a>
-            ) : (
-              <a
-                href={`/contact?test=${encodeURIComponent(test.id)}`}
-                className="flex items-center justify-center gap-2 rounded-full"
-                style={{
-                  background: UTC_PINK,
-                  color: "#fff",
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 700,
-                  fontSize: 15,
-                  padding: "14px 24px",
-                  textDecoration: "none",
-                  flex: 1,
-                }}
-              >
-                Enquire
-              </a>
-            )}
-          </div>
-          {canBookDirect(test.url, test.url_verified) && (
-            <AffiliateCommissionNote className="mt-2 text-center" />
-          )}
-          <p className="mt-3 text-center">
-            <a
-              href={getTestDetailUrl(test.provider_id, baseTestId(test.id))}
-              className="text-sm font-semibold underline underline-offset-2"
-              style={{ color: UTC_NAVY }}
-            >
-              Open the full page for this test
+              Enquire
             </a>
-          </p>
+          )}
         </div>
+        {!soldOut && canBookDirect(test.url, test.url_verified) && (
+          <AffiliateCommissionNote className="mt-2 text-center" />
+        )}
+        <p className="mt-3 text-center">
+          <a
+            href={getTestDetailUrl(test.provider_id, baseTestId(test.id))}
+            className="text-sm font-semibold underline underline-offset-2"
+            style={{ color: UTC_NAVY }}
+          >
+            Open the full page for this test
+          </a>
+        </p>
       </div>
-    </div>,
-    document.body,
+    </DetailDialog>
   );
 };
 
@@ -703,6 +722,9 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   className,
 }) => {
   const cardHeadline = formatTestCardHeadline(headline ?? test.test_name);
+  const titleId = useId();
+  const detailsLink = useRef<HTMLAnchorElement | null>(null);
+  const bookable = canBookDirect(test.url, test.url_verified);
   const [internalOpen, setInternalOpen] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
   const hoverIntentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -711,13 +733,29 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
   const biomarkers = normalizeBiomarkers(test.biomarkers_list);
   const compareItems = useCompareItems();
   const inCompare = compareItems.some((c) => c.id === baseTestId(test.id));
-  const categoryName = resolveCategoryMenuName(test.category);
-  const categoryMeta = categoryMenuIconFor(categoryName);
+  const compareFull = !inCompare && compareItems.length >= MAX_COMPARE_IDS;
+  // The database's label for the test, so one test reads the same everywhere.
+  // The menu gives the colour and the icon only.
+  const categoryName = categoryLabel(test.category);
+  const categoryMeta = categoryMenuIconFor(test.category);
   const categoryColor = test.category_color || categoryMeta.color;
-  const categoryLabelColor = textSafeAccent(categoryColor);
+  const categoryLabelColor = readableOnOwnTint(
+    textSafeAccent(categoryColor),
+    CATEGORY_TINT,
+  );
   const CategoryIcon = categoryMeta.Icon;
+  const noun = measuredNoun(test);
+  const summary = summaryFor(test, meta.displayName);
   const shownPrice = priceHeadline(test);
   const others = otherRoutes(test);
+  const soldOut = useSoldOutTests().isSoldOut(test.id);
+  const words = bookingWords(test, {
+    providerName: meta.displayName,
+    testName: test.test_name,
+    standalone: { text: "Book", name: `Book ${test.test_name}` },
+  });
+  // The longer words take a line of their own.
+  const wideAction = words.isAddon && bookable && !soldOut;
 
   useEffect(
     () => () => {
@@ -753,25 +791,31 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
     e.stopPropagation();
     void trackFunnelEvent("provider_click", {
       provider_id: test.provider_id,
-      test_id: test.id,
+      test_id: baseTestId(test.id),
     });
     // url_verified is explicitly false only after a failed scraper_alerts URL health check —
     // undefined/null (not selected by this caller's query, or never checked) still opens the URL
     // as before, so this only ever tightens behaviour where the data is actually known-bad.
     if (canBookDirect(test.url, test.url_verified)) {
-      openAffiliateUrl(test.url, { placement: "card", testId: test.id });
+      openAffiliateUrl(test.url, {
+        placement: "card",
+        // The listing id of a split card, "<id>::home_kit", names no test: the
+        // click endpoint refuses it and the click is lost.
+        testId: baseTestId(test.id),
+      });
     } else {
-      window.location.href = `/contact?test=${encodeURIComponent(test.id)}`;
+      window.location.href = `/contact?test=${encodeURIComponent(baseTestId(test.id))}`;
     }
   };
 
   return (
     <>
-      {/* The click is a shortcut for a mouse or a finger. Keyboards and screen
-          readers use the "View details" link inside: a card that was itself a
-          button may not hold other buttons (WCAG 4.1.2). */}
-      <div
+      {/* Not a control itself: a press anywhere on the card opens the details as
+          a shortcut for the "View details" link, which a keyboard and a screen
+          reader use. The buttons inside it stay buttons. */}
+      <article
         data-testid="universal-test-card"
+        aria-labelledby={titleId}
         onClick={handleOpen}
         className={`group cursor-pointer rounded-2xl bg-white w-full h-full flex flex-col overflow-hidden ${className || ""}`}
         style={{
@@ -783,24 +827,23 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
         }}
         onMouseEnter={(e) => {
           beginHoverIntent();
-          (e.currentTarget as HTMLDivElement).style.borderColor = inCompare
+          (e.currentTarget as HTMLElement).style.borderColor = inCompare
             ? UTC_NAVY
             : UTC_TURQUOISE;
-          (e.currentTarget as HTMLDivElement).style.boxShadow = inCompare
+          (e.currentTarget as HTMLElement).style.boxShadow = inCompare
             ? `inset 4px 0 0 ${UTC_NAVY}, 0 0 0 1px rgba(8,17,41,0.16), 0 12px 30px rgba(8,17,41,0.20)`
             : "0 0 0 1px rgba(34,192,212,0.32), 0 12px 32px rgba(34,192,212,0.28)";
-          (e.currentTarget as HTMLDivElement).style.transform =
-            "translateY(-2px)";
+          (e.currentTarget as HTMLElement).style.transform = "translateY(-2px)";
         }}
         onMouseLeave={(e) => {
           endHoverIntent();
-          (e.currentTarget as HTMLDivElement).style.borderColor = inCompare
+          (e.currentTarget as HTMLElement).style.borderColor = inCompare
             ? UTC_NAVY
             : "rgba(34,192,212,0.35)";
-          (e.currentTarget as HTMLDivElement).style.boxShadow = inCompare
+          (e.currentTarget as HTMLElement).style.boxShadow = inCompare
             ? `inset 4px 0 0 ${UTC_NAVY}, 0 0 0 1px rgba(8,17,41,0.10), 0 6px 20px rgba(8,17,41,0.14)`
             : "0 0 0 1px rgba(34,192,212,0.18), 0 6px 20px rgba(34,192,212,0.14)";
-          (e.currentTarget as HTMLDivElement).style.transform = "translateY(0)";
+          (e.currentTarget as HTMLElement).style.transform = "translateY(0)";
         }}
         onFocus={() => setShowDetails(true)}
         onBlur={(e) => {
@@ -819,9 +862,10 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
 
         {/* Two-state stack: product image at rest, detail card on hover/focus */}
         <div className="relative flex flex-1 flex-col">
-          {/* Product image layer */}
+          {/* Product image layer. It repeats the name, provider and price of the
+              body below, so assistive technology reads the body only. */}
           <div
-            aria-hidden={showDetails}
+            aria-hidden="true"
             className={`absolute inset-0 z-10 flex flex-col bg-white transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
           >
             {test.is_addon && (
@@ -920,6 +964,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
               without scripts follow the address. Until 30/12/2026 no card
               held a link to any of the test pages. */}
           <a
+            ref={detailsLink}
             href={detailUrl}
             aria-label={`View details of ${test.test_name}`}
             onClick={(e) => {
@@ -936,9 +981,8 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
               e.preventDefault();
               handleOpen();
             }}
-            onKeyDown={(e) => e.stopPropagation()}
             // Transparent 44px hit area around the small visual pill.
-            className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out focus-visible:pointer-events-auto focus-visible:opacity-100 motion-reduce:transition-none ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
+            className={`absolute right-1 top-1 z-20 flex min-h-11 min-w-11 items-center justify-center p-2 transition-opacity duration-[1500ms] ease-in-out motion-reduce:transition-none focus-visible:pointer-events-auto focus-visible:opacity-100 focus-visible:duration-0 ${showDetails ? "opacity-0 pointer-events-none" : "opacity-100"}`}
             style={{
               background: "transparent",
               border: "none",
@@ -1034,7 +1078,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                   aria-hidden={!test.is_popular}
                   style={{
                     background: "#fff5f9",
-                    color: UTC_PINK,
+                    color: UTC_PINK_ON_TINT,
                     border: `1px solid ${UTC_PINK}30`,
                     fontFamily: "'Montserrat',sans-serif",
                     fontSize: 12,
@@ -1068,26 +1112,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                   }}
                 >
                   <ProviderRatingBadge provider={test.provider_id} />
-                  {meta.cqc && (
-                    <span
-                      className="flex items-center gap-0.5"
-                      style={{ color: "#059669", fontWeight: 600 }}
-                      role="img"
-                      aria-label="CQC regulated"
-                    >
-                      <CheckCircle size={11} /> CQC
-                    </span>
-                  )}
-                  {meta.ukas && (
-                    <span
-                      className="flex items-center gap-0.5"
-                      style={{ color: "#059669", fontWeight: 600 }}
-                      role="img"
-                      aria-label="UKAS accredited"
-                    >
-                      <CheckCircle size={11} /> UKAS
-                    </span>
-                  )}
+                  <AccreditationChips providerId={test.provider_id} />
                   <span
                     className="flex items-center gap-0.5 ml-auto"
                     aria-hidden="true"
@@ -1105,8 +1130,9 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             })()}
 
             {/* Title */}
-            <div
-              className="line-clamp-2 mb-1"
+            <h3
+              id={titleId}
+              className="line-clamp-2 mt-0 mb-1"
               style={{
                 fontFamily: "'Montserrat',sans-serif",
                 fontWeight: 700,
@@ -1117,7 +1143,7 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
               }}
             >
               {cardHeadline}
-            </div>
+            </h3>
 
             {/* Add-on purchase requirement (provider wording, verbatim) */}
             {test.is_addon && test.purchase_notes && (
@@ -1137,28 +1163,30 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
 
             {/* Category */}
             <div className="mb-2 min-h-[18px] overflow-hidden">
-              <span
-                data-testid="category-accent-pill"
-                data-category={categoryName}
-                className="inline-flex max-w-full items-center gap-1 truncate"
-                style={{
-                  background: `${categoryColor}1a`,
-                  color: categoryLabelColor,
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: "2px 10px",
-                  borderRadius: 20,
-                }}
-              >
-                <CategoryIcon
-                  aria-hidden="true"
-                  size={12}
-                  strokeWidth={2.25}
-                  color={categoryColor}
-                />
-                <span className="truncate">{categoryName}</span>
-              </span>
+              {categoryName && (
+                <span
+                  data-testid="category-accent-pill"
+                  data-category={categoryName}
+                  className="inline-flex max-w-full items-center gap-1 truncate"
+                  style={{
+                    background: `${categoryColor}1a`,
+                    color: categoryLabelColor,
+                    fontFamily: "'Montserrat',sans-serif",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    padding: "2px 10px",
+                    borderRadius: 20,
+                  }}
+                >
+                  <CategoryIcon
+                    aria-hidden="true"
+                    size={12}
+                    strokeWidth={2.25}
+                    color={categoryColor}
+                  />
+                  <span className="truncate">{categoryName}</span>
+                </span>
+              )}
             </div>
 
             {/* Description */}
@@ -1172,7 +1200,10 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 minHeight: "calc(13px * 1.5 * 2)",
               }}
             >
-              {summaryFor(test, meta.displayName)}
+              {summary?.fromListing && (
+                <span style={{ fontWeight: 600 }}>From the listing: </span>
+              )}
+              {summary?.text}
             </p>
 
             {/* Biomarker chips */}
@@ -1226,11 +1257,13 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             >
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <FlaskConical size={12} color={UTC_TURQUOISE} />
-                {measuredLabel(test) ?? "Not stated"}
+                {measuredLabel(test) ??
+                  `${noun.plural.charAt(0).toUpperCase()}${noun.plural.slice(1)} not stated`}
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <Clock size={12} color={UTC_TURQUOISE} />
-                {displayTurnaround(test.turnaround_days_text) ?? "\u2014"}
+                {displayTurnaround(test.turnaround_days_text) ??
+                  "Result time not stated"}
               </span>
               <span className="inline-flex min-w-0 max-w-full items-center gap-1 break-words [&_svg]:shrink-0">
                 <Home size={12} color={UTC_TURQUOISE} />
@@ -1334,14 +1367,24 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
             )}
 
             {/* Buttons */}
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              className={`grid gap-2 ${wideAction ? "grid-cols-1" : "grid-cols-2"}`}
+            >
               <button
                 onClick={handleCompare}
                 aria-pressed={inCompare}
+                aria-disabled={compareFull || undefined}
+                // "Added" with aria-pressed says the state. The words here are
+                // the ones the site holds translations for.
                 aria-label={
-                  inCompare ? "Remove from compare" : "Add to compare"
+                  inCompare
+                    ? undefined
+                    : compareFull
+                      ? COMPARE_FULL_REASON
+                      : "Add to compare"
                 }
-                className="hover-scale"
+                title={compareFull ? COMPARE_FULL_REASON : undefined}
+                className="hover-scale aria-disabled:opacity-60"
                 style={{
                   background: inCompare ? UTC_NAVY : "rgba(8,17,41,0.06)",
                   color: inCompare ? "#fff" : UTC_NAVY,
@@ -1361,47 +1404,56 @@ const UniversalTestCardInner: React.FC<UniversalTestCardProps> = ({
                 }}
               >
                 {inCompare ? <CheckCircle size={14} /> : <Scale size={14} />}
-                {inCompare ? "Added" : "Compare"}
+                {inCompare
+                  ? "Added"
+                  : compareFull
+                    ? COMPARE_FULL_TEXT
+                    : "Compare"}
               </button>
-              <button
-                onClick={handleBook}
-                aria-label={`Book ${test.test_name}`}
-                style={{
-                  background: UTC_PINK,
-                  color: "#fff",
-                  fontFamily: "'Montserrat',sans-serif",
-                  fontWeight: 700,
-                  fontSize: 12,
-                  height: 44,
-                  padding: "0 12px",
-                  borderRadius: 20,
-                  border: "none",
-                  cursor: "pointer",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                }}
-                onMouseEnter={(e) =>
-                  (e.currentTarget.style.background = "#c40a5a")
-                }
-                onMouseLeave={(e) =>
-                  (e.currentTarget.style.background = UTC_PINK)
-                }
-              >
-                {canBookDirect(test.url, test.url_verified)
-                  ? "Book"
-                  : "Enquire"}
-              </button>
+              {soldOut ? (
+                <SoldOutNotice className="h-11" />
+              ) : (
+                <button
+                  onClick={handleBook}
+                  aria-label={
+                    bookable ? words.name : `Enquire about ${test.test_name}`
+                  }
+                  style={{
+                    background: UTC_PINK,
+                    color: "#fff",
+                    fontFamily: "'Montserrat',sans-serif",
+                    fontWeight: 700,
+                    fontSize: 12,
+                    height: 44,
+                    padding: "0 12px",
+                    borderRadius: 20,
+                    border: "none",
+                    cursor: "pointer",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 6,
+                  }}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = "#c40a5a")
+                  }
+                  onMouseLeave={(e) =>
+                    (e.currentTarget.style.background = UTC_PINK)
+                  }
+                >
+                  {bookable ? words.text : "Enquire"}
+                </button>
+              )}
             </div>
           </div>
         </div>
-      </div>
+      </article>
 
       {internalOpen && !onOpenDetail && (
         <UniversalTestDetailModal
           test={test}
           onClose={() => setInternalOpen(false)}
+          returnFocusTo={detailsLink}
         />
       )}
     </>

@@ -9,7 +9,6 @@
 //    listed price buys the test without a blood draw, and you arrange your own.
 //
 // Pure TypeScript, so Deno and Vitest both load it.
-import { expectedTotal } from "./expected-total.ts";
 
 /** What each route adds to the listed price, in pounds. Absent = not sold. */
 export interface CollectionRoutes {
@@ -99,23 +98,6 @@ export function collectionFee(routes: CollectionRoutes): FeeColumns {
     : ownDrawFee(routes);
 }
 
-/** The stored total: the price plus only a fee nobody can avoid. */
-export function listingTotal(
-  price: number,
-  fee: FeeColumns | null,
-  review: { type?: string | null; fee?: number | null } = {},
-): number {
-  return round2(
-    expectedTotal(
-      price,
-      fee?.collection_fee_type,
-      fee?.collection_fee_amount,
-      review.type,
-      review.fee,
-    ) ?? price,
-  );
-}
-
 /** The blood sample a set of routes takes, in the catalogue's wording. */
 export function bloodSampleType(routes: CollectionRoutes): string | null {
   const drawn = [routes.own, routes.clinic, routes.nurse].some(
@@ -129,12 +111,16 @@ export function bloodSampleType(routes: CollectionRoutes): string | null {
 const takesFingerPrick = (text: string): boolean =>
   /finger|capillary|quickdraw/i.test(text);
 const takesBloodDraw = (text: string): boolean =>
-  /venous|phlebotomy|^\s*blood\s*$/i.test(text);
+  /venous|phlebotomy/i.test(text);
+/** "Blood" alone says nothing of how it is taken. */
+const saysOnlyBlood = (text: string): boolean =>
+  /^\s*(?:whole\s+)?blood(?:\s+sample)?\s*$/i.test(text);
 
 /**
  * The sample type to store, or null to leave the stored one alone. Wording
  * that says the same thing ("Venous blood") or more ("... and cheek swab") is
- * never replaced.
+ * never replaced. A bare "Blood" gives way to anything, and replaces nothing. A swab or
+ * urine that the stored wording leaves out is always written.
  */
 export function sampleTypeChange(
   stored: string | null | undefined,
@@ -142,7 +128,13 @@ export function sampleTypeChange(
 ): string | null {
   if (!provided) return null;
   if (!stored?.trim()) return provided;
-  return takesFingerPrick(stored) === takesFingerPrick(provided) &&
+  if (saysOnlyBlood(provided)) return null;
+  if (saysOnlyBlood(stored)) return provided;
+  const leftOut = [/swab/i, /urine/i].some(
+    (second) => second.test(provided) && !second.test(stored),
+  );
+  return !leftOut &&
+    takesFingerPrick(stored) === takesFingerPrick(provided) &&
     takesBloodDraw(stored) === takesBloodDraw(provided)
     ? null
     : provided;

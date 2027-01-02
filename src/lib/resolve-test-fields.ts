@@ -1,4 +1,5 @@
-import { PROVIDER_COLLECTION_METHODS } from "@/constants/providers";
+import { countLabel } from "@/lib/count-label";
+import { statesACount } from "@/lib/count-wording";
 import { describeSampleType } from "@/lib/sampleType";
 
 /**
@@ -11,18 +12,11 @@ import { describeSampleType } from "@/lib/sampleType";
 
 export interface TurnaroundRowFields {
   turnaround_days_text?: string | null;
-  turnaround_raw?: string | null;
 }
 
 export interface CollectionRowFields {
   collection_method?: string | null;
   sample_type?: string | null;
-}
-
-export interface AccreditationRowFields {
-  lab_ukas_accredited?: boolean | null;
-  lab_cqc_regulated?: boolean | null;
-  lab_iso15189?: boolean | null;
 }
 
 /**
@@ -54,11 +48,15 @@ export const sanitiseTurnaroundText = (
 /** Shown when a listing gives no time. A usual time for its provider is a guess. */
 export const TURNAROUND_NOT_STATED = "Not stated";
 
-/** What the listing itself says about its results, never an estimate. */
+/**
+ * What the listing itself says about its results, never an estimate. It reads
+ * the one column the listing carries, by the rule every card uses. Until
+ * 01/01/2027 it fell back on turnaround_raw, which the cards, the hub and the
+ * public API never see: three Randox tests said "24 hours" on their own page
+ * and "not stated" on their card. Each sync writes both columns from one read.
+ */
 export const resolveTurnaround = (row: TurnaroundRowFields): string =>
-  sanitiseTurnaroundText(row.turnaround_days_text) ||
-  sanitiseTurnaroundText(row.turnaround_raw) ||
-  TURNAROUND_NOT_STATED;
+  displayTurnaround(row.turnaround_days_text) ?? TURNAROUND_NOT_STATED;
 
 /**
  * The longest time a text states, in days: "4 hours" is under a day and "1-2
@@ -76,6 +74,8 @@ export const turnaroundInDays = (
   if (/\bh(?:ou)?rs?\b/i.test(text)) return longest / 24;
   if (/\bweeks?\b/i.test(text)) return longest * 7;
   if (/\bmonths?\b/i.test(text)) return longest * 30;
+  // Five working days are a week: "6 working days" is not before "7 days".
+  if (/\b(?:working|business) days?\b/i.test(text)) return (longest * 7) / 5;
   return longest;
 };
 
@@ -128,10 +128,16 @@ export const parseCollection = (collection: string): ParsedCollection => {
 const isPlainBlood = (value: string): boolean =>
   /^(whole\s+)?blood(\s+sample)?$/i.test(value);
 
-export const resolveCollection = (
-  row: CollectionRowFields,
-  providerId: string,
-): string => {
+/** What a card or table says when the row states no way to give a sample. */
+export const COLLECTION_NOT_STATED = "Not stated";
+
+/**
+ * How the sample is given, from the test's own row. A row that states nothing
+ * reads "Not stated": until 31/12/2026 a typed line per provider filled the
+ * gap ("Venous (clinic)" for Goodbody Clinic, where 29 of 67 listed tests are
+ * home kits), and "Varies" for a provider with no line.
+ */
+export const resolveCollection = (row: CollectionRowFields): string => {
   const method = stripCollectionFeeText(row.collection_method);
   if (method) return isPlainBlood(method) ? "Blood sample" : method;
   const sample = stripCollectionFeeText(row.sample_type);
@@ -139,38 +145,20 @@ export const resolveCollection = (
     if (isPlainBlood(sample)) return "Blood sample";
     return describeSampleType(sample).label ?? sample;
   }
-  return PROVIDER_COLLECTION_METHODS[providerId] || "Varies";
-};
-
-/**
- * Accreditation badges built from the row's real boolean flags. Returns null
- * when the row states none of them, so callers can decide their own fallback.
- */
-export const resolveAccreditationsFromRow = (
-  row: AccreditationRowFields,
-): string[] | null => {
-  const flags: string[] = [];
-  if (row.lab_ukas_accredited) flags.push("UKAS");
-  if (row.lab_cqc_regulated) flags.push("CQC");
-  if (row.lab_iso15189) flags.push("ISO 15189");
-  return flags.length > 0 ? flags : null;
+  return COLLECTION_NOT_STATED;
 };
 
 export interface BiomarkerCountRowFields {
+  /** The number the provider states. */
   biomarker_count?: number | null;
   biomarkers_list?: unknown;
+  /**
+   * The words the listing gives in place of the bare number: the provider's
+   * own (countWording), or the listing's for a list that names a panel
+   * (panel_label, which is panelWording below).
+   */
+  count_label?: string | null;
 }
-
-/**
- * The biomarker count to display. When the row carries a list, the count is
- * its length, so the badge can never disagree with the markers shown. The
- * stored number is only used for rows with no list at all.
- */
-export const displayBiomarkerCount = (row: BiomarkerCountRowFields): number => {
-  const list = row.biomarkers_list;
-  if (Array.isArray(list) && list.length > 0) return list.length;
-  return row.biomarker_count ?? 0;
-};
 
 /**
  * Turnaround text fit for display. Some provider feeds captured fragments such
@@ -183,7 +171,7 @@ export const displayTurnaround = (
   const cleaned = sanitiseTurnaroundText(value);
   if (!cleaned) return null;
   if (/\d/.test(cleaned)) return cleaned;
-  if (/\b(same|next)\s+day\b/i.test(cleaned)) return cleaned;
+  if (/\b(same|next)[\s-]+day\b/i.test(cleaned)) return cleaned;
   return null;
 };
 
@@ -191,16 +179,25 @@ export const displayTurnaround = (
  * True when a biomarker list entry names a whole panel (for example "Full
  * Blood Count (FBC) + Differential" or "Liver Profile") rather than a single
  * marker. Such entries must not be counted as one biomarker.
+ *
+ * The listing applies the same rule in the database (private.is_panel_entry),
+ * so a card can say it before the names load. Both answer the cases in
+ * __tests__/fixtures/panel-wording.json: change the two together.
  */
 export const isPanelEntry = (name: string): boolean => {
   const n = name.trim();
   if (!n) return false;
   if (/\b(full blood count|complete blood count|fbc)\b/i.test(n)) return true;
+  // An entry that counts what is inside it: "20 Individual Allergens", "22
+  // other high-risk HPV types", "Allergen macroarray panel — 300 components".
+  if (/^\d+\s+(?:[\w-]+\s+){0,4}(?:allergens|types)$/i.test(n)) return true;
+  if (/\bpanel\b.*\b\d+ components\b/i.test(n)) return true;
   // The entry itself must be a panel name ("Liver Profile", "UK allergy
   // panel"), not a longer phrase that merely contains the word, so reject
   // clauses joined by separators or connecting words.
   const core = n.replace(/\s*\([^)]*\)\s*$/, "");
-  if (!/\b(profile|panel)$/i.test(core)) return false;
+  // Some panels are numbered: "Allergy profile 4".
+  if (!/\b(profile|panel)(?:\s+\d+)?$/i.test(core)) return false;
   if (
     /[+,;:/]|\s[-–—]\s|\b(and|with|of|for|from|in|including|via)\b/i.test(core)
   )
@@ -223,33 +220,76 @@ const listEntries = (list: unknown): string[] => {
 };
 
 /**
- * Biomarker count and display label. When any listed entry is a panel the
- * provider has not itemised, the count is null and the label is the
+ * The words for a list that names a panel nobody has itemised, or null. A
+ * number above the entries counts what is inside the panels, so such a test
+ * keeps its number. The listing gives the same words as panel_label
+ * (private.listed_panel_label), for the surfaces that hold no list.
+ */
+export const panelWording = (
+  row: Pick<BiomarkerCountRowFields, "biomarker_count" | "biomarkers_list">,
+): string | null => {
+  const entries = listEntries(row.biomarkers_list);
+  const panels = entries.filter(isPanelEntry).length;
+  if (panels === 0 || (row.biomarker_count ?? 0) > entries.length) return null;
+  if (entries.length <= 3) return entries.join(" + ");
+  return `${entries.length} tests listed, including ${panels} ${panels === 1 ? "panel" : "panels"}`;
+};
+
+/** The listing's sentence for such a list, whatever numbers it holds. */
+export const LISTED_WORDS = /^\d+ tests listed, including \d+ panels?$/;
+
+/**
+ * The one set of words for a test whose list names a panel, or null for every
+ * other test. Names in a row are given in the listing's order, so a surface
+ * that has read them says the same as one that has not. A counted sentence is
+ * worked out from the names when they are held.
+ */
+export const panelText = (row: BiomarkerCountRowFields): string | null => {
+  const words = row.count_label;
+  if (words && statesACount(words)) return null;
+  const own = panelWording(row);
+  return own && (!words || listEntries(row.biomarkers_list).length > 3)
+    ? own
+    : words || null;
+};
+
+/**
+ * Biomarker count and display label. The count is the number the provider
+ * states, in its own words where it has some ("Up to 150 biomarkers", "200
+ * foods and drinks"), and never the length of the list we hold: a page can
+ * count more than it names. Names without a stated number are called names
+ * ("3 biomarkers named") and give no count. When any listed entry is a panel
+ * the provider has not itemised, the count is null and the label is the
  * provider's own entries, so a panel never shows as a bare number.
  */
 export const describeBiomarkers = (
   row: BiomarkerCountRowFields,
 ): { count: number | null; label: string } => {
   const entries = listEntries(row.biomarkers_list);
-  const panels = entries.filter(isPanelEntry).length;
-  if (panels > 0) {
-    if (entries.length <= 3) {
-      return { count: null, label: entries.join(" + ") };
-    }
-    return {
-      count: null,
-      label: `${entries.length} tests listed, including ${panels} ${panels === 1 ? "panel" : "panels"}`,
-    };
-  }
-  const count =
-    entries.length > 0
-      ? entries.length
-      : row.biomarker_count != null && row.biomarker_count > 0
-        ? row.biomarker_count
-        : null;
-  if (count === null) return { count: null, label: "Not stated by provider" };
+  const stated =
+    row.biomarker_count != null && row.biomarker_count > 0
+      ? // The syncs never store a number below the names they store.
+        Math.max(row.biomarker_count, entries.length)
+      : null;
+  const panel = panelText(row);
+  if (panel) return { count: null, label: panel };
+  if (row.count_label) return { count: stated, label: row.count_label };
+  if (stated !== null)
+    return { count: stated, label: countLabel(stated, "biomarker") };
   return {
-    count,
-    label: `${count} ${count === 1 ? "biomarker" : "biomarkers"}`,
+    count: null,
+    label:
+      entries.length > 0
+        ? `${countLabel(entries.length, "biomarker")} named`
+        : "Not stated by provider",
   };
 };
+
+/**
+ * The number of biomarkers the test's own page states, for its text and its
+ * structured data: the provider's number, never below the names listed. Null
+ * when nothing is stated, or when an entry is a panel nobody has itemised.
+ */
+export const statedBiomarkerCount = (
+  row: BiomarkerCountRowFields,
+): number | null => describeBiomarkers(row).count;

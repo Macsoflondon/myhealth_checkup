@@ -28,8 +28,12 @@ export class EdgeFunctionError extends Error {
 export async function edgeInvoke<T = unknown>(
   name: string,
   body?: Record<string, unknown>,
+  options: { timeoutMs?: number } = {},
 ): Promise<T> {
-  const { data, error } = await supabase.functions.invoke<T>(name, { body });
+  const { data, error } = await supabase.functions.invoke<T>(name, {
+    body,
+    ...(options.timeoutMs ? { timeout: options.timeoutMs } : {}),
+  });
   if (!error) return data as T;
 
   let message = error.message || `Edge function ${name} failed`;
@@ -55,6 +59,12 @@ export async function edgeInvoke<T = unknown>(
     }
   } else if (error instanceof FunctionsRelayError) {
     message = `Relay error: ${error.message}`;
+  } else if (
+    options.timeoutMs &&
+    error instanceof FunctionsFetchError &&
+    (error.context as { name?: unknown } | null)?.name === "AbortError"
+  ) {
+    message = `No answer came within ${Math.round(options.timeoutMs / 1000)} seconds. It may still be running, so look for its result before you start it again.`;
   } else if (error instanceof FunctionsFetchError) {
     message = `Network error reaching ${name}: ${error.message}`;
   }

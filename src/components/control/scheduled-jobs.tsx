@@ -68,8 +68,8 @@ export function ScheduledJobs({
             )}
             {health.error && (
               <p role="alert" className="text-sm text-rose-700">
-                The health checks could not be read, so this shows only whether
-                each job started. {errorText(health.error)}
+                The health checks could not be read, so this shows only how each
+                job ran in the database. {errorText(health.error)}
               </p>
             )}
             <DataTable
@@ -80,7 +80,11 @@ export function ScheduledJobs({
                 { key: "schedule", label: "Schedule (UTC)" },
                 { key: "last", label: "Last run" },
                 { key: "runs", label: "Runs, 24 h", align: "right" },
-                { key: "failed", label: "Not started, 24 h", align: "right" },
+                {
+                  key: "failed",
+                  label: "Database failures, 24 h",
+                  align: "right",
+                },
                 { key: "time", label: "Average SQL time", align: "right" },
               ]}
               rows={rows.map(({ job, status }) => ({

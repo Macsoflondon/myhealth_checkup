@@ -1,15 +1,16 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { Brain, Sparkles, ChevronLeft, RotateCcw } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { DATABASE_REGION } from "@/lib/function-region";
 import { toast } from "sonner";
 import {
   RecommendationResults,
   type AIAnalysisResult,
 } from "@/components/ai/RecommendationEngine";
-import { AiNotice } from "@/components/ai/ai-notice";
-import { AiConsent, useAiConsent } from "@/components/ai/ai-consent";
+import { AiConsentBox, AiConsentReason } from "@/components/ai/ai-consent-box";
+import { useAiConsent, type AiConsentState } from "@/hooks/use-ai-consent";
+import { AiConsentRequiredError } from "@/lib/ai/ai-consent";
+import { invokeAiTool } from "@/lib/ai/invoke-ai-tool";
 import { trackFunnelEvent } from "@/lib/funnelTracking";
 import { type QuizNodeId } from "@/lib/quiz/quiz-node-ids";
 
@@ -1558,8 +1559,7 @@ const ContactFallback = ({ onRestart }: { onRestart: () => void }) => (
       To make sure we direct you to the correct test
     </h3>
     <p className="text-[#081129]/60 text-sm max-w-md mx-auto">
-      We recommend contacting our customer care team — we're always happy to
-      help.
+      Email our support team and tell us what you are looking for.
     </p>
     <div className="pt-4">
       <a
@@ -1596,7 +1596,7 @@ const CONTEXT_PROMPTS = [
 ] as const;
 
 interface AdditionalContextProps {
-  consent: ReturnType<typeof useAiConsent>["field"];
+  consent: AiConsentState;
   userContext: string;
   onContextChange: (value: string) => void;
   onSubmit: () => void;
@@ -1676,20 +1676,16 @@ const AdditionalContextStep = ({
             : ""}
         </span>
       </div>
-      <AiNotice id="specific-concerns-notice" />
+      <AiConsentBox consent={consent} id="specific-concerns-notice" />
+      <AiConsentReason consent={consent} />
     </div>
-
-    <AiConsent
-      what="my quiz answers and what I type"
-      why="to suggest tests"
-      {...consent}
-    />
 
     <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
       <button
         type="button"
         onClick={onSubmit}
-        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-[#22c0d4] to-[#0a2540] hover:from-[#1aa8bb] hover:to-[#081129] text-white font-semibold text-sm px-8 py-3.5 rounded-full transition-all shadow-lg hover:shadow-xl active:scale-95"
+        {...consent.sendProps}
+        className="aria-disabled:opacity-60 w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#081129] hover:bg-[#0a2540] text-white font-semibold text-sm px-8 py-3.5 rounded-full transition-all shadow-lg hover:shadow-xl active:scale-95"
         style={{ fontFamily: "'Montserrat', sans-serif" }}
       >
         <Brain className="w-4 h-4" />
@@ -1710,6 +1706,7 @@ const AdditionalContextStep = ({
 // ─── Main Quiz Component ────────────────────────────────────────────────────────
 
 export const TestFinderQuiz = () => {
+  const consent = useAiConsent("anthropic");
   const [currentNodeId, setCurrentNodeId] = useState("gender");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [direction, setDirection] = useState(1);
@@ -1719,7 +1716,6 @@ export const TestFinderQuiz = () => {
   const [userContext, setUserContext] = useState("");
   const [pendingPathLabels, setPendingPathLabels] = useState<string[]>([]);
   const [pendingGender, setPendingGender] = useState<string | null>(null);
-  const aiConsent = useAiConsent();
 
   const currentNode = DECISION_TREE[currentNodeId as QuizNodeId];
   const stepCount = history.length + 1;
@@ -1760,7 +1756,7 @@ export const TestFinderQuiz = () => {
     ).slice(0, MAX_QUERY_LENGTH);
 
     try {
-      const { data, error } = await supabase.functions.invoke(
+      const { data, error } = await invokeAiTool<AIAnalysisResult>(
         "ai-human-context",
         {
           body: {
@@ -1774,10 +1770,14 @@ export const TestFinderQuiz = () => {
       );
 
       if (error) throw error;
-      setAiResult(data as AIAnalysisResult);
+      setAiResult(data);
       void trackFunnelEvent("quiz_complete", { quiz_node_id: currentNodeId });
-    } catch {
-      toast.error("Unable to generate recommendations. Please try again.");
+    } catch (error) {
+      toast.error(
+        error instanceof AiConsentRequiredError
+          ? error.message
+          : "Unable to generate recommendations. Please try again.",
+      );
       setIsAnalysing(false);
       // Return to the context step so the user can retry without redoing the quiz.
       setShowContextStep(true);
@@ -1820,7 +1820,7 @@ export const TestFinderQuiz = () => {
   };
 
   const handleContextSubmit = () => {
-    if (!aiConsent.granted()) return;
+    if (!consent.maySend()) return;
     setShowContextStep(false);
     submitToAI(pendingPathLabels, pendingGender, userContext);
   };
@@ -1862,7 +1862,7 @@ export const TestFinderQuiz = () => {
   if (showContextStep) {
     return (
       <AdditionalContextStep
-        consent={aiConsent.field}
+        consent={consent}
         userContext={userContext}
         onContextChange={setUserContext}
         onSubmit={handleContextSubmit}

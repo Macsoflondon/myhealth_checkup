@@ -45,6 +45,61 @@ run supabase/migrations/20261228064245_d2dc3990-1c99-4689-a4d5-5be818691c22.sql
 run supabase/migrations/20261228103300_price_sync_one_feed_page_list.sql
 # 30/12/2026: a cycle that was cut off or is still running is not Synced.
 run supabase/migrations/20261230110000_price_sync_cycle_status.sql
+# 31/12/2026: one queue request at a time, kept answers, one run of each part in the last sync.
+run "$(ls supabase/migrations/*_price_sync_queue_and_status.sql)"
+run "$(ls supabase/migrations/*_price_sync_queue_and_status.sql)"
+
+# Two admins press Sync now in the same moment. The first call holds its
+# transaction open for a second, as a slow feed fetch would.
+admin="select set_config('test.uid', '00000000-0000-4000-8000-000000000001', false), set_config('test.admin', 'on', false), set_config('request.jwt.claims', '{\"aal\":\"aal2\"}', false);"
+request="select public.admin_request_price_sync('randox');"
+psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "${admin} begin; ${request} select pg_sleep(1.5); commit;" >/dev/null &
+first=$!
+sleep 0.5
+psql -d "${DB}" -q -v ON_ERROR_STOP=1 -c "${admin} ${request}" >/dev/null
+wait "${first}"
+queued=$(psql -d "${DB}" -qAt -c "select count(*) from public.mhc_manual_runs where provider_id = 'randox'")
+if [ "${queued}" != 1 ]; then
+  echo "FAIL: two requests in the same moment queued Randox ${queued} times"
+  exit 1
+fi
+echo "ok: two requests in the same moment queue one sync"
+psql -d "${DB}" -q -c "truncate public.mhc_manual_runs, net.requests" >/dev/null
+
 PGOPTIONS="-c client_min_messages=notice" \
   psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
+# 31/12/2026: each request leaves its change log row in its own transaction.
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/price-sync-record.test.sql" 2>&1 \
+  | grep -E "ok:|FAIL|ERROR|ALL PASSED"
+
+# 31/12/2026: what the delisting job may hide, what stays excluded, and the
+# count beside a cleaned biomarker list. The stand-in table needs more columns.
+PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+alter table public.provider_tests
+  add column test_name text, add column url text, add column price numeric,
+  add column data_status text, add column updated_at timestamptz,
+  add column scraped_at timestamptz, add column last_validated_at timestamptz,
+  add column biomarkers_list jsonb, add column biomarker_count integer;
+create table public.product_change_log (
+  id bigint generated always as identity primary key, provider_test_id text, provider_id text,
+  change_type text, old_value jsonb, new_value jsonb, changed_by text, created_at timestamptz default now()
+);
+create table public.known_scrape_junk_labels (label text primary key);
+insert into public.known_scrape_junk_labels values ('Add to basket');
+SQL
+run supabase/migrations/20261026124821_provider_test_exclusions.sql
+for name in delisting_needs_a_whole_cycle excluded_products_known_by_name \
+  junk_labels_leave_the_advertised_count; do
+  run "$(ls supabase/migrations/*_"${name}".sql)"
+  run "$(ls supabase/migrations/*_"${name}".sql)"
+done
+PGOPTIONS="-c client_min_messages=warning" psql -d "${DB}" -q -v ON_ERROR_STOP=1 >/dev/null <<'SQL'
+create trigger trg_strip_biomarker_junk before insert or update of biomarkers_list on public.provider_tests
+  for each row execute function public.strip_biomarker_junk();
+SQL
+PGOPTIONS="-c client_min_messages=notice" \
+  psql -d "${DB}" -q -v ON_ERROR_STOP=1 -f "${HERE}/delisting.test.sql" 2>&1 \
   | grep -E "ok:|FAIL|ERROR|ALL PASSED"

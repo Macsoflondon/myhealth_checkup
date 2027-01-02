@@ -12,10 +12,13 @@ import {
   type ClaudeTurn,
   type OpenClaudeTurn,
 } from "../../../supabase/functions/_shared/claude-stream";
-import { removeIdentifiers } from "../../../supabase/functions/_shared/health-text";
+import {
+  removeIdentifiers,
+  ruleCounts,
+} from "../../../supabase/functions/_shared/health-text";
 import { ASSISTANT_INSTRUCTIONS, ASSISTANT_MODEL } from "./assistant-prompt";
 import {
-  addAmounts,
+  addSaidAmounts,
   addFacts,
   noFacts,
   replyGuard,
@@ -57,6 +60,10 @@ async function within(
   }
 }
 
+/** What Claude is told when it searches in a chat about a child. */
+export const NOT_FOR_A_CHILD =
+  "No search was made. The tests listed are for adults, and this conversation is about someone under 18. Name no test, price or provider. Say that a GP is the right first step. If the visitor now asks about an adult, say that they can start a new conversation for that.";
+
 const textOf = ({ parts }: UIMessage) =>
   parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
 
@@ -76,6 +83,8 @@ const isRecent = ({ metadata }: UIMessage): boolean =>
 export interface Conversation {
   messages: ClaudeMessage[];
   facts: ReplyFacts;
+  /** The chat is about someone under 18, so no test may be shown. */
+  noTests: boolean;
 }
 
 /**
@@ -84,7 +93,10 @@ export interface Conversation {
  * Prices and pages in an earlier reply were checked when it was written, so a
  * recent one can be repeated. An older price has to be searched for again.
  */
-export function toConversation(messages: readonly UIMessage[]): Conversation {
+export function toConversation(
+  messages: readonly UIMessage[],
+  noTests = false,
+): Conversation {
   const facts = noFacts();
   const out: ClaudeMessage[] = [];
   for (const message of messages) {
@@ -92,11 +104,11 @@ export function toConversation(messages: readonly UIMessage[]): Conversation {
     const mine = message.role === "assistant";
     const content = mine ? words.trim() : removeIdentifiers(words).text;
     if (!content || (mine && out.length === 0)) continue;
-    if (!mine) addAmounts(facts, content);
+    if (!mine) addSaidAmounts(facts, content);
     else if (isRecent(message)) addFacts(facts, content);
     out.push({ role: mine ? "assistant" : "user", content });
   }
-  return { messages: out, facts };
+  return { messages: out, facts, noTests };
 }
 
 export interface ReplyDeps {
@@ -157,7 +169,7 @@ export async function startReply(
 
 async function* writeReply(
   first: OpenClaudeTurn,
-  { messages: history, facts }: Conversation,
+  { messages: history, facts, noTests }: Conversation,
   deps: ReplyDeps,
   open: (
     messages: readonly ClaudeMessage[],
@@ -167,7 +179,7 @@ async function* writeReply(
   startedAt: number,
 ): AsyncGenerator<UIMessageChunk, void, void> {
   const messages = [...history];
-  const guard = replyGuard(facts);
+  const guard = replyGuard(facts, { noTests });
   const usage: ClaudeUsage = { inputTokens: 0, outputTokens: 0 };
   let result: ClaudeResult<ClaudeTurn> | null = null;
   /** False while the visitor can still leave before the reply is complete. */
@@ -231,6 +243,11 @@ async function* writeReply(
             return Promise.resolve({ error: "There is no such tool." });
           if (index >= SEARCHES_AT_ONCE)
             return Promise.resolve({ error: "Too many searches at once." });
+          if (noTests) {
+            // The closing note says why, and how to ask for an adult.
+            guard.leftOut.tests = true;
+            return Promise.resolve({ error: NOT_FOR_A_CHILD });
+          }
           searches++;
           return within(deps.search(input), SEARCH_WITHIN_MS);
         }),
@@ -296,7 +313,13 @@ async function* writeReply(
       {
         searches,
         left_out_price: guard.leftOut.price,
+        left_out_time: guard.leftOut.time,
+        left_out_checker: guard.leftOut.checker,
+        left_out_other: guard.leftOut.other,
         left_out_advice: guard.leftOut.advice,
+        left_out_tests: guard.leftOut.tests,
+        // Which rule left words out, and how often. Never the words.
+        ...ruleCounts(guard.rules),
       },
     );
   }

@@ -52,7 +52,11 @@ for (const [name, caller, token, expected] of cases)
         const body = await response.json();
         assertEquals(response.status, expected, JSON.stringify(body));
         if (expected !== ALLOWED) assertEquals(work, []);
-        else assertEquals(body.error, "FIRECRAWL_API_KEY missing");
+        else
+          assertEquals(
+            body.error,
+            "The key for Firecrawl, the service that opens the pages, is not set in the edge function secrets.",
+          );
       },
       { FIRECRAWL_API_KEY: null },
     ),

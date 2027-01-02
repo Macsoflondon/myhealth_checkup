@@ -1,162 +1,308 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import {
+  argumentsInTypes,
+  columnsInTypes,
+  compareColumns,
+  parseLiveColumns,
+} from "../../../../scripts/lib/schema-types.mjs";
+import {
+  constantsIn,
+  databaseUses,
+  filteredColumns,
+  selectedColumns,
+} from "./helpers/database-uses";
+import { awaitedColumns } from "./helpers/awaiting-approval";
 
 /**
- * A query that orders or filters by a column the table does not have answers
- * an error, and the page shows an empty list. That is how saved providers
- * stopped loading: production lost saved_providers.created_at outside a
- * migration and the site went on ordering by it (fixed 29/12/2026, migration
- * 20261229160400).
+ * A query that names a column the table does not have answers an error, and
+ * the page shows an empty list. That is how saved providers stopped loading:
+ * production lost saved_providers.created_at outside a migration and the site
+ * went on ordering by it (fixed 29/12/2026, migration 20261229160400).
  *
- * This guard reads every `.from("table")` chain in src/ and checks each
- * ordered or filtered column against the generated database types. The types
- * are regenerated from the live database, so a column that disappears there
- * fails this test before a visitor meets the empty list.
+ * This guard reads every query in src/ and supabase/functions and checks each
+ * column it selects, filters by, orders by or writes, each function argument,
+ * storage bucket and edge function, against the generated database types and
+ * the repository. Until 31/12/2026 it read ordered and filtered columns in
+ * src/ only, up to the end of the first statement.
+ *
+ * It trusts the types. scripts/check-types-match-live.mjs compares those with
+ * the live database each day and after each merge.
  */
-const ROOT = join(process.cwd(), "src");
-const TYPES = join(ROOT, "integrations/supabase/types.ts");
+const TYPES = "src/integrations/supabase/types.ts";
 
-/**
- * Tables a migration in this repository creates and the generated types do
- * not list yet. Remove a name once the types hold the table.
- */
-const NOT_IN_TYPES_YET = new Set([
-  // Migration 20261229160200_provider_price_changes.sql.
-  "provider_price_changes",
-]);
+/** Written into the bundle by Lovable's tool from src/lib/mcp, read there. */
+const GENERATED = new Set(["supabase/functions/mcp/index.ts"]);
 
-const METHODS = [
-  "order",
-  "eq",
-  "neq",
-  "gt",
-  "gte",
-  "lt",
-  "lte",
-  "in",
-  "is",
-  "like",
-  "ilike",
-  "contains",
-  "overlaps",
-];
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) {
-      return name === "__tests__" ? [] : sourceFiles(path);
-    }
-    if (path === TYPES) return [];
-    return /\.(ts|tsx)$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name)
+const walk = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name).replaceAll("\\", "/");
+    if (entry.isDirectory())
+      return /^(__tests__|_vendor|fixtures|testing|node_modules)$/.test(
+        entry.name,
+      )
+        ? []
+        : walk(path);
+    return /\.tsx?$/.test(path) &&
+      !/\.(test|spec)\.tsx?$/.test(path) &&
+      path !== TYPES &&
+      !GENERATED.has(path)
       ? [path]
       : [];
   });
-}
 
-/** Table or view name to the columns of its Row type. */
-function columnsByTable(types: string): Map<string, Set<string>> {
-  const tables = new Map<string, Set<string>>();
-  const block = /\n {6}([a-z_0-9]+): \{\n {8}Row: \{\n([\s\S]*?)\n {8}\}/g;
-  for (const match of types.matchAll(block)) {
-    const columns = tables.get(match[1]) ?? new Set<string>();
-    for (const line of match[2].matchAll(/^\s+([A-Za-z_0-9]+)\??:/gm)) {
-      columns.add(line[1]);
-    }
-    tables.set(match[1], columns);
+const sources = [...walk("src"), ...walk("supabase/functions")].map(
+  (file) => [file, readFileSync(file, "utf8")] as const,
+);
+
+/** Column lists one file exports and another reads. */
+const shared = new Map<string, string>();
+const unclear = new Set<string>();
+for (const [file, source] of sources)
+  for (const [name, text] of constantsIn(file, source)) {
+    if (!/^[A-Z][A-Z0-9_]+$/.test(name)) continue;
+    if (shared.has(name) && shared.get(name) !== text) unclear.add(name);
+    shared.set(name, text);
   }
-  return tables;
-}
+for (const name of unclear) shared.delete(name);
 
-interface Use {
-  file: string;
-  table: string;
-  method: string;
-  column: string;
-}
+const types = readFileSync(TYPES, "utf8");
+const tables = columnsInTypes(types);
+const functions = argumentsInTypes(types);
+const uses = sources.map(
+  ([file, source]) => [file, databaseUses(file, source, shared)] as const,
+);
 
-/** Every ordered or filtered column, with the table its chain reads. */
-function columnUses(file: string, source: string): Use[] {
-  const uses: Use[] = [];
-  const call = new RegExp(
-    `\\.(${METHODS.join("|")})\\(\\s*["']([A-Za-z_0-9]+)["']\\s*(,\\s*\\{[^}]*\\})?`,
-    "g",
-  );
-  for (const from of source.matchAll(/\.from\(\s*["']([a-z_0-9]+)["']\s*\)/g)) {
-    const rest = source.slice((from.index ?? 0) + from[0].length);
-    // The chain ends at the next query, the end of the statement or a blank
-    // line, whichever comes first.
-    const ends = [/\.from\(/, /;\s*\n/, /\n\s*\n/]
-      .map((pattern) => rest.search(pattern))
-      .filter((at) => at >= 0);
-    const chain = rest.slice(0, ends.length ? Math.min(...ends) : rest.length);
-    for (const use of chain.matchAll(call)) {
-      // A column of a joined table is named through these options.
-      if (/referencedTable|foreignTable/.test(use[3] ?? "")) continue;
-      uses.push({ file, table: from[1], method: use[1], column: use[2] });
-    }
-  }
-  return uses;
-}
-
-describe("columns the site orders and filters by", () => {
-  const tables = columnsByTable(readFileSync(TYPES, "utf8"));
-  const uses = sourceFiles(ROOT).flatMap((path) =>
-    columnUses(relative(ROOT, path), readFileSync(path, "utf8")),
-  );
-
-  it("reads the generated types and finds the queries", () => {
-    expect(tables.size).toBeGreaterThan(100);
-    expect(tables.get("saved_providers")?.has("provider_id")).toBe(true);
-    expect(uses.length).toBeGreaterThan(300);
-  });
-
-  it("every ordered or filtered column exists on its table", () => {
-    const missing = uses
-      .filter((use) => tables.has(use.table))
-      .filter((use) => !tables.get(use.table)?.has(use.column))
+const missingColumns = (read: typeof uses) =>
+  read.flatMap(([file, { columns }]) =>
+    columns
+      .filter(({ table, column }) => tables.get(table)?.has(column) === false)
+      // A column of a draft the owner has not applied yet.
+      .filter(({ table, column }) => !awaitedColumns.has(`${table}.${column}`))
       .map(
-        (use) =>
-          `${use.file}: .${use.method}("${use.column}") on ${use.table}, which has no such column`,
-      );
-    expect([...new Set(missing)]).toEqual([]);
+        ({ line, table, method, column }) =>
+          `${file}:${line} ${method} ${table}.${column}`,
+      ),
+  );
+
+describe("columns the code names", () => {
+  const named = (folder: string, method?: string) =>
+    uses
+      .filter(([file]) => file.startsWith(folder))
+      .flatMap(([, { columns }]) => columns)
+      .filter((use) => !method || use.method === method).length;
+
+  it("reads the types and finds the queries, on both sides", () => {
+    expect(tables.size).toBeGreaterThan(150);
+    expect(functions.size).toBeGreaterThan(80);
+    // Floors, not counts: a method the reader no longer finds would give 0.
+    // A query fewer in the site is no fault.
+    for (const [method, least] of [
+      ["select", 1000],
+      ["eq", 100],
+      ["not", 15],
+      ["or", 20],
+    ] as const)
+      expect(named("src/", method), method).toBeGreaterThan(least);
+    expect(named("supabase/functions/")).toBeGreaterThan(800);
+    expect(named("supabase/functions/", "insert")).toBeGreaterThan(50);
   });
 
-  it("every table read this way is in the generated types", () => {
-    const unknown = new Set(
-      uses
-        .map((use) => use.table)
-        .filter((table) => !tables.has(table) && !NOT_IN_TYPES_YET.has(table)),
-    );
-    expect([...unknown]).toEqual([]);
+  it("every one exists on its table", () => {
+    expect(missingColumns(uses)).toEqual([]);
+  });
+
+  // A visitor may not read every column of provider_tests, so a request for
+  // all of them is refused. public-score-columns.test.ts reads the star where
+  // it is written in the query. This reads it through a named list as well.
+  it("no page asks for every column of provider_tests, by a constant either", () => {
+    const asks = (file: string, source: string) =>
+      databaseUses(file, source, shared).stars.filter(
+        ({ table }) => table === "provider_tests",
+      );
+    expect(
+      asks(
+        "src/x.ts",
+        'const CARD = "id, *"; supabase.from("provider_tests").select(CARD);',
+      ),
+    ).toHaveLength(1);
+    expect(
+      sources
+        .filter(([file]) => file.startsWith("src/"))
+        .flatMap(([file, source]) =>
+          asks(file, source).map(({ line }) => `${file}:${line}`),
+        ),
+    ).toEqual([]);
   });
 
   it("saved providers are ordered by a column the table has", () => {
     expect(
-      uses.some(
-        (use) =>
-          use.table === "saved_providers" &&
-          use.method === "order" &&
-          use.column === "created_at",
+      uses.some(([, { columns }]) =>
+        columns.some(
+          ({ table, method, column }) =>
+            table === "saved_providers" &&
+            method === "order" &&
+            column === "created_at",
+        ),
       ),
     ).toBe(true);
     expect(tables.get("saved_providers")?.has("created_at")).toBe(true);
   });
 
-  it("finds a column that is not there", () => {
-    const found = columnUses(
-      "example.ts",
-      'supabase.from("saved_providers").select("*").order("saved_on", { ascending: false });',
+  it("every argument belongs to its database function", () => {
+    const wrong = uses.flatMap(([file, { args }]) =>
+      args
+        .filter(({ fn, arg }) => functions.get(fn)?.has(arg) === false)
+        .map(({ line, fn, arg }) => `${file}:${line} ${fn}(${arg})`),
     );
-    expect(found).toEqual([
-      {
-        file: "example.ts",
-        table: "saved_providers",
-        method: "order",
-        column: "saved_on",
-      },
+    expect(wrong).toEqual([]);
+  });
+
+  it("every storage bucket is one a migration makes", () => {
+    const migrations = walkSql()
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
+    const buckets = new Set(
+      uses.flatMap(([, { buckets: found }]) => found.map(({ name }) => name)),
+    );
+    expect(buckets.size).toBeGreaterThan(0);
+    expect(
+      [...buckets].filter((name) => !migrations.includes(`'${name}'`)),
+    ).toEqual([]);
+  });
+
+  it("every edge function the site calls has a folder", () => {
+    const invoked = new Set(
+      uses.flatMap(([, { invokes }]) => invokes.map(({ name }) => name)),
+    );
+    expect(invoked.size).toBeGreaterThan(5);
+    expect(
+      [...invoked].filter(
+        (name) => !existsSync(`supabase/functions/${name}/index.ts`),
+      ),
+    ).toEqual([]);
+  });
+});
+
+function walkSql(): string[] {
+  return readdirSync("supabase/migrations")
+    .filter((name) => name.endsWith(".sql"))
+    .map((name) => `supabase/migrations/${name}`);
+}
+
+describe("what the guard can see", () => {
+  const read = (source: string) =>
+    missingColumns([["example.ts", databaseUses("example.ts", source)]]);
+
+  it.each([
+    ["order", '.select("id").order("saved_on")'],
+    ["select", '.select("id, provider_id, saved_on")'],
+    ["not", '.select("*").not("saved_on", "is", null)'],
+    ["or", ".select().or(`saved_on.gt.${day},and(id.eq.1,user_id.is.null)`)"],
+    ["insert", '.insert({ provider_id: "x", saved_on: day })'],
+    ["update", ".update({ saved_on: null }).eq('id', 1)"],
+  ])("a missing column in %s", (method, chain) => {
+    expect(read(`await supabase.from("saved_providers")${chain};`)).toEqual([
+      `example.ts:1 ${method} saved_providers.saved_on`,
     ]);
-    expect(tables.get("saved_providers")?.has("saved_on")).toBe(false);
+  });
+
+  it("a filter added to the query in a later statement", () => {
+    expect(
+      read(`async function load() {
+        let query = supabase.from("saved_providers").select("id");
+        if (day) query = query.eq("saved_on", day);
+        return await query;
+      }`),
+    ).toEqual(["example.ts:3 eq saved_providers.saved_on"]);
+  });
+
+  it("a column list kept in a constant, and one inside a joined table", () => {
+    expect(
+      read(`const COLUMNS = "id, " + "saved_on";
+        supabase.from("saved_providers").select(COLUMNS);
+        supabase.from("saved_comparisons").select("id, saved_providers(id, nope)");`),
+    ).toEqual([
+      "example.ts:2 select saved_providers.saved_on",
+      "example.ts:3 select saved_providers.nope",
+    ]);
+  });
+
+  it("names, casts, paths and counts in a select list", () => {
+    expect(
+      selectedColumns("t", "a, b:c, d::text, e->>f, g:h(i), count, *"),
+    ).toEqual([
+      { table: "t", column: "a" },
+      { table: "t", column: "c" },
+      { table: "t", column: "d" },
+      { table: "t", column: "e" },
+      { table: "h", column: "i" },
+    ]);
+    expect(filteredColumns('a.eq.1,and(b.not.is.null,c.in.("x,d.y"))')).toEqual(
+      ["a", "b", "c"],
+    );
+  });
+
+  it("leaves a bucket and another schema out", () => {
+    const { columns, buckets } = databaseUses(
+      "example.ts",
+      `supabase.storage.from("test-results").update({ a: 1 });
+       supabase.schema("private").from("saved_providers").select("nope");`,
+    );
+    expect(columns).toEqual([]);
+    expect(buckets.map(({ name }) => name)).toEqual(["test-results"]);
+  });
+});
+
+describe("the types beside the live database", () => {
+  const live = () =>
+    new Map([...tables].map(([name, columns]) => [name, new Set(columns)]));
+
+  it("agree when nothing differs", () => {
+    expect(compareColumns(tables, live())).toEqual([]);
+  });
+
+  it("name a column lost outside a migration, and one never typed", () => {
+    const database = live();
+    database.get("saved_providers")!.delete("created_at");
+    database.get("saved_providers")!.add("typed_nowhere");
+    database.delete("saved_comparisons");
+    expect(compareColumns(tables, database)).toEqual([
+      "saved_comparisons: in the types, not in the database",
+      "saved_providers.created_at: in the types, not in the database",
+      "saved_providers.typed_nowhere: in the database, not in the types",
+    ]);
+  });
+
+  it("reads what psql prints", () => {
+    expect(parseLiveColumns("a\tid\tf\na\tname\tf\n\nb_2029\tid\tt\n")).toEqual(
+      {
+        live: new Map([
+          ["a", new Set(["id", "name"])],
+          ["b_2029", new Set(["id"])],
+        ]),
+        partitions: new Set(["b_2029"]),
+      },
+    );
+  });
+
+  it("compares the yearly partitions the types name, and lets the database add one", () => {
+    // The types name 16 of them. A query that leaves partitions out made the
+    // daily check fail with 16 differences that were none.
+    expect(tables.has("user_events_2026")).toBe(true);
+    expect(
+      readFileSync("scripts/check-types-match-live.mjs", "utf8"),
+    ).not.toMatch(/not c\.relispartition/);
+    const database = live();
+    database.set("user_events_2029", new Set(["id"]));
+    expect(
+      compareColumns(tables, database, new Set(["user_events_2029"])),
+    ).toEqual([]);
+    expect(compareColumns(tables, database)).toHaveLength(1);
+    database.delete("user_events_2026");
+    expect(
+      compareColumns(tables, database, new Set(["user_events_2029"])),
+    ).toEqual(["user_events_2026: in the types, not in the database"]);
   });
 });

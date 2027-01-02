@@ -49,7 +49,7 @@ export function mappedCategoryTestsQueryOptions(
     enabled: !!slug,
     queryFn: (): Promise<CategoryTestItem[]> =>
       publicCatalogueRead(
-        JSON.stringify(["mapped-routes", slug, badgeColor]),
+        JSON.stringify(["mapped-routes-2", slug, badgeColor]),
         async () => {
           if (!slug) return [];
           const idsBySlug = await fetchMappedTestIds([slug]);
@@ -82,8 +82,6 @@ export function mappedCategoryTestsQueryOptions(
           const enriched = rows.map((row) => ({
             ...row,
             is_addon: row.is_addon || evidence[row.id]?.isAddon || false,
-            biomarker_count:
-              evidence[row.id]?.biomarkerCount ?? row.biomarker_count,
           }));
           return mergeActiveRows(
             enriched,

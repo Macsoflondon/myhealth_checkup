@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import {
-  educationalCatalogueQuery,
+  educationalPanelQuery,
   selectEducationalProviders,
 } from "@/services/educational-test-catalogue";
 import Header from "@/components/layout/Header";
@@ -17,7 +17,9 @@ interface TestPageTemplateProps {
 }
 
 const TestPageTemplate = ({ data }: TestPageTemplateProps) => {
-  const { data: catalogue } = useSuspenseQuery(educationalCatalogueQuery);
+  const { data: catalogue } = useSuspenseQuery(
+    educationalPanelQuery(data.panel),
+  );
   const providersWithDetails = selectEducationalProviders(
     catalogue,
     data.panel,
@@ -50,12 +52,14 @@ const TestPageTemplate = ({ data }: TestPageTemplateProps) => {
             {/* Test Information */}
             <Card className="mb-6 bg-[#081129] border-[#081129]">
               <CardHeader>
-                <CardTitle className="text-white">What's included</CardTitle>
+                <CardTitle className="text-white">
+                  What this kind of test can measure
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="mb-4 text-white/90 font-normal">
-                  This comprehensive test analyses key biomarkers that give you
-                  insight into your health status.
+                  Each provider chooses its own markers. The list beside each
+                  test shows what that provider names.
                 </p>
 
                 <div className="grid md:grid-cols-2 gap-4 mb-6">

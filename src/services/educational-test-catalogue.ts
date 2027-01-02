@@ -11,6 +11,9 @@ import {
   verifiedProviderUrl,
 } from "@/lib/affiliate/click-redirect";
 import { getProviderDisplayName } from "@/utils/providerRoutes";
+import { allRows } from "../../supabase/functions/_shared/all-rows";
+import { fetchReviewFacts } from "@/services/review-facts";
+import { withoutSoldOut } from "@/services/sold-out-tests";
 import {
   otherRoutes,
   priceHeadline,
@@ -18,6 +21,7 @@ import {
   type PriceHeadline,
   type RouteOffer,
 } from "@/lib/collection-routes";
+import { clinicalReviewFact } from "@/lib/clinical-review";
 import { priceRows } from "@/lib/viewPricing";
 
 export type EducationalPanel =
@@ -33,18 +37,11 @@ export type CatalogueRow =
 
 /** A catalogue row with every collection route priced. */
 export type PricedCatalogueRow = CatalogueRow & {
+  /** Whether the provider's page states a review. Null when it says neither. */
+  gp_review_included?: boolean | null;
   collection_routes: readonly RouteOffer[];
+  count_label?: string | null;
 };
-
-const PANELS: readonly EducationalPanel[] = [
-  "general-health",
-  "male-hormones",
-  "female-hormones",
-  "well-woman",
-  "iron-profile",
-  "vitamin-d",
-  "lipid-profile",
-];
 
 export interface EducationalProvider {
   id: string;
@@ -58,10 +55,13 @@ export interface EducationalProvider {
   testPrice: number | null;
   turnaround: string;
   biomarkers: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   biomarkerNames: string[];
   collection: string;
   checkedAt: string | null;
-  reviewFee: string;
+  /** What the provider states about a clinician's review, or null. */
+  review: string | null;
   bookingUrl: string;
 }
 
@@ -131,12 +131,45 @@ export function matchesEducationalPanel(
 }
 
 export function formatCatalogueMoney(value: number | null): string {
-  return value === null
+  // A price of 0 is a missing one: no listed test is free.
+  return value === null || !(value > 0)
     ? "Not stated"
     : new Intl.NumberFormat("en-GB", {
         style: "currency",
         currency: "GBP",
       }).format(value);
+}
+
+/** Words only for a review that is stated: included, or offered at a fee. */
+function reviewText(row: PricedCatalogueRow): string | null {
+  const fact = clinicalReviewFact(row);
+  if (!fact) return null;
+  if (fact.included) return "Clinical review included";
+  return fact.fee === null
+    ? null
+    : `Clinical review: ${formatCatalogueMoney(fact.fee)} more`;
+}
+
+/**
+ * Rows with what each provider's page states about a review. When it cannot
+ * be read, the rows keep no review facts at all: a stored type could then
+ * hide a provider's own "no review".
+ */
+async function withReviewFacts(
+  rows: readonly PricedCatalogueRow[],
+): Promise<PricedCatalogueRow[]> {
+  const stated = await fetchReviewFacts(rows.map((row) => row.id)).catch(
+    () => null,
+  );
+  return rows.map((row) => {
+    const facts = stated?.[row.id ?? ""];
+    return {
+      ...row,
+      gp_review_included: facts?.gp_review_included ?? null,
+      clinical_review_type: facts?.clinical_review_type ?? null,
+      clinical_review_fee: facts ? row.clinical_review_fee : null,
+    };
+  });
 }
 
 export function selectEducationalProviders(
@@ -175,13 +208,11 @@ export function selectEducationalProviders(
           turnaround:
             displayTurnaround(row.turnaround_days_text) ?? "Not stated",
           biomarkers: describeBiomarkers(row).count,
+          countLabel: row.count_label ?? null,
           biomarkerNames: catalogueMarkerNames(row.biomarkers_list),
           collection: routeSummary(row.collection_routes) ?? "Not stated",
           checkedAt: row.price_checked_at ?? row.updated_at,
-          reviewFee:
-            row.clinical_review_fee === 0
-              ? "Included"
-              : formatCatalogueMoney(row.clinical_review_fee),
+          review: reviewText(row),
           bookingUrl: trackedClickHref(row.id, "comparison", `/test/${panel}`),
         },
       ];
@@ -193,28 +224,38 @@ export function selectEducationalProviders(
     );
 }
 
-export const educationalCatalogueQuery = queryOptions({
-  queryKey: ["educational-test-catalogue"],
-  queryFn: async (): Promise<PricedCatalogueRow[]> => {
-    const { data, error } = await supabase
-      .from("unified_provider_tests")
-      .select(
-        "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
-      )
-      .limit(2000);
-    if (error) throw error;
-    // Projected public fields are sufficient; unused view fields are not required by selectors.
-    const rows = (data ?? []) as CatalogueRow[];
-    return priceRows(
-      rows.filter(
-        (row) =>
-          !row.is_addon &&
-          PANELS.some((panel) => matchesEducationalPanel(row, panel)),
-      ),
-    );
-  },
-  staleTime: 5 * 60 * 1000,
-});
+/**
+ * The tests of one page. All seven pages' tests were read together, so each
+ * page carried the other six pages' rows in its HTML.
+ */
+export const educationalPanelQuery = (panel: EducationalPanel) =>
+  queryOptions({
+    queryKey: ["educational-test-catalogue", panel],
+    queryFn: async (): Promise<PricedCatalogueRow[]> => {
+      // Projected public fields are sufficient; unused view fields are not required by selectors.
+      const rows = await allRows<CatalogueRow>((from, to) =>
+        supabase
+          .from("unified_provider_tests")
+          .select(
+            "id,provider_id,test_name,category_primary,biomarkers_list,biomarker_count,price,turnaround_days_text,clinical_review_fee,price_checked_at,updated_at,url,is_addon",
+          )
+          .order("id")
+          .range(from, to),
+      );
+      // Each row of a guide's comparison carries a booking link, so a test the
+      // provider has sold out is left out of it.
+      return withReviewFacts(
+        await withoutSoldOut(
+          await priceRows(
+            rows.filter(
+              (row) => !row.is_addon && matchesEducationalPanel(row, panel),
+            ),
+          ),
+        ),
+      );
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
 export function resolveSimilarCategory(
   canonicalCategory?: string | null,
@@ -227,28 +268,35 @@ export function resolveSimilarCategory(
   );
 }
 
+/** What a similar test's line shows. Its prices come from priceRows. */
+const SIMILAR_COLUMNS =
+  "id,provider_id,test_name,biomarker_count,biomarkers_list,is_addon,price";
+/** Room for tests of the same name and sold-out ones among the cheapest. */
+const SIMILAR_READ = 24;
+
 export async function getSimilarCatalogueTests(
   category: string | null,
   currentName?: string,
   currentProvider?: string,
 ): Promise<PricedCatalogueRow[]> {
   if (!category) return [];
-  const { data, error } = await supabase
+  let query = supabase
     .from("unified_provider_tests")
-    .select("*")
-    .eq("category_primary", viewCategory(category))
+    .select(SIMILAR_COLUMNS)
+    // Nobody can buy an add-on on its own. Until 31/12/2026 three of them
+    // stood under "Compare similar tests" in nine of the 17 categories.
+    .eq("is_addon", false)
+    .eq("category_primary", viewCategory(category));
+  if (currentProvider) query = query.neq("provider_id", currentProvider);
+  const { data, error } = await query
     .order("total_expected_cost", { ascending: true })
-    .limit(100);
+    .order("id", { ascending: true })
+    .limit(SIMILAR_READ);
   if (error) throw error;
-  const similar = [
-    ...new Map((data ?? []).map((row) => [row.id, row])).values(),
-  ]
-    .filter(
-      (row) =>
-        row.id &&
-        row.provider_id !== currentProvider &&
-        row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
-    )
-    .slice(0, 3);
-  return priceRows(similar);
+  const others = ((data ?? []) as CatalogueRow[]).filter(
+    (row) =>
+      row.id && row.test_name?.toLowerCase() !== currentName?.toLowerCase(),
+  );
+  // A test its provider has sold out is not suggested in place of another.
+  return priceRows((await withoutSoldOut(others)).slice(0, 3));
 }

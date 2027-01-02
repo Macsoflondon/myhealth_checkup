@@ -1,5 +1,12 @@
 /** Crawls, Providers and Audits: the live tables, and honest button results. */
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryStub, type StubCall } from "@/test/query-stub";
 import { renderControl } from "@/test/render-control";
@@ -166,6 +173,22 @@ describe("Crawls tab", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives the real reason a promotion run did not start", async () => {
+    db.promote.mockRejectedValueOnce(new Error("Failed to fetch"));
+    renderControl(<CrawlsSection />);
+    await press("Link tests now");
+    confirm("Link tests");
+    expect(
+      await screen.findByText(/The server could not be reached/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/two-step code/)).toBeNull();
+
+    db.promote.mockRejectedValueOnce(new Error("Unauthorized"));
+    await press("Link tests now");
+    confirm("Link tests");
+    expect(await screen.findByText(/two-step code/)).toBeInTheDocument();
+  });
+
   it("asks first, then shows the check as running, not as failed or done", async () => {
     db.invoke.mockImplementation(async () => {
       linkRows = [linkRow("running", now(), { scope: "all" }), done];
@@ -177,7 +200,7 @@ describe("Crawls tab", () => {
     confirm("Check links");
     expect(
       await screen.findByRole("button", { name: "Checking links" }),
-    ).toBeDisabled();
+    ).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(/The check is running/)).toBeInTheDocument();
     // The figures stay those of the last check that has any.
     expect(screen.getByText("644 of 739")).toBeInTheDocument();
@@ -241,6 +264,20 @@ describe("Providers tab", () => {
       screen.getByText("Clinilabs, Medichecks, Lola Health"),
     ).toBeInTheDocument();
     expect(screen.getByText("176")).toBeInTheDocument();
+  });
+
+  it("shows prices changed, not the rows each sync wrote", async () => {
+    rpcs["admin_price_sync_status"] = {
+      data: [
+        syncRow("randox", {}, { prices_changed: 3 }),
+        syncRow("clinilabs"),
+      ],
+      error: null,
+    };
+    renderControl(<ProvidersSection />);
+    expect(await screen.findByText("3, 1, 2")).toBeInTheDocument();
+    // The database did not count them for this one: a dash, never the rows written.
+    expect(screen.getByText("–, 1, 2")).toBeInTheDocument();
   });
 
   it("lists price changes, and pages a sync could not read with the reason", async () => {
@@ -354,6 +391,62 @@ describe("Audits tab", () => {
     expect(
       await screen.findByText(/IndexNow took 0 of 1,012 addresses/),
     ).toBeInTheDocument();
+  });
+
+  it("shows when the addresses last went out, before and on the press", async () => {
+    tables["admin_activity_log"] = {
+      data: {
+        created_at: "2026-12-30T09:05:00Z",
+        new_value: { submitted: 1012, total: 1012 },
+      },
+      error: null,
+    };
+    renderControl(<AuditsSection />);
+    const last = /Last sent 30 Dec 2026, 09:05: 1,012 of 1,012 addresses taken/;
+    expect(await screen.findByText(last)).toBeInTheDocument();
+    await press("Send addresses");
+    expect(
+      within(await screen.findByRole("alertdialog")).getByText(last),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a run and its result for an admin who leaves and comes back", async () => {
+    let answer: (value: unknown) => void = () => {};
+    db.invoke.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    const { client, unmount } = renderControl(<AuditsSection />);
+    const again = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <AuditsSection />
+        </QueryClientProvider>,
+      );
+    await press("Check pictures");
+    confirm("Check pictures");
+    expect(await screen.findByText(/Running since/)).toBeInTheDocument();
+    expect(db.invoke).toHaveBeenCalledWith(
+      "verify-provider-images",
+      undefined,
+      {
+        timeoutMs: 150_000,
+      },
+    );
+    unmount();
+    const second = again();
+    // Still running, so it cannot be started a second time.
+    expect(await screen.findByText(/Running since/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Check pictures" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    second.unmount();
+    answer({ ok: true, checked: 1, counts: { ok: 1 } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    again();
+    expect(
+      await screen.findByText(/1 pictures checked: 1 fine/),
+    ).toBeInTheDocument();
+    expect(db.invoke).toHaveBeenCalledTimes(1);
   });
 
   it("tells a missing stored picture from a card with no picture", async () => {

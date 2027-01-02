@@ -18,6 +18,15 @@ const NOISE_PATTERNS: RegExp[] = [
   /^\d+\s*(?:bio)?\s*markers?(?:\s+(?:included|tested|measured|analysed))?$/i,
   /^(?:bio)?markers?\s*[:-]?\s*\d+$/i,
   /^\d+\s*tests?(?:\s+included)?$/i,
+  // "20 Individual Allergens": Medical Diagnosis counts them in its list.
+  /^\d+\s+(?:individual\s+)?allergens?$/i,
+  // A service Medical Diagnosis adds to some profiles, not something measured.
+  /^premium report$/i,
+  // Menu words on the database's own list (known_scrape_junk_labels). It takes
+  // them out of a stored list, so one kept here would be written on every run.
+  /^thyroid$/i,
+  /^home$/i,
+  /^f-$/i,
   /^see (all|more)/i,
   /^and more$/i,
 ];
@@ -60,4 +69,44 @@ export function normaliseBiomarkers(input: unknown): string[] {
     out.push(s);
   }
   return out;
+}
+
+/** "1 Biomarker", "20 Individual Allergens", "Biomarkers: 35". */
+const COUNT_ENTRY =
+  /^(\d{1,4})\s*(?:(?:bio)?markers?|tests?|(?:individual\s+)?allergens?)\b|^(?:bio)?markers?\s*[:-]?\s*(\d{1,4})$/i;
+
+export interface MarkerEntries {
+  /** The entries that name something measured. */
+  names: string[];
+  /** The largest number a dropped entry states, or null. */
+  stated: number | null;
+  /** Something was dropped. */
+  cleaned: boolean;
+}
+
+/**
+ * The one filter every biomarker list passes, ours and the provider's: counts,
+ * headings, services and page furniture are not biomarkers. A number that
+ * stood in the list is kept as the count the provider states.
+ */
+export function readMarkerEntries(input: unknown): MarkerEntries {
+  const entries = (Array.isArray(input) ? input : []).filter(
+    (entry): entry is string =>
+      typeof entry === "string" && entry.trim() !== "",
+  );
+  // A single letter can be a marker ("K"), so only the patterns count here.
+  const isEntry = (entry: string) =>
+    /[\p{L}\p{N}]/u.test(entry) &&
+    !NOISE_PATTERNS.some((pattern) => pattern.test(collapseWhitespace(entry)));
+  const dropped = entries.filter((entry) => !isEntry(entry));
+  const numbers = dropped.flatMap((entry) => {
+    const match = COUNT_ENTRY.exec(collapseWhitespace(entry));
+    const number = Number(match?.[1] ?? match?.[2] ?? 0);
+    return number > 0 ? [number] : [];
+  });
+  return {
+    names: entries.filter(isEntry),
+    stated: numbers.length > 0 ? Math.max(...numbers) : null,
+    cleaned: dropped.length > 0,
+  };
 }

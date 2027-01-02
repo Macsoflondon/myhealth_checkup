@@ -5,13 +5,25 @@
 //
 // A row holds the function name, outcome, HTTP status, duration and who
 // triggered it. It never holds a request body, a URL, a header value or an
-// address. error_message is "HTTP <status>" for an error status, or the thrown
-// error's message, with email addresses removed, at most 500 characters. When
-// a scheduled or server call fails, the "error" sentence of its JSON answer is
-// added ("HTTP 502: <sentence>"), so the health check can say what went wrong.
-// Nothing is kept from an answer to a visitor or an admin.
+// address. error_message is a sentence for an admin, so it names no status
+// code (http_status holds it). When a scheduled or server call fails it is the
+// "error" sentence of the function's JSON answer, so the health check can say
+// what went wrong. Otherwise it says what the status means. For a thrown error
+// it is the error's message. Email addresses are removed and it holds at most
+// 500 characters. Nothing is kept from an answer to a visitor or an admin.
 //
-// Imports nothing, so Deno tests and Vitest can both load it.
+// Imports pure helpers only, so Deno tests and Vitest can both load it.
+import { answerInWords } from "./answer-words.ts";
+import { safeErrorMessage } from "./safe-error.ts";
+
+export { safeErrorMessage };
+
+/**
+ * Who a function is for. "visitors": the public site, signed in or not.
+ * "admins": Crux Control. Neither has a schedule, so a call that says it is
+ * pg_cron is not believed. Left out: the function has a schedule.
+ */
+export type Audience = "visitors" | "admins";
 
 export type TriggeredBy = "cron" | "admin" | "public" | "service";
 
@@ -27,37 +39,29 @@ export interface InvocationLogRow {
 declare const EdgeRuntime:
   { waitUntil: (task: Promise<unknown>) => void } | undefined;
 
-const MAX_ERROR_LENGTH = 500;
-
-/** Thrown-error text made safe to store: no emails, bounded length. */
-export function safeErrorMessage(error: unknown): string {
-  const raw =
-    error instanceof Error
-      ? `${error.name}: ${error.message}`
-      : typeof error === "string"
-        ? error
-        : "Unknown error";
-  return raw
-    .replace(/[\w.+-]+(?:@|%40)[\w-]+(?:\.[\w-]+)+/gi, "[email]")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, MAX_ERROR_LENGTH);
-}
-
 /**
  * Who called, from the request alone. A label for the log, never an
  * authorisation decision: tokens are read, not verified.
  *  - cron: pg_cron calls arrive through pg_net, or carry a sync secret header
+ *    (a refused one is relabelled: see callerAfterAnswer)
  *  - service: another server holding the service role key
- *  - admin: a signed-in user's token (these functions only accept admins)
- *  - public: everything else
+ *  - admin: a signed-in user's token, for a function that only accepts admins
+ *  - public: everything else, and a signed-in user of a function that serves
+ *    visitors and members
  */
-export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
+export function triggeredBy(
+  req: Request,
+  serviceRoleKey: string,
+  audience?: Audience,
+): TriggeredBy {
+  if (serviceRoleKey && holdsServiceKey(req, serviceRoleKey) && audience)
+    return "service";
   const agent = req.headers.get("user-agent") ?? "";
   if (
-    /^pg_net\b/i.test(agent) ||
-    req.headers.has("x-mhc-sync-secret") ||
-    req.headers.has("x-cron-secret")
+    !audience &&
+    (/^pg_net\b/i.test(agent) ||
+      req.headers.has("x-mhc-sync-secret") ||
+      req.headers.has("x-cron-secret"))
   )
     return "cron";
   const auth = req.headers.get("authorization") ?? "";
@@ -69,12 +73,37 @@ export function triggeredBy(req: Request, serviceRoleKey: string): TriggeredBy {
   try {
     const padded = payload.replace(/-/g, "+").replace(/_/g, "/");
     const claims = JSON.parse(atob(padded)) as { role?: unknown };
-    if (claims.role === "service_role") return "service";
-    if (claims.role === "authenticated") return "admin";
+    if (claims.role === "service_role") return audience ? "public" : "service";
+    if (claims.role === "authenticated")
+      return audience === "visitors" ? "public" : "admin";
   } catch {
     // Not a readable token: treated as an anonymous caller.
   }
   return "public";
+}
+
+/**
+ * The label kept once the answer is known. "cron", and "service" read from an
+ * unverified token, rest on headers anyone can send. A 401 or 403 means the
+ * function did not accept them, and a 405 that it stopped before it looked, so the call is a refused visitor and not a
+ * failed scheduled run. A caller holding the real service role key stays
+ * "service": its refusal is a fault of ours.
+ */
+export function callerAfterAnswer(
+  caller: TriggeredBy,
+  httpStatus: number,
+  provenService: boolean,
+): TriggeredBy {
+  const refused = [401, 403, 405].includes(httpStatus);
+  const claimed = caller === "cron" || caller === "service";
+  return refused && claimed && !provenService ? "public" : caller;
+}
+
+/** Whether the request carries the service role key itself. */
+function holdsServiceKey(req: Request, serviceRoleKey: string): boolean {
+  const auth = req.headers.get("authorization") ?? "";
+  const bearer = /^Bearer\s+(.+)$/i.exec(auth)?.[1]?.trim() ?? "";
+  return serviceRoleKey !== "" && bearer === serviceRoleKey;
 }
 
 /**
@@ -116,8 +145,8 @@ export function buildInvocationRow(input: {
       : status === "error"
         ? safeErrorMessage(
             input.reason
-              ? `HTTP ${httpStatus}: ${input.reason}`
-              : `HTTP ${httpStatus}`,
+              ? input.reason
+              : `It ${answerInWords(httpStatus ?? 500)} and gave no reason.`,
           )
         : null,
     triggered_by: input.caller,
@@ -181,27 +210,60 @@ function record(row: InvocationLogRow | Promise<InvocationLogRow>): void {
   }
 }
 
+/**
+ * The most rows one running copy of a function writes in a minute for visitors.
+ * Without it one caller could fill the log: a refused call costs the caller
+ * nothing. The busiest page sends well under this. Scheduled, server and admin
+ * calls are always written.
+ */
+export const VISITOR_ROWS_A_MINUTE = 120;
+
+export function visitorRowBudget(
+  limit: number = VISITOR_ROWS_A_MINUTE,
+  now: () => number = Date.now,
+): (caller: TriggeredBy) => boolean {
+  let minute = -1;
+  let used = 0;
+  return (caller) => {
+    if (caller !== "public") return true;
+    const current = Math.floor(now() / 60_000);
+    if (current !== minute) {
+      minute = current;
+      used = 0;
+    }
+    used += 1;
+    return used <= limit;
+  };
+}
+
 type Handler = (req: Request) => Response | Promise<Response>;
 
-/** Wraps a Deno.serve handler. CORS preflights are not logged. */
+/**
+ * Wraps a Deno.serve handler. CORS preflights are not logged. A function with
+ * no schedule names its audience (see Audience).
+ */
 export function withInvocationLog(
   functionName: string,
   handler: Handler,
+  audience?: Audience,
 ): (req: Request) => Promise<Response> {
+  const mayWrite = visitorRowBudget();
   return async (req) => {
     if (req.method === "OPTIONS") return await handler(req);
     const started = Date.now();
     let caller: TriggeredBy = "public";
+    let provenService = false;
     try {
-      caller = triggeredBy(
-        req,
-        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-      );
+      const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+      caller = triggeredBy(req, key, audience);
+      provenService = holdsServiceKey(req, key);
     } catch {
       // Keep the default label.
     }
     try {
       const response = await handler(req);
+      caller = callerAfterAnswer(caller, response.status, provenService);
+      if (!mayWrite(caller)) return response;
       const facts = {
         functionName,
         caller,
@@ -219,14 +281,15 @@ export function withInvocationLog(
       );
       return response;
     } catch (error) {
-      record(
-        buildInvocationRow({
-          functionName,
-          caller,
-          durationMs: Date.now() - started,
-          thrown: error,
-        }),
-      );
+      if (mayWrite(caller))
+        record(
+          buildInvocationRow({
+            functionName,
+            caller,
+            durationMs: Date.now() - started,
+            thrown: error,
+          }),
+        );
       throw error;
     }
   };

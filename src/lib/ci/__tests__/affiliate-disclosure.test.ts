@@ -9,17 +9,13 @@ import { describe, expect, it } from "vitest";
  * results showed Book buttons and no word about commission.
  */
 const ROOT = process.cwd();
-const CARD = /<(?:UniversalTestCard|UnifiedTestCard|MedichecksTestCard)\b/;
+const CARD = /<(?:UniversalTestCard|UnifiedTestCard)\b/;
 const NOTE = /<AffiliateCommissionNote\b/;
 
 /** Files that render a card but are not the screen that lists it. */
 const SHOWN_BY: Record<string, { file: string; says: RegExp }> = {
   // Wrappers around the card itself.
   "src/components/cards/UnifiedTestCard.tsx": {
-    file: "src/components/cards/UniversalTestCard.tsx",
-    says: NOTE,
-  },
-  "src/components/providers/medichecks/MedichecksTestCard.tsx": {
     file: "src/components/cards/UniversalTestCard.tsx",
     says: NOTE,
   },
@@ -68,6 +64,31 @@ describe("affiliate disclosure beside booking links", () => {
       if (NOTE.test(readFileSync(file, "utf8"))) return false;
       const cover = SHOWN_BY[file];
       return !cover || !cover.says.test(readFileSync(cover.file, "utf8"));
+    });
+    expect(silent).toEqual([]);
+  });
+
+  it("so does every screen and table with a booking control of its own", () => {
+    // The cancer comparison page lists tests without the shared card. Until
+    // 01/01/2027 it had Book buttons and no word about commission.
+    const COVERED: Record<string, { file: string; says: RegExp }> = {
+      "src/components/compare/ProviderComparisonTable.tsx": {
+        file: "src/pages/ComparisonResultsPage.tsx",
+        says: /<p>\{COMMISSION\.note\}<\/p>/,
+      },
+      "src/components/compare/EnhancedComparisonTable.tsx": {
+        file: "src/pages/CancerComparisonPage.tsx",
+        says: /<EnhancedComparisonTable[\s\S]*<AffiliateCommissionNote\b/,
+      },
+    };
+    const booking = screens(join(ROOT, "src"))
+      .map((path) => relative(ROOT, path))
+      .filter((file) => /\bbookingWords\(/.test(readFileSync(file, "utf8")));
+    expect(booking.length).toBeGreaterThanOrEqual(7);
+    const silent = booking.filter((file) => {
+      if (NOTE.test(readFileSync(file, "utf8"))) return false;
+      const cover = COVERED[file];
+      return !cover?.says.test(readFileSync(cover.file, "utf8"));
     });
     expect(silent).toEqual([]);
   });

@@ -62,11 +62,21 @@ export function retiredAlertTypes(stored: readonly string[] | null): string[] {
   return [...new Set(stored ?? [])].filter((type) => !isSentAlertType(type));
 }
 
+/**
+ * Emails recorded with the alerts that are not routed by type: a test goes to
+ * one chosen recipient, a recovery token to the admin it was issued for.
+ */
+const DIRECT_EMAIL_LABELS: Record<string, string> = {
+  test_alert: "Test alert",
+  admin_recovery: "Admin recovery token",
+};
+
 /** The label of a sent type, or the stored value when it is not one. */
 export function alertTypeLabel(type: string): string {
   return (
     ALERT_TYPE_OPTIONS.find((option) => option.value === type)?.label ??
-    (type === "test_alert" ? "Test alert" : type)
+    DIRECT_EMAIL_LABELS[type] ??
+    type
   );
 }
 

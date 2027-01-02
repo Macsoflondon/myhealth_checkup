@@ -3,6 +3,7 @@
 // "show that one". Each request leaves one row in ai_operation_logs.
 import {
   AI_CEILING_REACHED,
+  AI_CEILING_UNREAD,
   AI_PAUSED,
   afterResponse,
   aiCallRow,
@@ -12,6 +13,7 @@ import {
   type AiLogContext,
   type AiLogStore,
   type AiPause,
+  type AiSkipReason,
 } from "./ai-log.ts";
 import {
   askClaudeForJson,
@@ -19,6 +21,7 @@ import {
   type ClaudeFailure,
   type ClaudeJsonRequest,
 } from "./claude.ts";
+import type { Reservation } from "./public-ai-limits.ts";
 
 /** A visitor gets an answer in about this long, with or without Claude. */
 export const ANSWER_WITHIN_MS = 8_000;
@@ -36,7 +39,7 @@ export interface VisitorAiRequest<T> {
   /** Read beside the catalogue, so checking for it costs no extra time. */
   pause: AiPause | null;
   /** Takes one call from the shared daily ceiling. */
-  reserve: () => Promise<boolean>;
+  reserve: () => Promise<Reservation>;
   startedAt: number;
   log: AiLogContext;
   ask: Omit<ClaudeJsonRequest<T>, "timeoutMs">;
@@ -49,7 +52,7 @@ export async function askClaudeForVisitor<T>(
 ): Promise<T | null> {
   const { store, access, pause, log, ask, startedAt } = request;
   const skipped = (
-    reason: typeof AI_PAUSED | typeof AI_CEILING_REACHED,
+    reason: AiSkipReason,
     cause: ClaudeFailure | null = null,
   ) => {
     afterResponse(
@@ -61,7 +64,13 @@ export async function askClaudeForVisitor<T>(
     return null;
   };
   if (access && pause) return skipped(AI_PAUSED, pause.failure);
-  if (access && !(await request.reserve())) return skipped(AI_CEILING_REACHED);
+  if (access) {
+    const reservation = await request.reserve();
+    if (reservation !== "reserved")
+      return skipped(
+        reservation === "full" ? AI_CEILING_REACHED : AI_CEILING_UNREAD,
+      );
+  }
 
   const result = await askClaudeForJson(
     { ...ask, timeoutMs: timeLeftForClaude(startedAt) },

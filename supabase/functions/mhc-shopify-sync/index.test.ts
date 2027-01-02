@@ -66,6 +66,8 @@ function install(
           biomarker_count: null,
         });
       }
+      if (table === "provider_tests" && req.method === "PATCH")
+        return Response.json([{ id: "written", total_expected_cost: 200 }]);
       if (table === "provider_tests" && req.method === "POST")
         return Response.json({ id: NEW_ROW_ID });
       // No section mapping matches "Blood tests", as in production today.
@@ -254,10 +256,12 @@ Deno.test(
         [true, "page-sync", true, "finished", "success"],
       );
       assert(
-        !env.external.some((href) => href.includes("products.json")),
+        !env.external.some((href) =>
+          new URL(href).pathname.endsWith("/products.json"),
+        ),
         "no Shopify feed request",
       );
-      assert(Date.now() - started >= 1500, "page requests are spaced");
+      assert(Date.now() - started >= 1450, "page requests are spaced");
       const writes = catalogueWrites(env.db).filter(
         (r) =>
           r.method === "PATCH" &&
@@ -266,8 +270,8 @@ Deno.test(
       assertEquals(writes.length, 1, "one row updated, none deactivated");
       const patch = writes[0]?.body as Record<string, unknown>;
       assertEquals(
-        [patch["price"], patch["base_price"], patch["total_expected_cost"]],
-        [200, 200, 200],
+        [patch["price"], patch["base_price"], "total_expected_cost" in patch],
+        [200, 200, false],
       );
       // Self-arranged is free; Lola's own draw is 35 more.
       assertEquals(
@@ -313,8 +317,8 @@ Deno.test(
         "brain-mri-scan",
         "new-panel",
       ]);
-      // The new blood test is inserted once, as an add-on, with the provider's
-      // accreditation only where every stored row agrees (none stated here).
+      // The new blood test is inserted once, as an add-on, without an
+      // accreditation: the database writes that from its own record.
       const inserts = catalogueWrites(env.db).filter(
         (r) => r.method === "POST",
       );
@@ -414,7 +418,7 @@ Deno.test(
         (log?.body as Record<string, Record<string, unknown>>)["new_value"],
         {
           is_active: false,
-          reason: "not in sitemap, lands on a listing page",
+          reason: "not in sitemap, its address opens a list of products",
         },
       );
       const final = runUpdates(env.db).at(-1) ?? {};

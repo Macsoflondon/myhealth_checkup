@@ -46,7 +46,7 @@ export function nhsChecks(profile: GapProfile): NhsCheck[] {
     [
       between(40, 74),
       "NHS Health Check",
-      "Offered every 5 years from age 40 to 74, unless you already have a condition such as diabetes or heart disease. It looks at your risk of heart disease, stroke, diabetes and kidney disease.",
+      "Offered every 5 years from age 40 to 74, unless you take statins or already have a condition such as diabetes or heart disease. It looks at your risk of heart disease, stroke, diabetes and kidney disease.",
     ],
     [
       sex !== "male" && between(25, 64),
@@ -76,7 +76,7 @@ export function nhsChecks(profile: GapProfile): NhsCheck[] {
     [
       sex !== "female" && age >= 50,
       "Prostate checks",
-      "The NHS does not offer routine prostate screening. Men and anyone with a prostate can ask a GP about a PSA test.",
+      "Men and anyone with a prostate can ask a GP about a PSA test. The GP explains the benefits and risks first.",
     ],
     [
       /\bdiabet/i.test(profile.conditions) &&

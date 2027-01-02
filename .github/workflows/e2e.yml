@@ -1,4 +1,4 @@
-name: E2E Visual Regression
+name: Browser tests
 
 on:
   pull_request:
@@ -10,58 +10,85 @@ permissions:
 
 jobs:
   playwright:
-    name: Playwright (AccreditedProvidersBar)
-    timeout-minutes: 15
+    name: Playwright (${{ matrix.project }})
+    timeout-minutes: 45
     runs-on: ubuntu-latest
+    strategy:
+      # A fault on one screen size must not hide the result on the other.
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, chromium-mobile]
     steps:
+      # A pull request is checked out as its merge into main. The commit before
+      # it is main, so the judge below can tell which migrations are new.
       - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
 
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+        with: { bun-version: "1.4.4" }
 
       - name: Install dependencies
-        run: bun install
+        run: bun install --frozen-lockfile
 
+      # Reads the public Supabase address and key from the committed .env, as
+      # the site does. The server holds no service key, so it can write nothing.
+      # The preload writes down each read of a column, table or function the
+      # live database does not have, beside the test that caused it.
       - name: Start dev server
-        run: bun run dev &
         env:
-          VITE_SUPABASE_URL: https://placeholder.supabase.co
-          VITE_SUPABASE_KEY: placeholder_anon_key
+          NODE_OPTIONS: --import ./tests/e2e/helpers/missing-objects.mjs
+        run: bun run dev > dev-server.log 2>&1 &
 
       - name: Cache Playwright browsers
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lockb', 'package.json') }}
+          key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lock') }}
           restore-keys: |
             ${{ runner.os }}-playwright-
 
       - name: Install Playwright Chromium
         run: bunx playwright install --with-deps chromium
 
+      # On main the migrations of the merge run at the same time as this job.
+      - name: Give the migrations time to run
+        if: ${{ github.event_name == 'push' }}
+        run: sleep 300
+
+      # Any answer will do: a page that lacks its migrations answers 500, and
+      # the tests are there to say so.
       - name: Wait for dev server
         run: |
-          timeout 60 bash -c 'until curl -sf http://localhost:8080 > /dev/null 2>&1; do sleep 2; done'
+          timeout 120 bash -c 'until curl -s http://localhost:8080 > /dev/null 2>&1; do sleep 2; done'
 
-      - name: Run AccreditedProvidersBar visual regression
-        run: bunx playwright test accredited-providers-bar.spec.ts
-
-      - name: Run render smoke tests (homepage + comparison routes)
-        run: bun run test:smoke
+      # The whole folder: a spec that no workflow names never runs. Until
+      # 30/12/2026 this ran 2 of 15 specs.
+      #
+      # The pages read the live database, which gets a pull request's
+      # migrations only after the merge. The script runs the tests and judges
+      # the result: a test that failed for a column, table or function the
+      # database does not have yet, and a migration here adds, is listed in the
+      # job summary as "needs the migrations". Any other failure fails the job,
+      # and so does a test that never ran. On main every failure does.
+      - name: Run every browser test
+        run: node scripts/browser-test-verdict.mjs bunx playwright test --project=${{ matrix.project }}
 
       - name: Upload Playwright HTML report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           retention-days: 14
 
-      - name: Upload Playwright test-results (traces, screenshots, videos, diff images)
+      - name: Upload traces, screenshots and the server log
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-test-results
-          path: test-results/
+          name: playwright-test-results-${{ matrix.project }}
+          path: |
+            test-results/
+            dev-server.log
           retention-days: 14

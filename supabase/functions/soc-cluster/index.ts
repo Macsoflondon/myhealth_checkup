@@ -3,15 +3,9 @@
 // via pg_cron. It answers 500 when a source of signals could not be read: a
 // quiet dashboard must mean that nothing happened, not that nobody looked.
 
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
-import { isAdminCaller } from "./admin-auth.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+import { verifyAdminCaller } from "../_shared/admin-access.ts";
 
 import {
   automaticCloseNote,
@@ -19,20 +13,27 @@ import {
   type Cluster,
   clusterSignals,
   dropResolvedSignals,
+  edgeFailureSeverity,
+  emailBudget,
+  EMAIL_HELD_NOTE,
+  findAnomalies,
   findOpenIncident,
   incidentAlert,
+  INCIDENT_EMAILS_PER_HOUR,
   isOwnWork,
   shouldNotifyIncident,
-  higherSeverity,
   hourBucket,
   mergeIntoIncident,
   type OpenIncident,
   type RawSignal,
+  refusedCaller,
   SCRAPER_ALERTS_CLEARED_NOTE,
   scraperAlertsCleared,
   type Severity,
+  type SignalCount,
   WORKED_QUIET_HOURS,
 } from "./cluster.ts";
+import { outboundEmailAllowed } from "../_shared/rate-limit.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import { closeAlertsForDelistedTests } from "../_shared/scrape/broken-url-alerts.ts";
 
@@ -48,22 +49,30 @@ function normSev(v: unknown): Severity {
   return "info";
 }
 
-function sevFromHttp(status: number | null | undefined): Severity {
-  if (typeof status !== "number") return "info";
-  if (status >= 500) return "high";
-  if (status >= 400) return "medium";
-  return "info";
-}
+/** The most rows one read of a source returns. */
+const READ_LIMIT = 1000;
 
-/** unread collects the name of every table that could not be read. */
+/**
+ * Reads every source of signals since a moment, newest first. unread
+ * collects the name of every table that could not be read, capped the name
+ * of every table that held more rows than one read returns: the newest are
+ * the ones read, and the counts never come from these rows (see
+ * detectAnomalies).
+ */
 async function collectSignals(
   supabase: SupabaseClient,
   since: string,
   unread: Set<string>,
+  capped: Set<string>,
 ): Promise<RawSignal[]> {
   const signals: RawSignal[] = [];
-  const note = (table: string, error: unknown): void => {
+  const note = (
+    table: string,
+    error: unknown,
+    rows: readonly unknown[] | null,
+  ): void => {
     if (error) unread.add(table);
+    else if ((rows?.length ?? 0) >= READ_LIMIT) capped.add(table);
   };
 
   const { data: denied, error: deniedError } = await supabase
@@ -71,10 +80,11 @@ async function collectSignals(
     .select("id, function_name, status, caller_id, ip_address, created_at")
     .eq("status", "denied")
     .gte("created_at", since)
-    .limit(1000);
-  note("protected_call_log", deniedError);
+    .order("created_at", { ascending: false })
+    .limit(READ_LIMIT);
+  note("protected_call_log", deniedError, denied);
   for (const r of denied ?? []) {
-    const entity = r.caller_id ?? r.ip_address ?? "unknown";
+    const entity = refusedCaller(r);
     signals.push({
       id: r.id,
       source: "protected-call",
@@ -93,8 +103,9 @@ async function collectSignals(
     )
     .eq("acknowledged", false)
     .gte("created_at", since)
-    .limit(1000);
-  note("scraper_alerts", scraperError);
+    .order("created_at", { ascending: false })
+    .limit(READ_LIMIT);
+  note("scraper_alerts", scraperError, scraperAlerts);
   for (const r of scraperAlerts ?? []) {
     signals.push({
       id: r.id,
@@ -114,8 +125,9 @@ async function collectSignals(
     )
     .eq("is_resolved", false)
     .gte("last_seen_at", since)
-    .limit(1000);
-  note("operational_alerts", opsError);
+    .order("last_seen_at", { ascending: false })
+    .limit(READ_LIMIT);
+  note("operational_alerts", opsError, opsAlerts);
   for (const r of opsAlerts ?? []) {
     signals.push({
       id: r.id,
@@ -135,19 +147,19 @@ async function collectSignals(
     )
     .or("status.eq.error,http_status.gte.500")
     .gte("created_at", since)
-    .limit(1000);
-  note("edge_function_logs", edgeError);
+    .order("created_at", { ascending: false })
+    .limit(READ_LIMIT);
+  note("edge_function_logs", edgeError, edgeFails);
   for (const r of edgeFails ?? []) {
     signals.push({
       id: r.id,
       source: "edge-function",
       entity: r.function_name ?? "unknown",
-      severity:
-        r.http_status && r.http_status >= 500
-          ? "high"
-          : sevFromHttp(r.http_status ?? null),
+      severity: edgeFailureSeverity(r),
       title: `Edge function failure · ${r.function_name}`,
-      summary: r.error_message ?? `HTTP ${r.http_status}`,
+      summary:
+        r.error_message ??
+        "The function stopped with an error and gave no reason.",
       occurredAt: r.created_at,
       // A refused call may come from outside, whatever it calls itself.
       jobFailure:
@@ -162,8 +174,9 @@ async function collectSignals(
     .select("id, job_name, status, error_message, started_at")
     .eq("status", "error")
     .gte("started_at", since)
-    .limit(500);
-  note("cron_run_log", cronError);
+    .order("started_at", { ascending: false })
+    .limit(READ_LIMIT);
+  note("cron_run_log", cronError, cronErr);
   for (const r of cronErr ?? []) {
     signals.push({
       id: r.id,
@@ -180,8 +193,9 @@ async function collectSignals(
     .from("csp_reports")
     .select("id, blocked_uri, document_uri, violated_directive, received_at")
     .gte("received_at", since)
-    .limit(500);
-  note("csp_reports", cspError);
+    .order("received_at", { ascending: false })
+    .limit(READ_LIMIT);
+  note("csp_reports", cspError, cspReports);
   for (const r of cspReports ?? []) {
     signals.push({
       id: r.id,
@@ -202,7 +216,7 @@ async function collectSignals(
 async function upsertIncident(
   supabase: SupabaseClient,
   open: Cluster,
-  notify: (cluster: Cluster) => Promise<void>,
+  notify: (cluster: Cluster, incidentId: string) => Promise<void>,
 ): Promise<"created" | "updated" | "skipped"> {
   const { data: candidates, error: lookupError } = await supabase
     .from("soc_incidents")
@@ -242,7 +256,7 @@ async function upsertIncident(
         existing.severity,
       )
     )
-      await notify({ ...open, severity: merge.patch.severity });
+      await notify({ ...open, severity: merge.patch.severity }, existing.id);
     return "updated";
   }
 
@@ -304,7 +318,7 @@ async function upsertIncident(
       entity: c.entity,
     },
   });
-  if (shouldNotifyIncident(c)) await notify(c);
+  if (shouldNotifyIncident(c)) await notify(c, ins.id);
   return "created";
 }
 
@@ -466,82 +480,42 @@ async function closeQuietIncidents(
 }
 
 // ============ COR-2 anomaly baselines ============
-// Compare last-1h signal volume per (source,entity) to prior 7-day hourly mean.
-// Flag ≥ 4x baseline AND ≥ 5 signals as an "anomaly::" cluster incident.
+// The last hour against the seven days before it, for each source and
+// entity. Both figures are counted in the database (soc_signal_counts): the
+// rows read above stop at READ_LIMIT, so they give the samples and never the
+// counts. The rule itself is findAnomalies in ./cluster.ts.
 async function detectAnomalies(
   supabase: SupabaseClient,
+  signals: readonly RawSignal[],
   unread: Set<string>,
 ): Promise<Cluster[]> {
-  const nowIso = new Date().toISOString();
-  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const sevenDaysAgo = new Date(
-    Date.now() - 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  const hourAgo = now - 60 * 60 * 1000;
+  const hourAgoIso = new Date(hourAgo).toISOString();
+  const weekAgoIso = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Count last-hour signals grouped by (source, entity) — reuse the collection logic
-  const recentSignals = await collectSignals(supabase, oneHourAgo, unread);
-  const recentCounts = new Map<
-    string,
-    {
-      source: string;
-      entity: string;
-      count: number;
-      last: string;
-      sev: Severity;
-    }
-  >();
-  for (const s of recentSignals) {
-    const key = `${s.source}::${s.entity}`;
-    const rec = recentCounts.get(key);
-    if (rec) {
-      rec.count++;
-      if (s.occurredAt > rec.last) rec.last = s.occurredAt;
-      rec.sev = higherSeverity(rec.sev, s.severity);
-    } else {
-      recentCounts.set(key, {
-        source: s.source,
-        entity: s.entity,
-        count: 1,
-        last: s.occurredAt,
-        sev: s.severity,
-      });
-    }
-  }
-
-  // 7-day baseline: hourly-average per (source,entity)
-  const baselineSignals = await collectSignals(supabase, sevenDaysAgo, unread);
-  const baselineCounts = new Map<string, number>();
-  for (const s of baselineSignals) {
-    const key = `${s.source}::${s.entity}`;
-    baselineCounts.set(key, (baselineCounts.get(key) ?? 0) + 1);
-  }
-
-  const anomalies: Cluster[] = [];
-  for (const [key, rec] of recentCounts) {
-    if (rec.count < 5) continue;
-    const baselineHourly = (baselineCounts.get(key) ?? 0) / (7 * 24);
-    const expected = Math.max(baselineHourly, 0.5);
-    const ratio = rec.count / expected;
-    if (ratio < 4) continue;
-
-    const behind = recentSignals.filter(
-      (s) => s.source === rec.source && s.entity === rec.entity,
-    );
-    anomalies.push({
-      cluster_key: `anomaly::${key}::${hourBucket(nowIso)}`,
-      source: rec.source,
-      entity: rec.entity,
-      severity: rec.count >= 20 ? "critical" : "high",
-      title: `Anomaly · ${rec.count} ${rec.source} signals for ${rec.entity}`,
-      summary: `${rec.count} signals in last hour vs baseline of ${expected.toFixed(2)}/h (ratio ${ratio.toFixed(1)}x)`,
-      kind: "anomaly",
-      first_seen_at: oneHourAgo,
-      last_seen_at: rec.last,
-      signals: behind.map((s) => ({ id: s.id, at: s.occurredAt })).slice(0, 20),
-      jobFailure: behind.every((s) => s.jobFailure === true),
+  const counts = async (since: string): Promise<SignalCount[] | null> => {
+    const { data, error } = await supabase.rpc("soc_signal_counts", {
+      p_since: since,
     });
-  }
-  return anomalies;
+    if (error || !Array.isArray(data)) {
+      unread.add("soc_signal_counts");
+      return null;
+    }
+    return data as SignalCount[];
+  };
+  const hour = await counts(hourAgoIso);
+  const week = hour ? await counts(weekAgoIso) : null;
+  if (!hour || !week) return [];
+
+  return findAnomalies({
+    hour,
+    week,
+    recent: signals.filter((s) => Date.parse(s.occurredAt) >= hourAgo),
+    nowIso,
+    hourAgoIso,
+  });
 }
 
 // ============ COR-4 pattern rules ============
@@ -562,6 +536,7 @@ async function detectPatterns(
     .select("id, actor_id, target_user_id, role, created_at")
     .eq("action", "granted")
     .gte("created_at", oneHourAgo)
+    .order("created_at", { ascending: false })
     .limit(50);
   if (grantsError) unread.add("role_audit_log");
   for (const g of recentGrants ?? []) {
@@ -594,14 +569,15 @@ async function detectPatterns(
     .select("id, caller_id, ip_address, function_name, created_at")
     .eq("status", "denied")
     .gte("created_at", fifteenMinAgo)
-    .limit(1000);
+    .order("created_at", { ascending: false })
+    .limit(READ_LIMIT);
   if (denialsError) unread.add("protected_call_log");
   const grouped = new Map<
     string,
     { fns: Set<string>; ids: string[]; last: string }
   >();
   for (const d of denials ?? []) {
-    const key = d.caller_id ?? d.ip_address ?? "anon";
+    const key = refusedCaller(d);
     const rec = grouped.get(key) ?? {
       fns: new Set<string>(),
       ids: [] as string[],
@@ -634,7 +610,8 @@ async function detectPatterns(
     .from("csp_reports")
     .select("id, blocked_uri, violated_directive, received_at")
     .gte("received_at", fifteenMinAgo)
-    .limit(500);
+    .order("received_at", { ascending: false })
+    .limit(READ_LIMIT);
   if (cspError) unread.add("csp_reports");
   const cspGrouped = new Map<
     string,
@@ -673,107 +650,133 @@ async function detectPatterns(
 }
 
 Deno.serve(
-  withInvocationLog("soc-cluster", async (req) => {
-    if (req.method === "OPTIONS")
-      return new Response(null, { headers: corsHeaders });
-
-    const url = Deno.env.get("SUPABASE_URL");
-    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!url || !serviceKey) {
-      return new Response(JSON.stringify({ error: "server not configured" }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    // AuthN: accept cron secret header, service-role bearer, or admin JWT.
-    const cronSecret = Deno.env.get("SCRAPER_CRON_SECRET") ?? "";
-    const cronHeader = req.headers.get("x-cron-secret") ?? "";
-    const authHeader = req.headers.get("Authorization") ?? "";
-    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-
-    let allowed = Boolean(cronSecret) && cronHeader === cronSecret;
-    if (!allowed && bearer && bearer === serviceKey) allowed = true;
-    if (!allowed && bearer) {
-      const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-      if (anonKey) allowed = await isAdminCaller(url, anonKey, authHeader);
-    }
-    if (!allowed) {
-      return new Response(JSON.stringify({ error: "unauthorized" }), {
-        status: 401,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
-
-    const supabase = createClient(url, serviceKey, {
-      auth: { persistSession: false },
-    });
-    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-
-    // Calls security-alert-notify with the service role. A failed email never
-    // fails the clustering run.
-    const notify = async (cluster: Cluster): Promise<void> => {
-      try {
-        const res = await fetch(`${url}/functions/v1/security-alert-notify`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${serviceKey}`,
+  withAdminCors(
+    withInvocationLog("soc-cluster", async (req) => {
+      const url = Deno.env.get("SUPABASE_URL");
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!url || !serviceKey) {
+        return new Response(
+          JSON.stringify({ error: "server not configured" }),
+          {
+            status: 500,
+            headers: { "Content-Type": "application/json" },
           },
-          body: JSON.stringify(incidentAlert(cluster)),
-          signal: AbortSignal.timeout(15_000),
-        });
-        await res.body?.cancel();
-        if (!res.ok)
-          console.error("[soc-cluster] incident email failed:", res.status);
-      } catch {
-        console.error("[soc-cluster] incident email could not be sent");
+        );
       }
-    };
 
-    // Delisted tests close their broken_url alerts before incidents are checked.
-    const alertsClosed = await closeAlertsForDelistedTests(supabase);
-    const unread = new Set<string>();
-    const cleared = await resolveClearedScraperIncidents(supabase);
-    const signals = await collectSignals(supabase, since, unread);
-    const baseClusters = clusterSignals(signals);
-    const anomalies = await detectAnomalies(supabase, unread);
-    const patterns = await detectPatterns(supabase, unread);
+      // AuthN: accept cron secret header, service-role bearer, or admin JWT.
+      const cronSecret = Deno.env.get("SCRAPER_CRON_SECRET") ?? "";
+      const cronHeader = req.headers.get("x-cron-secret") ?? "";
+      const authHeader = req.headers.get("Authorization") ?? "";
+      const bearer = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7)
+        : "";
 
-    let created = 0,
-      updated = 0;
-    for (const c of [...baseClusters, ...anomalies, ...patterns]) {
-      const result = await upsertIncident(supabase, c, notify);
-      if (result === "created") created++;
-      else if (result === "updated") updated++;
-    }
-    // After the new signals have joined their incidents, so a cause that is still
-    // there is seen first.
-    const quiet =
-      unread.size === 0 ? await closeQuietIncidents(supabase, unread) : 0;
+      let allowed = Boolean(cronSecret) && cronHeader === cronSecret;
+      if (!allowed && bearer && bearer === serviceKey) allowed = true;
+      // Else an admin: two-step sign-in, the role, and not suspended.
+      const refusal = allowed ? null : await verifyAdminCaller(authHeader);
+      if (refusal)
+        return Response.json(
+          { error: refusal.error },
+          { status: refusal.status },
+        );
 
-    return new Response(
-      JSON.stringify({
-        ok: unread.size === 0,
-        ...(unread.size > 0
-          ? {
-              error: `Signals could not be read from ${[...unread].sort().join(", ")}.`,
-            }
-          : {}),
-        signals_scanned: signals.length,
-        base_clusters: baseClusters.length,
-        anomalies: anomalies.length,
-        patterns: patterns.length,
-        incidents_created: created,
-        incidents_updated: updated,
-        incidents_auto_resolved: cleared + quiet,
-        broken_url_alerts_closed: alertsClosed,
-        window_since: since,
-      }),
-      {
-        status: unread.size === 0 ? 200 : 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      },
-    );
-  }),
+      const supabase = createClient(url, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+      // Calls security-alert-notify with the service role, within the hourly
+      // budget for its kind of incident. A failed email never fails the clustering run.
+      let emailsHeldBack = 0;
+      const notify = async (
+        cluster: Cluster,
+        incidentId: string,
+      ): Promise<void> => {
+        if (
+          !(await outboundEmailAllowed(
+            supabase,
+            emailBudget(cluster.source),
+            INCIDENT_EMAILS_PER_HOUR,
+          ))
+        ) {
+          emailsHeldBack++;
+          await supabase.from("soc_incident_events").insert({
+            incident_id: incidentId,
+            actor_id: null,
+            event_type: "note",
+            detail: { note: EMAIL_HELD_NOTE, automatic: true },
+          });
+          return;
+        }
+        try {
+          const res = await fetch(`${url}/functions/v1/security-alert-notify`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${serviceKey}`,
+            },
+            body: JSON.stringify(incidentAlert(cluster)),
+            signal: AbortSignal.timeout(15_000),
+          });
+          await res.body?.cancel();
+          if (!res.ok)
+            console.error("[soc-cluster] incident email failed:", res.status);
+        } catch {
+          console.error("[soc-cluster] incident email could not be sent");
+        }
+      };
+
+      // Delisted tests close their broken_url alerts before incidents are checked.
+      const alertsClosed = await closeAlertsForDelistedTests(supabase);
+      const unread = new Set<string>();
+      const capped = new Set<string>();
+      const cleared = await resolveClearedScraperIncidents(supabase);
+      const signals = await collectSignals(supabase, since, unread, capped);
+      const baseClusters = clusterSignals(signals);
+      const anomalies = await detectAnomalies(supabase, signals, unread);
+      const patterns = await detectPatterns(supabase, unread);
+
+      let created = 0,
+        updated = 0;
+      for (const c of [...baseClusters, ...anomalies, ...patterns]) {
+        const result = await upsertIncident(supabase, c, notify);
+        if (result === "created") created++;
+        else if (result === "updated") updated++;
+      }
+      // After the new signals have joined their incidents, so a cause that is still
+      // there is seen first.
+      const quiet =
+        unread.size === 0 ? await closeQuietIncidents(supabase, unread) : 0;
+
+      return new Response(
+        JSON.stringify({
+          ok: unread.size === 0,
+          ...(unread.size > 0
+            ? {
+                error: `Signals could not be read from ${[...unread].sort().join(", ")}.`,
+              }
+            : {}),
+          signals_scanned: signals.length,
+          // Sources that held more rows than one read returns. Their newest
+          // rows were read, and their counts come from the database.
+          ...(capped.size > 0 ? { capped_sources: [...capped].sort() } : {}),
+          base_clusters: baseClusters.length,
+          anomalies: anomalies.length,
+          patterns: patterns.length,
+          ...(emailsHeldBack > 0 ? { emails_held_back: emailsHeldBack } : {}),
+          incidents_created: created,
+          incidents_updated: updated,
+          incidents_auto_resolved: cleared + quiet,
+          broken_url_alerts_closed: alertsClosed,
+          window_since: since,
+        }),
+        {
+          status: unread.size === 0 ? 200 : 500,
+          headers: { "Content-Type": "application/json" },
+        },
+      );
+    }),
+  ),
 );

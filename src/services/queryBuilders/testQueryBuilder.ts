@@ -1,10 +1,10 @@
 import { isSafeCategorySlug } from "@/lib/category-slug";
+import { sanitiseSearchTerm } from "@/lib/search-term";
 import { supabase } from "@/integrations/supabase/client";
 import { getSupportedProviderIds } from "@/constants/providers";
 import {
   categoryListingFilter,
   excludedNamePattern,
-  getCategorySearchTerms,
   getNameFilterForSlug,
 } from "@/constants/categories";
 import type { ComparePanelConfig } from "@/lib/comparePanels";
@@ -14,15 +14,14 @@ import type { LiveTestRow } from "@/services/transformers/testDataTransformer";
 export type UnpricedTestRow = Omit<LiveTestRow, "collection_routes">;
 
 export const COMPARE_SELECT =
-  "id, test_name, provider_id, category, canonical_category, price, is_active, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, turnaround_raw, sample_type, collection_method, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189, created_at, updated_at";
+  "id, test_name, provider_id, category, canonical_category, price, is_active, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, turnaround_raw, sample_type, collection_method, clinical_review_type, clinical_review_fee, created_at, updated_at";
 
 /** Panel comparisons read the listed tests. Callers add the prices (priceRows). */
 const PANEL_VIEW_SELECT =
-  "id, test_name, provider_id, category:category_primary, price, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, sample_type:sample_type_raw, collection_method, clinical_review_type, clinical_review_fee, lab_ukas_accredited, lab_cqc_regulated, lab_iso15189";
+  "id, test_name, provider_id, category:category_primary, price, is_addon, image_url, url, url_verified, biomarker_count, turnaround_days_text, sample_type:sample_type_raw, collection_method, clinical_review_type, clinical_review_fee";
 
-const DEFAULT_LIMIT = 600;
-
-const escapeIlike = (s: string) => s.replace(/[%,()]/g, " ").trim();
+/** A panel is a handful of tests with one name. */
+const PANEL_LIMIT = 600;
 
 /**
  * Query builder for test-related database queries
@@ -34,26 +33,31 @@ export class TestQueryBuilder {
    *   2. categoryListingFilter (the tests on that category's page)
    *   3. ilike fallback across category / name / description
    */
-  /** Panel matching: optional canonical narrowing + test-name fragments. */
+  /**
+   * Panel matching: optional canonical narrowing + test-name fragments. Tests
+   * on their own only, as on the home page's panels: Lola Health's £12 add-on
+   * once stood for it in the thyroid comparison, first of all providers.
+   */
   static buildPanelQuery(panel: ComparePanelConfig) {
     let query = supabase
       .from("unified_provider_tests")
       .select(PANEL_VIEW_SELECT)
+      .eq("is_addon", false)
       .gt("price", 0)
       .not("test_name", "ilike", "blood draw appointment")
       .order("price", { ascending: true })
-      .limit(DEFAULT_LIMIT);
+      .limit(PANEL_LIMIT);
 
     if (panel.canonicals && panel.canonicals.length > 0) {
       query = query.in("category_primary", [...panel.canonicals]);
     }
     query = query.or(
       panel.includeNames
-        .map((n) => `test_name.ilike.%${escapeIlike(n)}%`)
+        .map((n) => `test_name.ilike.%${sanitiseSearchTerm(n)}%`)
         .join(","),
     );
     for (const ex of panel.excludeNames ?? []) {
-      query = query.not("test_name", "ilike", `%${escapeIlike(ex)}%`);
+      query = query.not("test_name", "ilike", `%${sanitiseSearchTerm(ex)}%`);
     }
     return query.returns<UnpricedTestRow[]>();
   }
@@ -62,25 +66,37 @@ export class TestQueryBuilder {
    * Returns null when the category is not a plain slug (lower-case letters,
    * digits and single hyphens, at most 50 characters). The category comes
    * from the /compare URL, so nothing else may reach a filter string; callers
-   * treat null as an unknown category with no results.
+   * treat null as an unknown category with no results. The caller reads it a
+   * page at a time (allRows): a limit of 600 left out the 165 dearest of 765
+   * tests until 31/12/2026.
    */
   static buildCategoryQuery(category: string, providers: string[] = ["all"]) {
     if (category && !isSafeCategorySlug(category)) return null;
+    return this.listedIn(providers, category);
+  }
+
+  /**
+   * The listed tests of these providers and this category, for a list or for
+   * a search within it. A search once knew the main categories only, so one
+   * on the menopause page found tests of every kind.
+   */
+  static listedIn(providers: string[] = ["all"], category?: string) {
     let query = supabase
       .from("provider_tests")
       .select(COMPARE_SELECT)
       .eq("is_active", true)
       .order("price", { ascending: true })
-      .limit(DEFAULT_LIMIT);
+      .order("id", { ascending: true });
 
-    if (category && category !== "all") {
+    // Only a plain slug may reach a filter string.
+    if (category && category !== "all" && isSafeCategorySlug(category)) {
       const nameFilter = getNameFilterForSlug(category);
       if (nameFilter) {
         if (nameFilter.canonicals && nameFilter.canonicals.length > 0) {
           query = query.in("canonical_category", nameFilter.canonicals);
         }
         const orConditions = nameFilter.includeNames
-          .map((n) => `test_name.ilike.%${escapeIlike(n)}%`)
+          .map((n) => `test_name.ilike.%${sanitiseSearchTerm(n)}%`)
           .join(",");
         query = query.or(orConditions);
         if (nameFilter.excludeNames) {
@@ -93,81 +109,20 @@ export class TestQueryBuilder {
         if (listed) {
           query = query.or(listed);
         } else {
-          const categorySearchTerms = getCategorySearchTerms(category);
           const orConditions = [
             `category.ilike.%${category}%`,
             `canonical_category.ilike.%${category}%`,
             `test_name.ilike.%${category}%`,
-            ...categorySearchTerms.map((term) => `test_name.ilike.%${term}%`),
-            ...categorySearchTerms.map((term) => `description.ilike.%${term}%`),
+            `description.ilike.%${category}%`,
           ].join(",");
           query = query.or(orConditions);
         }
       }
     }
 
-    if (!providers.includes("all")) {
-      query = query.in("provider_id", providers);
-    } else {
-      query = query.in("provider_id", getSupportedProviderIds());
-    }
-
-    return query;
-  }
-
-  /**
-   * Build search query for tests. Scopes to the active category (if any)
-   * and searches across name, description, category, canonical_category,
-   * and biomarkers_list.
-   */
-  static buildSearchQuery(
-    searchTerm: string,
-    providers: string[] = ["all"],
-    category?: string,
-  ) {
-    if (!searchTerm.trim()) {
-      throw new Error("Search term cannot be empty");
-    }
-
-    const safeTerm = searchTerm.replace(/[(),]/g, " ").trim();
-
-    let query = supabase
-      .from("provider_tests")
-      .select(COMPARE_SELECT)
-      .eq("is_active", true)
-      .or(
-        [
-          `test_name.ilike.%${safeTerm}%`,
-          `description.ilike.%${safeTerm}%`,
-          `category.ilike.%${safeTerm}%`,
-          `canonical_category.ilike.%${safeTerm}%`,
-        ].join(","),
-      )
-      .order("price", { ascending: true })
-      .limit(DEFAULT_LIMIT);
-
-    if (category && category !== "all") {
-      const listed = categoryListingFilter(category);
-      if (listed) query = query.or(listed);
-    }
-
-    if (!providers.includes("all")) {
-      query = query.in("provider_id", providers);
-    } else {
-      query = query.in("provider_id", getSupportedProviderIds());
-    }
-
-    return query;
-  }
-
-  /**
-   * Build query for categories
-   */
-  static buildCategoriesQuery() {
-    return supabase
-      .from("provider_tests")
-      .select("category, canonical_category")
-      .eq("is_active", true)
-      .in("provider_id", getSupportedProviderIds());
+    return query.in(
+      "provider_id",
+      providers.includes("all") ? getSupportedProviderIds() : providers,
+    );
   }
 }

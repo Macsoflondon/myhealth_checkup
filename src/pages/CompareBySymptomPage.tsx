@@ -10,13 +10,13 @@ const BENEFITS = [
   {
     icon: Activity,
     title: "Symptom-led matching",
-    description:
-      "Start with what you're feeling and see the tests commonly used to investigate it",
+    description: "Start with what you feel and compare the tests listed for it",
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every listed provider uses UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
@@ -36,7 +36,8 @@ const CompareBySymptomPage = () => {
             "@context": "https://schema.org",
             "@type": "MedicalWebPage",
             name: "Compare tests by symptom",
-            description: "Find the right blood test based on your symptoms.",
+            description:
+              "See blood tests linked to a symptom. See your GP first about any symptom.",
             url: "https://myhealthcheckup.co.uk/compare/symptoms",
           })}
         </script>
@@ -44,11 +45,8 @@ const CompareBySymptomPage = () => {
 
       <StandardPageHero
         title="Compare by symptom"
-        strapline="Start with what you're experiencing and see the tests and biomarkers commonly used to investigate it."
-        stats={[
-          `${symptomPages.length} symptoms covered`,
-          "UKAS accredited labs",
-        ]}
+        strapline="Choose a symptom and compare the tests listed for it. See your GP first about any symptom."
+        stats={[`${symptomPages.length} symptoms covered`]}
       />
 
       <section className="py-9 sm:py-14 lg:py-16 px-4 sm:px-6 lg:px-12 xl:px-16 bg-white min-h-[60vh]">
@@ -76,7 +74,7 @@ const CompareBySymptomPage = () => {
                     {symptom.shortDescription}
                   </p>
                   <span className="flex items-center text-base font-semibold text-[#22c0d4] group-hover:text-[#e70d69] transition-colors">
-                    View recommended tests
+                    View tests to compare
                     <ArrowRight className="w-4 h-4 ml-1 group-hover:translate-x-1 transition-transform" />
                   </span>
                 </div>

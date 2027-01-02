@@ -46,17 +46,15 @@ const AboutUsPage = () => {
                 private health testing in the UK. No paid rankings. No in-house
                 lab promotions. Just transparent, biomarker-level comparison
                 across blood tests, cancer screening, wellness panels, hormone
-                testing, and longevity diagnostics, all from UKAS-accredited
-                laboratories, CQC-regulated clinics, and ISO 15189-certified
-                facilities.
+                testing, and longevity diagnostics.
               </p>
               <p>{COMMISSION.summary}</p>
               <p>
-                Our platform lists accredited private diagnostic providers from
-                across the UK. You can compare tests not just by price, but by
-                the specific biomarkers included, turnaround time, sample
-                method, and location options. Everything you need to make an
-                informed decision, in one place, for free.
+                Our platform lists private diagnostic providers from across the
+                UK. You can compare tests not just by price, but by the specific
+                biomarkers included, turnaround time, sample method, and
+                location options. Everything you need to make an informed
+                decision, in one place, for free.
               </p>
               <p className="text-xl font-semibold text-[#081129]">
                 We are not a marketplace. We are decision infrastructure.
@@ -75,10 +73,8 @@ const AboutUsPage = () => {
                 Too many people wait until symptoms appear before taking action
                 on their health. Long NHS waiting lists, complex referral
                 pathways, and a lack of accessible information make that worse.
-                The NHS waiting list stood at 7.3 million patients in late 2025.
-                Median waits for consultant-led referrals are running at over 13
-                weeks. People are being left behind, and they are increasingly
-                turning to private diagnostics to take back control.
+                People are being left behind, and they are increasingly turning
+                to private diagnostics to take back control.
               </p>
               <p>
                 YourHealth Checkup puts that control in your hands. No GP
@@ -121,32 +117,29 @@ const AboutUsPage = () => {
               <p>
                 This capability would be a UK first. Nothing equivalent exists
                 in the private diagnostics market today. We are building it to
-                align with the NHS Long Term Plan, the 2024 Elective Reform
-                Plan, and the UK Government's Major Conditions Strategy, all of
-                which prioritise early detection, prevention, and private-public
-                diagnostic integration.
+                align with the NHS Long Term Plan and NHS England's plan
+                “Reforming elective care for patients”.
               </p>
             </div>
           </section>
 
-          {/* Why accreditation matters */}
+          {/* How we show accreditation */}
           <section className="mb-16">
             <h3 className="font-montserrat font-bold text-2xl md:text-3xl text-[#081129] mb-4">
-              Why accreditation matters
+              How we show accreditation
             </h3>
             <div className="h-0.5 w-16 bg-[#22c0d4] mb-6 rounded-full" />
             <div className="font-['DM_Sans'] text-[#081129]/85 text-base md:text-lg leading-relaxed space-y-4">
               <p>
-                Every provider featured on YourHealth Checkup is screened
-                against the highest standards before inclusion. We only list
-                providers operating from UKAS-accredited laboratories,
-                CQC-regulated facilities, and ISO 15189-certified environments.
-                If a provider does not meet those standards, they are not on our
-                platform. It is that straightforward.
+                UKAS accredits medical laboratories against ISO 15189. The Care
+                Quality Commission (CQC) registers health services in England.
+                We record what both public registers show for each provider we
+                list.
               </p>
               <p>
-                We believe accreditation is not a nice-to-have. It is the
-                minimum standard your health decisions deserve.
+                A test or a provider page carries a UKAS or CQC badge only where
+                we hold the register reference. The provider's page names the
+                laboratory, its reference and the date we checked it.
               </p>
             </div>
           </section>

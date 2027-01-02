@@ -10,13 +10,12 @@ import {
 } from "@/api/supabase/biomarkerAudit.api";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { ConfirmButton } from "@/components/control/confirm-button";
+import { ReadState } from "@/components/control/read-state";
 import {
   DataTable,
   EmptyState,
-  ErrorNote,
   KpiGrid,
   KpiTile,
-  LoadingRows,
   Panel,
   StatusPill,
 } from "@/components/os/ui";
@@ -25,8 +24,10 @@ import {
   useRequestPriceSync,
 } from "@/hooks/os/use-price-sync";
 import { applyProviderBiomarkerList } from "@/lib/admin/biomarker-apply.functions";
+import { actionErrorText } from "@/lib/admin/read-error";
 import { sameNames } from "@/lib/admin/biomarker-audit-rules";
 import {
+  AUDIT_WINDOW_HOURS,
   onlyIn,
   type BiomarkerDifference,
   type ProviderComparison,
@@ -60,21 +61,25 @@ export default function AdminBiomarkerAuditPage() {
     refetchInterval: queued ? 30_000 : 5 * 60_000,
   });
 
-  const error = sync.error ?? audit.error;
   return (
     <div className="space-y-6">
       <p className="max-w-prose text-sm text-muted-foreground">
         Every price sync reads the provider's own page and compares its
-        biomarkers with the list we show. It fills a list that is empty. It
-        never changes one we hold: you see the difference here and decide.
+        biomarkers with the list we show. When the page names other biomarkers,
+        the sync stores the page's list and the change log keeps ours. A
+        difference it cannot settle is shown here for you to decide.
       </p>
-      {error ? (
-        <ErrorNote error={error} />
-      ) : sync.data && audit.data ? (
-        <AuditBody sync={sync.data} audit={audit.data} />
-      ) : (
-        <LoadingRows rows={8} />
-      )}
+      <ReadState query={sync} what="The price sync status" rows={8}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <EmptyState title="No provider has a price sync on this copy of the database" />
+          ) : (
+            <ReadState query={audit} what="The comparison" rows={8}>
+              {(data) => <AuditBody sync={rows} audit={data} />}
+            </ReadState>
+          )
+        }
+      </ReadState>
       <ArchivedAudits />
     </div>
   );
@@ -134,7 +139,7 @@ function AuditBody({
           value={formatInt(Math.max(0, active - compared))}
           hint={
             compared > 0
-              ? `${plural(sum("unreadable"), "page")} gave no list we could read, ${plural(sum("filled"), "empty list")} filled`
+              ? `${plural(sum("unreadable"), "test")} listed below with the reason, ${plural(sum("filled"), "empty list")} filled`
               : "Not a match and not a fault: nothing has been compared"
           }
         />
@@ -145,7 +150,7 @@ function AuditBody({
         subtitle="Medichecks publishes only a number of biomarkers, so its check compares counts."
         source={{
           label: "Latest price sync of each provider",
-          window: "last 24 hours",
+          window: `last ${AUDIT_WINDOW_HOURS} hours`,
         }}
         actions={
           <ConfirmButton
@@ -194,10 +199,11 @@ function AuditBody({
                     variant="outline"
                     className="h-10"
                     pending={
-                      request.isPending &&
-                      request.variables === provider.providerId
+                      (request.isPending &&
+                        request.variables === provider.providerId) ||
+                      (row?.queued_jobs ?? 0) > 0
                     }
-                    disabled={request.isPending || (row?.queued_jobs ?? 0) > 0}
+                    disabled={request.isPending}
                     title={`Check ${providerName(provider.providerId)} now?`}
                     description={CHECK_EFFECT}
                     confirmLabel="Check now"
@@ -219,7 +225,7 @@ function AuditBody({
 }
 
 const CHECK_EFFECT =
-  "This runs the provider's price sync, because the sync makes the comparison. It also updates live prices and links to match the provider, as the six-hourly schedule does. Results appear here within about 15 minutes.";
+  "This runs the provider's price sync, because the sync makes the comparison. It also updates live prices and links to match the provider, as the six-hourly schedule does. A Lola Health sync compares a quarter of its lists, so all four quarters take a day. Results appear here within about 15 minutes.";
 
 function LastChecked({
   provider,
@@ -326,9 +332,9 @@ function Difference({
       applyList({ data: { runId: item.runId, testId } }),
     onSuccess: (result) =>
       result.ok ? toast.success(result.message) : toast.error(result.message),
-    onError: () =>
-      toast.error("Nothing was changed.", {
-        description: "Sign in again with your two-step code and retry.",
+    onError: (error) =>
+      toast.error("The change was not confirmed.", {
+        description: actionErrorText(error),
       }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: AUDIT_KEY }),
   });
@@ -452,8 +458,8 @@ function Unreadable({ audit }: { audit: BiomarkerAudit }) {
   if (total === 0) return null;
   return (
     <Panel
-      title={`Pages with no list we could read (${formatInt(total)})`}
-      subtitle="We compared nothing for these tests, so any list we show has not been checked."
+      title={`Tests not compared (${formatInt(total)})`}
+      subtitle="Each sync read these tests and could not compare their lists. The reason is beside each one. Any list we show for them has not been checked."
     >
       <DataTable
         columns={[
@@ -483,7 +489,7 @@ function Unreadable({ audit }: { audit: BiomarkerAudit }) {
       />
       {total > audit.unreadable.length && (
         <p className="mt-3 text-xs text-muted-foreground">
-          {plural(total - audit.unreadable.length, "more page")} counted but not
+          {plural(total - audit.unreadable.length, "more test")} counted but not
           listed. Each sync keeps its first 50.
         </p>
       )}
@@ -495,7 +501,7 @@ function Unreadable({ audit }: { audit: BiomarkerAudit }) {
 function ArchivedAudits() {
   const [open, setOpen] = useState(false);
   const archive = useQuery({
-    queryKey: ["biomarker-audit-archive"],
+    queryKey: ["control", "biomarker-audit-archive"],
     queryFn: fetchArchivedAudit,
     enabled: open,
     staleTime: Infinity,
@@ -514,33 +520,31 @@ function ArchivedAudits() {
           which also matched "health". Do not rely on them. No result was ever
           applied.
         </p>
-        {archive.isLoading ? (
-          <LoadingRows rows={4} />
-        ) : archive.error ? (
-          <ErrorNote error={archive.error} />
-        ) : (
-          <DataTable
-            columns={[
-              { key: "date", label: "Date" },
-              { key: "test", label: "Test" },
-              { key: "provider", label: "Provider" },
-              { key: "result", label: "Result" },
-              { key: "ours", label: "Ours", align: "right" },
-              { key: "found", label: "Found", align: "right" },
-            ]}
-            rows={(archive.data ?? []).map((row) => ({
-              key: row.id,
-              cells: {
-                date: formatDate(row.created_at),
-                test: row.test_name,
-                provider: providerName(row.provider_id),
-                result: row.delta.replace(/-/g, " "),
-                ours: formatInt(row.stored_count),
-                found: formatInt(row.scraped_count),
-              },
-            }))}
-          />
-        )}
+        <ReadState query={archive} what="The older runs">
+          {(older) => (
+            <DataTable
+              columns={[
+                { key: "date", label: "Date" },
+                { key: "test", label: "Test" },
+                { key: "provider", label: "Provider" },
+                { key: "result", label: "Result" },
+                { key: "ours", label: "Ours", align: "right" },
+                { key: "found", label: "Found", align: "right" },
+              ]}
+              rows={older.map((row) => ({
+                key: row.id,
+                cells: {
+                  date: formatDate(row.created_at),
+                  test: row.test_name,
+                  provider: providerName(row.provider_id),
+                  result: row.delta.replace(/-/g, " "),
+                  ours: formatInt(row.stored_count),
+                  found: formatInt(row.scraped_count),
+                },
+              }))}
+            />
+          )}
+        </ReadState>
       </div>
     </details>
   );

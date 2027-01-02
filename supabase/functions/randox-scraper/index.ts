@@ -4,7 +4,11 @@
  * Firecrawl URL discovery. Writes via shared provenance pipeline.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { getErrorMessage, internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  getErrorMessage,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import { decodeEntities, htmlToText } from "../_shared/scrape/html.ts";
 import { deriveRandoxSample } from "../_shared/scrape/randoxSample.ts";
 import {
@@ -14,6 +18,9 @@ import {
   finishScrapeRun,
   newCounters,
 } from "../_shared/scrape/index.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -429,9 +436,10 @@ async function fetchWithDelay(url: string, delay = 1500): Promise<string> {
       Accept: "text/html,application/xhtml+xml",
       "Accept-Language": "en-GB,en;q=0.9",
     },
+    signal: AbortSignal.timeout(20_000),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.text();
+  return await limitedText(res);
 }
 
 async function discoverUrlsWithFirecrawl(
@@ -449,9 +457,10 @@ async function discoverUrlsWithFirecrawl(
         search: "product",
         limit: 200,
       }),
+      signal: AbortSignal.timeout(20_000),
     });
     if (!res.ok) return [];
-    const data = await res.json();
+    const data = JSON.parse(await limitedText(res));
     const links: string[] = data.links || [];
     return links.filter(
       (u: string) =>
@@ -464,10 +473,18 @@ async function discoverUrlsWithFirecrawl(
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS")
     return new Response(null, { headers: corsHeaders });
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -642,7 +659,11 @@ Deno.serve(async (req) => {
             .eq("id", result.providerTestId);
         }
       } catch (err) {
-        counters.errors.push({ test: url, message: getErrorMessage(err) });
+        console.error(`[randox] ${url}:`, getErrorMessage(err));
+        counters.errors.push({
+          test: url,
+          message: "the page could not be read or stored",
+        });
       }
     }
 
@@ -673,8 +694,8 @@ Deno.serve(async (req) => {
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err) {
-    const msg = getErrorMessage(err);
-    console.error("[randox] fatal:", msg);
+    console.error("[randox] fatal:", getErrorMessage(err));
+    const msg = GENERIC_ERROR_MESSAGE;
     await supabase
       .from("scraping_jobs")
       .update({ status: "failed", error_message: msg })

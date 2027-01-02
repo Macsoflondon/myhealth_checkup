@@ -5,7 +5,9 @@ import PageBanner from "@/components/sections/PageBanner";
 import {
   Home,
   FlaskConical,
-  Info,
+  BookOpen,
+  Building2,
+  TestTube2,
   ShieldCheck,
   LifeBuoy,
   type LucideIcon,
@@ -25,43 +27,109 @@ const siteStructure: SitemapSection[] = [
       { name: "Home", path: "/" },
       { name: "Compare tests", path: "/compare" },
       { name: "Test categories", path: "/test-categories" },
-      { name: "Intelligent search", path: "/search" },
+      { name: "Search", path: "/search" },
+      { name: "Popular tests", path: "/popular-tests" },
+      { name: "Compare by goal", path: "/compare/goals" },
+      { name: "Compare by symptom", path: "/compare/symptoms" },
       { name: "How it works", path: "/how-it-works" },
+      { name: "How we rank tests", path: "/how-we-rank" },
       { name: "About us", path: "/about" },
+      { name: "About our reviewer", path: "/about/medical-review" },
     ],
   },
   {
-    title: "Health testing services",
+    title: "Tests by category",
     icon: FlaskConical,
     links: [
-      { name: "Cancer screening", path: "/tests/cancer" },
-      { name: "Diabetes testing", path: "/tests/diabetes" },
+      { name: "Blood tests", path: "/tests/blood-tests" },
+      { name: "Home test kits", path: "/at-home-tests" },
+      { name: "General health", path: "/tests/general-health" },
+      { name: "Wellness", path: "/wellness" },
+      { name: "Thyroid", path: "/tests/thyroid" },
+      { name: "Hormones", path: "/tests/hormones" },
       { name: "Heart health", path: "/tests/heart" },
-      { name: "Vitamin deficiency", path: "/tests/vitamins" },
+      { name: "Diabetes", path: "/tests/diabetes" },
+      { name: "Vitamins", path: "/tests/vitamins" },
       { name: "Gut health", path: "/tests/gut" },
+      { name: "Cancer screening", path: "/tests/cancer" },
+      {
+        name: "Compare cancer screening tests",
+        path: "/cancer-screening-compare",
+      },
+      { name: "Fertility", path: "/fertility-tests" },
+      { name: "Sports performance", path: "/sports-performance" },
       { name: "Men's health", path: "/tests/mens-health" },
       { name: "Women's health", path: "/tests/womens-health" },
     ],
   },
   {
-    title: "Information & support",
-    icon: Info,
+    title: "Single test pages",
+    icon: TestTube2,
     links: [
-      { name: "FAQs", path: "/faqs" },
-      { name: "Health resources", path: "/blog" },
-      { name: "Contact us", path: "/contact" },
+      { name: "General health test", path: "/test/general-health" },
+      { name: "Iron profile test", path: "/test/iron-profile" },
+      { name: "Lipid profile test", path: "/test/lipid-profile" },
+      { name: "Male hormones test", path: "/test/male-hormones" },
+      { name: "Female hormones test", path: "/test/female-hormones" },
+      { name: "Well woman test", path: "/test/well-woman" },
+      {
+        name: "Medichecks men's health tests",
+        path: "/medichecks/mens-health",
+      },
+    ],
+  },
+  {
+    title: "Providers and tools",
+    icon: Building2,
+    links: [
+      { name: "Providers we compare", path: "/trusted-providers" },
+      { name: "Compare providers", path: "/providers/compare" },
+      { name: "Test finder", path: "/find-test" },
+      { name: "Hidden gap detector", path: "/hidden-gap-detector" },
+      { name: "Blood test analysis", path: "/blood-test-analysis" },
       { name: "Partners", path: "/partners" },
     ],
   },
   {
-    title: "Legal & compliance",
+    title: "Guides and reading",
+    icon: BookOpen,
+    links: [
+      { name: "Biomarker guides", path: "/guides" },
+      { name: "Biomarker library", path: "/biomarker-database" },
+      { name: "Cancer biomarkers", path: "/cancer-biomarkers-reference" },
+      { name: "Conditions", path: "/conditions" },
+      { name: "Health resources", path: "/blog" },
+      {
+        name: "What private blood tests cost",
+        path: "/blog/private-blood-test-cost-guide",
+      },
+      {
+        name: "Ferritin and iron tests compared",
+        path: "/blog/ferritin-vs-iron-comparison-guide",
+      },
+      {
+        name: "Testosterone levels by age",
+        path: "/blog/testosterone-levels-by-age",
+      },
+      { name: "FAQs", path: "/faqs" },
+    ],
+  },
+  {
+    title: "Legal and support",
     icon: ShieldCheck,
     links: [
+      { name: "Contact us", path: "/contact" },
+      { name: "Complaints", path: "/complaints" },
+      { name: "Legal hub", path: "/legal" },
       { name: "Privacy policy", path: "/privacy-policy" },
       { name: "Terms and conditions", path: "/terms" },
       { name: "Cookie policy", path: "/cookies" },
       { name: "Review scores policy", path: "/review-scores-policy" },
       { name: "Accessibility", path: "/accessibility" },
+      { name: "Trust and security", path: "/trust" },
+      { name: "Affiliate disclosure", path: "/affiliate-disclosure" },
+      { name: "Fair trading", path: "/fair-trading" },
+      { name: "Modern slavery", path: "/modern-slavery" },
     ],
   },
 ];
@@ -73,7 +141,7 @@ const SitemapPage = () => {
       <main className="flex-grow bg-[#f7f9fc]">
         <PageBanner
           title="Site map"
-          subtitle="Navigate our complete site structure and find exactly what you're looking for."
+          subtitle="Every section of the site, in one list."
         />
 
         <div className="container mx-auto px-4 py-12">
@@ -121,8 +189,7 @@ const SitemapPage = () => {
                     </h2>
                   </div>
                   <p className="text-sm text-[#081129]/70 mb-6">
-                    Try our intelligent search, or contact our team and we will
-                    point you in the right direction.
+                    Search the tests by name, or send us a message.
                   </p>
                 </div>
                 <div className="flex flex-col gap-3">
@@ -130,11 +197,11 @@ const SitemapPage = () => {
                     to="/search"
                     className="inline-flex min-h-6 items-center py-1 text-sm font-medium text-brand-turquoise-text hover:text-[#081129] hover:underline underline-offset-4 transition-colors"
                   >
-                    Try intelligent search →
+                    Search tests →
                   </Link>
                   <Link
                     to="/contact"
-                    className="inline-flex items-center justify-center w-full bg-gradient-to-r from-[#22c0d4] to-[#e70d69] text-white font-semibold text-sm py-2.5 px-4 rounded-lg hover:opacity-90 transition-opacity"
+                    className="inline-flex items-center justify-center w-full bg-brand-pink text-white font-semibold text-sm py-2.5 px-4 rounded-lg hover:opacity-90 transition-opacity"
                   >
                     Contact us
                   </Link>

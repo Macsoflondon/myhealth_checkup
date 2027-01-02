@@ -4,18 +4,24 @@ import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminMFA } from "@/hooks/useAdminMFA";
 import { Loader2 } from "lucide-react";
-import { AdminMFAGuard } from "@/components/admin/AdminMFAGuard";
+import {
+  AccessCheckFailed,
+  AdminMFAGuard,
+} from "@/components/admin/AdminMFAGuard";
+import { createSessionCache } from "@/lib/admin/session-cache";
 import { logger } from "@/lib/logger";
 
 /**
- * Cached role verification, keyed by `userId:role`. Without this every admin
+ * Cached role verification, keyed by `userId:role`, for one session. Without this every admin
  * route mount re-queried `user_roles`; a slow/never-settling query left the
  * guard stuck on "Verifying access...", which reads as the entire admin app
  * freezing after a heavy page (e.g. the encryption audit) has run.
  */
-const ROLE_CACHE_TTL_MS = 5 * 60 * 1000;
 const ROLE_QUERY_TIMEOUT_MS = 10_000;
-const roleCache = new Map<string, { authorized: boolean; at: number }>();
+const roleCache = createSessionCache<true>(5 * 60 * 1000);
+
+const ROLE_CHECK_FAILED =
+  "Your admin role could not be read. Check your connection and try again.";
 
 interface AdminRouteProps {
   children: React.ReactNode;
@@ -30,6 +36,8 @@ interface AdminRouteProps {
  * 2. For admins, MFA enrolment + verification (AAL2) is required before any
  *    admin content renders. This is mandatory under Cyber Essentials Plus v3.3.
  * 3. Loading and error states never reveal admin UI structure.
+ * 4. A check that failed says so and offers to try again. Only an answer of
+ *    "no" sends the person away.
  */
 export const AdminRoute = ({
   children,
@@ -38,11 +46,18 @@ export const AdminRoute = ({
   const { user, isLoading: authLoading } = useAuth();
   const navigate = useNavigate();
   const cacheKey = user ? `${user.id}:${requiredRole}` : null;
-  const cached = cacheKey ? roleCache.get(cacheKey) : undefined;
-  const cacheFresh =
-    !!cached && Date.now() - cached.at < ROLE_CACHE_TTL_MS && cached.authorized;
+  const cacheFresh = cacheKey ? roleCache.get(cacheKey) === true : false;
   const [isVerifying, setIsVerifying] = useState(!cacheFresh);
-  const [isAuthorized, setIsAuthorized] = useState(cacheFresh);
+  // The account and role that passed, so it never covers another account.
+  const [authorizedKey, setAuthorizedKey] = useState(
+    cacheFresh ? cacheKey : null,
+  );
+  const isAuthorized = cacheKey !== null && authorizedKey === cacheKey;
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  // The client hands out a new user object whenever it refreshes the session.
+  // Only another account needs another check.
+  const userId = user?.id;
 
   // MFA gate (only meaningful for admins; moderators are not currently MFA-gated).
   const enforceMFA = requiredRole === "admin";
@@ -54,20 +69,15 @@ export const AdminRoute = ({
     const verifyAdminAccess = async () => {
       if (authLoading) return;
 
-      if (!user) {
+      if (!userId) {
         navigate("/admin/login");
         return;
       }
 
-      const key = `${user.id}:${requiredRole}`;
-      const entry = roleCache.get(key);
-      if (
-        entry &&
-        Date.now() - entry.at < ROLE_CACHE_TTL_MS &&
-        entry.authorized
-      ) {
-        roleCache.set(key, { authorized: true, at: Date.now() });
-        setIsAuthorized(true);
+      const key = `${userId}:${requiredRole}`;
+      if (roleCache.get(key)) {
+        roleCache.set(key, true);
+        setAuthorizedKey(key);
         setIsVerifying(false);
         return;
       }
@@ -85,7 +95,7 @@ export const AdminRoute = ({
           supabase
             .from("user_roles")
             .select("role")
-            .eq("user_id", user.id)
+            .eq("user_id", userId)
             .eq("role", requiredRole)
             .maybeSingle(),
           timeout,
@@ -95,25 +105,26 @@ export const AdminRoute = ({
 
         if (error) {
           logger.error("Error verifying admin role:", error);
-          navigate("/");
+          setRoleError(ROLE_CHECK_FAILED);
           return;
         }
 
         if (!roleRow) {
           logger.warn("Unauthorized admin access attempt:", {
-            userId: user.id,
+            userId,
             requiredRole,
           });
           navigate("/");
           return;
         }
 
-        roleCache.set(key, { authorized: true, at: Date.now() });
-        setIsAuthorized(true);
+        roleCache.set(key, true);
+        setRoleError(null);
+        setAuthorizedKey(key);
       } catch (error) {
         if (cancelled) return;
         logger.error("Admin verification failed:", error);
-        navigate("/");
+        setRoleError(ROLE_CHECK_FAILED);
       } finally {
         if (!cancelled) setIsVerifying(false);
       }
@@ -123,12 +134,12 @@ export const AdminRoute = ({
     return () => {
       cancelled = true;
     };
-  }, [user, authLoading, navigate, requiredRole]);
+  }, [userId, authLoading, navigate, requiredRole, attempt]);
 
   if (authLoading || isVerifying || (enforceMFA && mfa.isLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="text-center">
+        <div role="status" className="text-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary mx-auto" />
           <p className="mt-4 text-muted-foreground">Verifying access...</p>
         </div>
@@ -136,7 +147,17 @@ export const AdminRoute = ({
     );
   }
 
-  if (!isAuthorized) return null;
+  if (!isAuthorized)
+    return roleError ? (
+      <AccessCheckFailed
+        reason={roleError}
+        onRetry={() => {
+          setRoleError(null);
+          setIsVerifying(true);
+          setAttempt((count) => count + 1);
+        }}
+      />
+    ) : null;
 
   if (enforceMFA) {
     return (
@@ -145,6 +166,7 @@ export const AdminRoute = ({
         needsMFASetup={mfa.needsMFASetup}
         needsMFAVerification={mfa.needsMFAVerification}
         isLoading={mfa.isLoading}
+        error={mfa.error}
         onMFAComplete={mfa.checkMFAStatus}
       >
         {children}

@@ -21,7 +21,6 @@ const evidenceInput = z
 interface CategoryEvidence {
   matches: boolean;
   isAddon: boolean;
-  biomarkerCount: number;
 }
 
 /** Public catalogue evidence only: prose is evaluated here, never sent as a list payload. */
@@ -55,7 +54,7 @@ export const getCategoryEvidence = createServerFn({ method: "POST" })
         const { data: rows, error } = await client
           .from("unified_provider_tests")
           .select(
-            "id,test_name,provider_id,is_addon,category:category_primary,description,biomarkers_list,biomarker_count",
+            "id,test_name,provider_id,is_addon,category:category_primary,description,biomarkers_list",
           )
           .in("id", data.ids);
         if (error) throw new Error("Catalogue evidence unavailable");
@@ -73,10 +72,6 @@ export const getCategoryEvidence = createServerFn({ method: "POST" })
                 biomarkers: normalizeBiomarkers(row.biomarkers_list),
               }),
             isAddon: isTestAddon(row),
-            biomarkerCount:
-              row.biomarker_count && row.biomarker_count > 0
-                ? row.biomarker_count
-                : normalizeBiomarkers(row.biomarkers_list).length,
           };
         }
         return evidence;

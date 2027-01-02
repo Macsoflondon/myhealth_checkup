@@ -6,6 +6,7 @@ import { StandardPageHero } from "@/components/layout/StandardPageHero";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { Search } from "lucide-react";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { providerArticlesQuery } from "@/lib/blog/article-query";
 import { ArticleImage } from "@/components/tests/ArticleImage";
 import type { BlogArticle } from "@/types/blog.types";
@@ -15,6 +16,8 @@ const formatDate = (dateStr: string) =>
     day: "numeric",
     month: "long",
     year: "numeric",
+    // The same day on the server and in every browser.
+    timeZone: "Europe/London",
   });
 
 interface FeaturedCardProps {
@@ -115,7 +118,13 @@ const FeaturedCard: React.FC<FeaturedCardProps> = ({
 const PAGE_SIZE = 12;
 
 const HealthBlogPage: React.FC = () => {
-  const { data: articles = [] } = useQuery(providerArticlesQuery);
+  const {
+    data: articles = [],
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery(providerArticlesQuery);
   const checkedAt = articles.reduce(
     (latest, article) =>
       article.checkedAt && article.checkedAt > latest
@@ -213,14 +222,19 @@ const HealthBlogPage: React.FC = () => {
         <StandardPageHero
           title="Health Resource Hub"
           strapline="Articles from the diagnostics providers we work with, gathered in one centralised resource hub. Each headline links straight back to the original source, so you can read more about a provider or test directly from them."
-          stats={[
-            `${articles.length} articles`,
-            `${allProviders.length} providers`,
-            `${categories.length - 1} topics`,
-            checkedAt
-              ? `Last checked ${new Date(checkedAt).toLocaleDateString("en-GB")}`
-              : "Last check unavailable",
-          ]}
+          stats={
+            // Nothing is counted until the articles are read.
+            articles.length === 0
+              ? []
+              : [
+                  `${articles.length} articles`,
+                  `${allProviders.length} providers`,
+                  `${categories.length - 1} topics`,
+                  checkedAt
+                    ? `Last checked ${new Date(checkedAt).toLocaleDateString("en-GB", { timeZone: "Europe/London" })}`
+                    : "Last check unavailable",
+                ]
+          }
         />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
@@ -315,7 +329,13 @@ const HealthBlogPage: React.FC = () => {
             })}
           </div>
 
-          {filtered.length === 0 ? (
+          {isError && articles.length === 0 ? (
+            <ReadFailed
+              message="We could not load the articles just now."
+              busy={isFetching}
+              onRetry={() => void refetch()}
+            />
+          ) : filtered.length === 0 ? (
             <div
               className="text-center py-16"
               style={{
@@ -324,7 +344,9 @@ const HealthBlogPage: React.FC = () => {
                 color: "#64748b",
               }}
             >
-              No articles found for this selection.
+              {isPending
+                ? "Loading articles…"
+                : "No articles found for this selection."}
             </div>
           ) : (
             <>

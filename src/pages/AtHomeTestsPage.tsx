@@ -1,7 +1,3 @@
-import {
-  TURNAROUND_NOT_STATED,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
 import React, { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useSearchParams } from "@/lib/router-compat";
@@ -23,22 +19,15 @@ import {
 } from "@/components/category/CategoryPageLayout";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import {
-  useAtHomeTests,
-  type AtHomeTest,
-} from "@/hooks/queries/useAtHomeTests";
+import { useAtHomeTests } from "@/hooks/queries/useAtHomeTests";
 import { AT_HOME_SECTIONS, findAtHomeSection } from "@/config/atHomeSections";
+import { atHomeCards } from "@/lib/at-home-cards";
 import { SubcategoryChips } from "@/components/category/SubcategoryChips";
-import { normalizeBiomarkers } from "@/utils/normalize-biomarkers";
-import { categoryMenuIconFor } from "@/components/header/menuIcons";
-import { describeSampleType } from "@/lib/sampleType";
-import { priceHeadline } from "@/lib/collection-routes";
-import { homeKitFirst } from "@/lib/collectionVariants";
 
 const SEO = {
   title: "Compare UK at-home health test kits | YourHealth Checkup",
   description:
-    "Compare at-home test kits from UKAS-accredited UK providers. Home test kits posted to your door: finger-prick, QuickDraw, saliva, stool and urine samples, with prices, biomarkers and typical turnaround times.",
+    "Compare at-home test kits from UK providers. Home test kits posted to your door: finger-prick, QuickDraw, saliva, stool and urine samples, with prices, biomarkers and typical turnaround times.",
   keywords:
     "at home test kits, at home blood test, home testing kit, finger prick test, saliva test, stool test, private blood test UK",
   canonical: "https://myhealthcheckup.co.uk/at-home-tests",
@@ -53,57 +42,16 @@ const HERO_BENEFITS = [
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every sample analysed by UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
-    title: "Fast online results",
-    description: "Typical turnaround in a few days, delivered securely online",
+    title: "Result times",
+    description: "Each test shows the time its provider states",
   },
 ] as const;
-
-const cleanName = (name: string) =>
-  name
-    .replace(/\s*[-–|].*$/, "")
-    .replace(/\s+Blood Test$/i, "")
-    .replace(/\s+for Enhanced Health$/i, "")
-    .replace(/\s*\| Book Online today$/i, "");
-
-const toCategoryTestItem = (test: AtHomeTest): CategoryTestItem => {
-  const tag = test.category || "General Health";
-  // This page is about home kits, so the kit price leads.
-  const routes = homeKitFirst(test.collection_routes);
-  const headline = priceHeadline({ ...test, collection_routes: routes });
-  const biomarkers = normalizeBiomarkers(test.biomarkers_list);
-  return {
-    id: test.id,
-    providerId: test.provider_id,
-    popular: test.is_popular,
-    badge: tag,
-    badgeColor: categoryMenuIconFor("At Home Test Kits").color,
-    provider: test.provider_id,
-    testPrice: test.price,
-    routes,
-    priceNum: headline.amount ?? 0,
-    price: `${headline.text} (${headline.shortLabel})`,
-    turnaround: test.turnaround_days_text || TURNAROUND_NOT_STATED,
-    turnaroundDays: turnaroundSortDays(test.turnaround_days_text),
-    biomarkerCount: test.biomarker_count || biomarkers.length || 0,
-    title: cleanName(test.test_name),
-    desc:
-      test.description ||
-      `At-home test (${describeSampleType(test.sample_type).label ?? "self-collected sample"}) analysed by a UKAS-accredited UK lab.`,
-    biomarkers,
-    tag,
-    collection: test.sample_type || "At-home kit",
-    url_verified: test.url_verified,
-    url: test.url || undefined,
-    imageUrl: test.image_url || undefined,
-    homeKitAvailable: test.home_kit_available,
-    clinicVisitAvailable: test.clinic_visit_available,
-  } satisfies CategoryTestItem;
-};
 
 const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <>
@@ -113,7 +61,7 @@ const StatusShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       <main className="flex-1">
         <CategoryStandardHero
           pillLabel="At-home test kits"
-          subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
+          subtitle="Compare at-home test kits from UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
         />
         <section className="pt-8 pb-[72px] px-4 sm:px-6 lg:px-10 bg-white min-h-[60vh]">
           <div className="max-w-[1280px] mx-auto">{children}</div>
@@ -201,23 +149,10 @@ const AtHomeTestsPage: React.FC = () => {
     [atHomeTests],
   );
 
-  const tests: CategoryTestItem[] = useMemo(() => {
-    if (!atHomeTests) return [];
-    if (section) {
-      return atHomeTests
-        .filter((t) => section.categories.includes(t.canonical_category ?? ""))
-        .map(toCategoryTestItem);
-    }
-    // Landing view: every kit, tagged by health area so the top filter pills
-    // match the shared category layout.
-    return atHomeTests.map((t) => {
-      const area = AT_HOME_SECTIONS.find((def) =>
-        def.categories.includes(t.canonical_category ?? ""),
-      );
-      const item = toCategoryTestItem(t);
-      return area ? { ...item, tag: area.label, badge: area.label } : item;
-    });
-  }, [atHomeTests, section]);
+  const tests: CategoryTestItem[] = useMemo(
+    () => atHomeCards(atHomeTests ?? [], section?.slug ?? null),
+    [atHomeTests, section],
+  );
 
   if (isLoading || (isFetching && !atHomeTests)) {
     return (
@@ -251,7 +186,7 @@ const AtHomeTestsPage: React.FC = () => {
         seoKeywords={SEO.keywords}
         canonicalUrl={SEO.canonical}
         headline="At-home test kits"
-        subtitle="Compare at-home test kits from UKAS-accredited UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
+        subtitle="Compare at-home test kits from UK providers: finger-prick, saliva, stool and urine samples, with clear pricing, full biomarker lists and typical turnaround times."
         tests={tests}
         subsectionNav={
           <SubcategoryChips
@@ -275,7 +210,7 @@ const AtHomeTestsPage: React.FC = () => {
   return (
     <CategoryPageLayout
       seoTitle={`${section.label} at-home test kits | YourHealth Checkup`}
-      seoDescription={`Compare ${section.label.toLowerCase()} at-home test kits from UKAS-accredited UK labs, with prices, biomarkers and typical turnaround times.`}
+      seoDescription={`Compare ${section.label.toLowerCase()} at-home test kits from UK providers, with prices, biomarkers and typical turnaround times.`}
       seoKeywords={SEO.keywords}
       canonicalUrl={`${SEO.canonical}?subcategory=${section.slug}`}
       headline={`${section.label} at-home test kits`}

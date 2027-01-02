@@ -25,6 +25,7 @@ export const GlobalComparisonBar = () => {
       <ComparisonBar
         selectedTests={compareItems}
         onRemoveTest={(id) => compareStore.remove(id)}
+        onReorder={(tests) => compareStore.set(tests)}
         onCompare={() =>
           navigate(compareResultsPath(compareItems.map((t) => t.id)))
         }

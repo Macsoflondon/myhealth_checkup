@@ -28,6 +28,11 @@ vi.mock("react-helmet-async", () => ({ Helmet: nothing }));
 vi.mock("@/components/layout/Header", () => ({ default: nothing }));
 vi.mock("@/components/layout/Footer", () => ({ default: nothing }));
 vi.mock("@/components/sections/QuizCTABanner", () => ({ default: nothing }));
+// The Partners page shows each provider's entries from the accreditation
+// record, which it reads from the database.
+vi.mock("@/components/providers/AccreditationBadges", () => ({
+  AccreditationChips: nothing,
+}));
 
 const ROOT = process.cwd();
 const NONE_TODAY = "No provider pays us commission today";
@@ -168,14 +173,22 @@ describe("commission statements", () => {
         ),
       );
     expect(hardcoded).toEqual([]);
+    // Until 02/01/2027 a shared constant, externalLinkProps, marked every
+    // link it was spread on as paid. It is gone, so a link gets its rel from
+    // the rule or types one that the check above reads.
+    expect(
+      files("src").filter((file) =>
+        /externalLinkProps/.test(readFileSync(join(ROOT, file), "utf8")),
+      ),
+    ).toEqual([]);
     const surfaces = [
       "src/components/compare/ProviderComparisonSidebar.tsx",
       "src/components/compare/ProviderPriceComparison.tsx",
       "src/components/compare/ProviderComparisonTable.tsx",
       "src/components/compare/GroupedTestsTable.tsx",
-      "src/components/compare/TestProviderPriceTable.tsx",
       "src/components/cards/UniversalTestCard.tsx",
-      "src/components/providers/ProviderTestDetailModal.tsx",
+      // The booking link of the test page and of its price table.
+      "src/components/booking/ProviderBookingLink.tsx",
       "src/components/templates/ProviderTestDetailTemplate.tsx",
       "src/pages/ProviderProfilePage.tsx",
       "src/pages/ContactPage.tsx",
@@ -188,17 +201,39 @@ describe("commission statements", () => {
       const anchors =
         readFileSync(join(ROOT, file), "utf8").match(/<a\s[\s\S]*?>/g) ?? [];
       expect(anchors.length, file).toBeGreaterThan(0);
-      for (const anchor of anchors) {
-        if (!/target="_blank"|externalLinkProps/.test(anchor)) continue;
+      const opening = anchors.filter((anchor) =>
+        /target="_blank"/.test(anchor),
+      );
+      expect(opening.length, file).toBeGreaterThan(0);
+      for (const anchor of opening)
         expect(anchor, file).toMatch(/rel=\{provider(?:Link|Url)Rel\(/);
-      }
     }
+    // The price table books through the shared link and types no anchor that
+    // opens a provider's page.
+    const priceTable = readFileSync(
+      join(ROOT, "src/components/compare/TestProviderPriceTable.tsx"),
+      "utf8",
+    );
+    expect(priceTable).toContain("<ProviderBookingLink");
+    expect(priceTable).not.toMatch(/target="_blank"/);
   });
 
-  it("keeps llms.txt on the same wording", () => {
-    const llms = readFileSync(join(ROOT, "public/llms.txt"), "utf8");
+  it("keeps llms.txt on the same wording", async () => {
+    const llms = readFileSync(join(ROOT, "src/discovery/llms.txt"), "utf8");
     expect(llms).toBe(withCommissionLine(llms));
     expect(llms).toContain(commissionCopy().statement);
+
+    // The /llms.txt route works the line out again, so a file left behind
+    // by a new referral code still answers with the right one.
+    const stale = llms.replace(
+      /^Editorial independence:.*$/m,
+      "Editorial independence: out of date.",
+    );
+    expect(stale).not.toBe(llms);
+    expect(withCommissionLine(stale)).toBe(llms);
+    expect(
+      readFileSync(join(ROOT, "src/routes/llms[.]txt.ts"), "utf8"),
+    ).toContain("withCommissionLine(file)");
   });
 });
 
@@ -273,14 +308,16 @@ describe("the pages follow the link settings", () => {
         biomarkerNames: [],
         collection: "Not stated",
         checkedAt: null,
-        reviewFee: "Not stated",
+        review: null,
         bookingUrl: `/api/public/affiliate-click?test=test-${providerId}`,
       }));
       for (const Box of [ProviderComparisonSidebar, ProviderPriceComparison]) {
         const { getAllByRole, unmount } = render(
           <Box providers={providers} testName="Source test" />,
         );
-        const links = getAllByRole("link", { name: /^Book$/ });
+        // The name goes on to say which test and provider the link books.
+        const links = getAllByRole("link", { name: /^Book / });
+        expect(links).toHaveLength(providers.length);
         for (const [index, link] of links.entries()) {
           const provider = providers[index]!;
           expect(link.getAttribute("href")).toBe(provider.bookingUrl);
@@ -289,6 +326,30 @@ describe("the pages follow the link settings", () => {
             (link.getAttribute("rel") ?? "").split(" ").includes("sponsored"),
           ).toBe(commissionProviderIds(config).includes(provider.providerId));
         }
+        unmount();
+      }
+      // The booking link that the test page and its price table share.
+      const { ProviderBookingLink } =
+        await import("@/components/booking/ProviderBookingLink");
+      for (const [providerId, url] of [
+        ["lola-health", "https://lolahealth.com/products/test"],
+        ["medichecks", "https://www.medichecks.com/products/test"],
+      ] as const) {
+        const { getByRole, unmount } = render(
+          <ProviderBookingLink
+            url={url}
+            providerId={providerId}
+            testId="test-1"
+            placement="detail"
+          >
+            Book
+          </ProviderBookingLink>,
+        );
+        const link = getByRole("link", { name: "Book" });
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(
+          (link.getAttribute("rel") ?? "").split(" ").includes("sponsored"),
+        ).toBe(commissionProviderIds(config).includes(providerId));
         unmount();
       }
       const { providerUrlRel } =

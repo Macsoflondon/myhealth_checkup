@@ -18,17 +18,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
-        with: { node-version: "20" }
+        with: { node-version: "22" }
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: "1.4.4" }
       - run: bun install --frozen-lockfile
       - name: Type check
-        run: npx tsc --noEmit -p tsconfig.json
-      # Formatting is left out of the gate on purpose: Lovable commits straight
-      # to main without running Prettier, and layout is not a defect. Every
-      # other rule must pass. `npm run lint` still reports formatting locally.
+        run: bash scripts/checks.sh types
       - name: Lint (rules, not layout)
-        run: npx eslint . --rule 'prettier/prettier:off' --quiet
+        run: bash scripts/checks.sh lint
 
   edge-function-tests:
     name: deno test (edge functions)
@@ -37,11 +34,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: denoland/setup-deno@v2
         with: { deno-version: "2.9.10" }
-      # Tests that call the deployed functions are ignored here: they run only
-      # with MHC_LIVE_FUNCTION_TESTS=1 (supabase/functions/_shared/testing/live-test.ts).
+      - name: Type check every function entry point
+        run: bash scripts/checks.sh functions-types
       - name: Edge function unit tests
-        working-directory: supabase/functions
-        run: deno test --no-lock --allow-env --allow-net --allow-read --allow-sys --allow-import .
+        run: bash scripts/checks.sh functions
 
   # The database functions behind Crux Control's figures, the price sync
   # queue, the health alerts and the access rules each have a scenario suite.
@@ -70,22 +66,36 @@ jobs:
       # Each suite builds and drops its own throwaway database on the service
       # above. None of them reaches a real Supabase project.
       - name: Run every suite
+        run: bash scripts/checks.sh sql
+
+  # The suites above build the part of the schema they test. This builds all of
+  # it, from every migration, and asks what only the whole can answer: no
+  # function open to everyone but the four that must be, row level security on
+  # every table a visitor may read, Crux Control's figures open to an admin, the
+  # health check on real tables, the generated types, and that a copy of the
+  # database calls nobody. The Supabase Preview check proves only that the
+  # migrations run. Until 01/01/2027 one developer's machine held these rules.
+  #
+  # It reads no secret and reaches no Supabase project: the script starts its
+  # own server without a network port, with a stand-in for pg_net.
+  whole-database:
+    name: Rules on the whole database
+    # Named, not "latest": the packages below are built for this release.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "22" }
+      # PostgreSQL's own archive, which ubuntu's package adds. Production runs
+      # version 17. The archive keeps the newest 17.x only, so no closer pin holds.
+      - name: Install PostgreSQL 17
         run: |
-          set -uo pipefail
-          failed=""
-          for suite in access-rules account-access ai-os categories \
-            collection-routes control-figures cron-overview edge-result-times \
-            feed-list price-sync provider-stated-ratings public-reads public-score-columns ratings-schedule review-listings security-scan sync-secret system-health; do
-            echo "::group::${suite}"
-            if bash "scripts/sql-tests/run-${suite}.sh"; then
-              echo "::endgroup::"
-            else
-              echo "::endgroup::"
-              echo "::error::The ${suite} suite failed."
-              failed="${failed} ${suite}"
-            fi
-          done
-          if [ -n "${failed}" ]; then
-            echo "Failed:${failed}"
-            exit 1
-          fi
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common patch
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-17 postgresql-17-cron postgresql-17-pgvector
+      - name: Build the database from every migration and check its rules
+        env:
+          PREVIEW_REPLAY_APT: /
+        run: bash scripts/checks.sh database

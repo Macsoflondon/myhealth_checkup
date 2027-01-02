@@ -11,9 +11,13 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { PasswordStrengthIndicator } from "@/components/auth/PasswordStrengthIndicator";
-import { validatePassword, validateEmail } from "@/lib/passwordValidation";
-import { AlertCircle, Lock } from "lucide-react";
-import { useAccountLockout } from "@/hooks/useAccountLockout";
+import {
+  MIN_PASSWORD_LENGTH,
+  validateEmail,
+  validatePassword,
+} from "@/lib/passwordValidation";
+import { AlertCircle } from "lucide-react";
+import { signInErrorMessage } from "@/lib/sign-in-error";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { MfaStepUp } from "@/components/auth/MfaStepUp";
 import { getAalStatus } from "@/lib/mfa";
@@ -22,14 +26,6 @@ import { SIGN_IN_ONLY, loadAuthSettings } from "@/lib/auth-settings";
 
 const Auth = () => {
   const { user, isLoading } = useAuth();
-  const {
-    isLocked,
-    remainingTimeFormatted,
-    attemptsRemaining,
-    recordFailedAttempt,
-    recordSuccessfulLogin,
-    canAttemptLogin,
-  } = useAccountLockout();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -65,22 +61,13 @@ const Auth = () => {
     };
   }, []);
 
-  // Clear any stale lockout data and load saved email on mount
+  // Load the saved email on mount
   useEffect(() => {
-    // Clear lockout counter so previous failed attempts don't block login
-    try {
-      localStorage.removeItem("login_attempts");
-    } catch {
-      /* storage unavailable */
-    }
-    recordSuccessfulLogin(); // resets lockout state in the hook
-
     const savedEmail = localStorage.getItem("rememberedEmail");
     if (savedEmail) {
       setEmail(savedEmail);
       setRememberMe(true);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleForgotPassword = async (e: React.FormEvent) => {
@@ -103,7 +90,7 @@ const Auth = () => {
       });
 
       if (error) {
-        toast.error(error.message || "Failed to send reset email");
+        toast.error(signInErrorMessage(error));
         return;
       }
 
@@ -166,14 +153,6 @@ const Auth = () => {
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Check if account is locked (brute-force protection)
-    if (!isSignUp && !canAttemptLogin()) {
-      toast.error(
-        `Account temporarily locked. Try again in ${remainingTimeFormatted}.`,
-      );
-      return;
-    }
-
     if (!validateForm()) {
       return;
     }
@@ -205,7 +184,9 @@ const Auth = () => {
               "An account with this email already exists. Try signing in instead.",
             );
           } else if (error.message.includes("Password should be at least")) {
-            toast.error("Password must be at least 6 characters long");
+            toast.error(
+              `Password must be at least ${MIN_PASSWORD_LENGTH} characters long`,
+            );
           } else if (error.message.includes("Invalid email")) {
             toast.error("Please enter a valid email address");
           } else {
@@ -222,32 +203,9 @@ const Auth = () => {
           password,
         });
         if (error) {
-          // Local lockout only: server-side limits are Supabase Auth's own,
-          // which count real failed sign-ins rather than caller-reported ones.
-          const { isNowLocked, attemptsRemaining: remaining } =
-            recordFailedAttempt();
-
-          // Handle specific auth errors
-          if (error.message.includes("Invalid login credentials")) {
-            if (isNowLocked) {
-              toast.error(
-                "Too many failed attempts. Account locked for 15 minutes.",
-              );
-            } else {
-              toast.error(
-                `Invalid email or password. ${remaining} attempt${remaining !== 1 ? "s" : ""} remaining.`,
-              );
-            }
-          } else if (error.message.includes("Email not confirmed")) {
-            toast.error("Please confirm your email address before signing in.");
-          } else {
-            toast.error(error.message || "Sign in failed");
-          }
+          toast.error(signInErrorMessage(error));
           return;
         }
-
-        // Record successful login (resets lockout counter)
-        recordSuccessfulLogin();
 
         // Handle Remember Me
         if (rememberMe) {
@@ -264,7 +222,7 @@ const Auth = () => {
           return;
         }
 
-        toast.success("Logged in successfully!");
+        toast.success("You are signed in.");
         navigate(afterAuthTarget);
       }
     } catch (error) {
@@ -285,7 +243,7 @@ const Auth = () => {
               description="Two-step verification is switched on for this account. Enter the 6-digit code from your authenticator app to finish signing in."
               onVerified={() => {
                 setPendingStepUp(false);
-                toast.success("Logged in successfully!");
+                toast.success("You are signed in.");
                 navigate(afterAuthTarget);
               }}
               onCancel={async () => {
@@ -345,7 +303,7 @@ const Auth = () => {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full flex items-center justify-center gap-2 bg-[#22c0d4] text-[#e70d69] text-base rounded drop-shadow-md font-medium"
+                className="w-full flex items-center justify-center gap-2 bg-[#e70d69] hover:bg-[#c60a5b] text-white text-base rounded drop-shadow-md font-medium"
               >
                 {loading ? "Sending..." : "Send reset link"}
               </Button>
@@ -391,32 +349,6 @@ const Auth = () => {
           <h2 className="type-section-title text-center mb-6 text-primary">
             {isSignUp ? "Create an account" : "Sign in"}
           </h2>
-
-          {/* Account Lockout Warning */}
-          {!isSignUp && isLocked && (
-            <Alert variant="destructive" className="mb-4">
-              <Lock className="h-4 w-4" />
-              <AlertDescription>
-                Account temporarily locked due to too many failed attempts.
-                Please try again in {remainingTimeFormatted}.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {/* Low attempts warning */}
-          {!isSignUp &&
-            !isLocked &&
-            attemptsRemaining <= 2 &&
-            attemptsRemaining > 0 && (
-              <Alert className="mb-4 border-amber-500 bg-amber-50">
-                <AlertCircle className="h-4 w-4 text-amber-600" />
-                <AlertDescription className="text-amber-800">
-                  Warning: {attemptsRemaining} login attempt
-                  {attemptsRemaining !== 1 ? "s" : ""} remaining before
-                  temporary lockout.
-                </AlertDescription>
-              </Alert>
-            )}
 
           <form onSubmit={handleAuth} className="space-y-4">
             {isSignUp && (
@@ -479,7 +411,7 @@ const Auth = () => {
                   Password{" "}
                   {isSignUp && (
                     <span className="text-xs text-muted-foreground">
-                      (minimum 8 characters)
+                      (minimum {MIN_PASSWORD_LENGTH} characters)
                     </span>
                   )}
                 </Label>
@@ -507,7 +439,7 @@ const Auth = () => {
                 required
                 disabled={loading}
                 className={passwordError ? "border-destructive" : ""}
-                minLength={isSignUp ? 8 : 6}
+                minLength={isSignUp ? MIN_PASSWORD_LENGTH : 6}
               />
               {isSignUp && password && (
                 <PasswordStrengthIndicator
@@ -544,8 +476,8 @@ const Auth = () => {
 
             <Button
               type="submit"
-              disabled={loading || (!isSignUp && isLocked)}
-              className="w-full flex items-center justify-center gap-2 bg-[#22c0d4] text-[#e70d69] text-base rounded drop-shadow-md font-medium"
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 bg-[#e70d69] hover:bg-[#c60a5b] text-white text-base rounded drop-shadow-md font-medium"
             >
               {loading ? "Processing..." : isSignUp ? "Sign up" : "Sign in"}
             </Button>
@@ -566,7 +498,7 @@ const Auth = () => {
                 <div className="flex flex-col gap-3">
                   <GoogleSignInButton
                     mode={isSignUp ? "signup" : "signin"}
-                    disabled={loading || (!isSignUp && isLocked)}
+                    disabled={loading}
                     onLoading={setLoading}
                     nextPath={nextPath}
                   />

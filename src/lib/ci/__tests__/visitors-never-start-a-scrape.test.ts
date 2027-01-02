@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { AI_TOOL_COMPANY } from "@/lib/ai/ai-consent";
 
 /**
  * A visitor's page reads listings from the database. It never asks an edge
@@ -43,6 +44,18 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
+const UNREAD = "a name this guard cannot read";
+/** The callers that take a name from their own callers, and what they hold. */
+const TAKES_A_NAME: Record<string, RegExp> = {
+  // The shared caller: edgeInvoke("name") is read where it is used.
+  "src/lib/edgeInvoke.ts": /export async function edgeInvoke/,
+  "src/api/supabase/os.api.ts": /const FUNCTION = "os-plugins"/,
+  // The AI tools' caller: its name is typed as one of the tools in
+  // AI_TOOL_COMPANY, and none of those fetches a provider's website (below).
+  "src/lib/ai/invoke-ai-tool.ts":
+    /export async function invokeAiTool<T = unknown>\(\s*tool: AiTool,/,
+};
+
 /** The function named by each invoke(), edgeInvoke() or /functions/v1/ use. */
 function functionsCalled(source: string): string[] {
   const names: string[] = [];
@@ -66,11 +79,12 @@ function functionsCalled(source: string): string[] {
     if (source[at] !== "(") continue;
     at++;
     skipSpace();
-    const literal = /^["'`]([a-z0-9-]+)["'`]/.exec(source.slice(at, at + 80));
-    if (literal) names.push(literal[1]);
+    const literal = /^["'`]([a-z0-9-]+)["'`/]/.exec(source.slice(at, at + 80));
+    // A name held in a constant or handed in cannot be read here.
+    names.push(literal?.[1] ?? UNREAD);
   }
-  for (const match of source.matchAll(/\/functions\/v1\/([a-z0-9-]+)/g))
-    names.push(match[1]);
+  for (const match of source.matchAll(/\/functions\/v1\/(\$\{|[a-z0-9-]+)/g))
+    names.push(match[1] === "${" ? UNREAD : match[1]!);
   return names;
 }
 
@@ -99,6 +113,28 @@ describe("fetches of a provider's website", () => {
     expect(
       started.filter(({ file, name }) => ADMIN_ACTIONS[file] !== name),
     ).toEqual([]);
+  });
+
+  it("always name the function where the call is, so that the rule above can read it", () => {
+    expect(functionsCalled("supabase.functions.invoke(FN)")).toEqual([UNREAD]);
+    expect(functionsCalled("fetch(`${base}/functions/v1/${name}`)")).toEqual([
+      UNREAD,
+    ]);
+    const unread = calls
+      .filter(({ name }) => name === UNREAD)
+      .map(({ file }) => file);
+    expect([...new Set(unread)].sort()).toEqual(
+      Object.keys(TAKES_A_NAME).sort(),
+    );
+    for (const [file, holds] of Object.entries(TAKES_A_NAME))
+      expect(readFileSync(join(ROOT, file), "utf8"), file).toMatch(holds);
+  });
+
+  it("lets the AI tools' caller name no function that fetches a provider", () => {
+    const tools = Object.keys(AI_TOOL_COMPANY);
+    expect(tools.length).toBeGreaterThan(0);
+    expect(tools.filter((name) => providerFetchers.includes(name))).toEqual([]);
+    expect(tools.filter((name) => FETCHES_PROVIDERS.test(name))).toEqual([]);
   });
 
   it("lists only admin actions that still exist", () => {

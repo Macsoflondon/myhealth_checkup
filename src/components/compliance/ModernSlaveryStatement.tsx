@@ -32,9 +32,8 @@ const ModernSlaveryStatement = () => {
           <div className="flex items-start gap-3">
             <CheckCircle className="h-5 w-5 text-green-600 mt-1" />
             <p className="text-brand-navy">
-              We only partner with UKAS-accredited, CQC-regulated, ISO
-              15189-certified providers who meet strict ethical and regulatory
-              standards.
+              We list UK providers of private health tests, and we record what
+              the UKAS and CQC public registers show for each one.
             </p>
           </div>
           <div className="flex items-start gap-3">

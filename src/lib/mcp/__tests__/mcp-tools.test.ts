@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolContext } from "@lovable.dev/mcp-js";
+import { migrationFile, newestDefinition } from "@/test/migration-file";
 
 type Result = {
   data?: unknown;
@@ -36,6 +37,7 @@ function builder(table: string) {
     "lte",
     "lt",
     "is",
+    "not",
     "order",
     "limit",
     "range",
@@ -302,6 +304,69 @@ describe("public tools", () => {
     ).toEqual([]);
   });
 
+  it("words an incomplete list's count as the provider does", () => {
+    const only = (over: Record<string, unknown>) =>
+      testLimitations({
+        price: 50,
+        total_expected_cost: 50,
+        biomarker_count: 150,
+        biomarkers_listed: 40,
+        url_verified: true,
+        collection_fee_type: "none",
+        turnaround_days_text: "2 days",
+        ...over,
+      });
+    expect(only({ biomarker_count_qualifier: "up to" })).toEqual([
+      "Only 40 of up to 150 biomarkers are listed by name; the list is incomplete.",
+    ]);
+    expect(only({ measurement_type: "allergens" })).toEqual([
+      "Only 40 of 150 allergens are listed by name; the list is incomplete.",
+    ]);
+    expect(only({})).toEqual([
+      "Only 40 of 150 biomarkers are listed by name; the list is incomplete.",
+    ]);
+  });
+
+  it("get_test gives the words for a list that names a panel", () => {
+    const words = "21 tests listed, including 1 panel";
+    const limits = (panel_label: string | null) =>
+      testLimitations({
+        price: 50,
+        total_expected_cost: 50,
+        biomarker_count: 21,
+        biomarkers_listed: 21,
+        url_verified: true,
+        collection_fee_type: "none",
+        turnaround_days_text: "2 days",
+        panel_label,
+      });
+    expect(limits(null)).toEqual([]);
+    expect(limits(words)).toHaveLength(1);
+    expect(limits(words)[0]).toContain(words);
+  });
+
+  it("every tool that gives a count asks for its word, unit and foods", async () => {
+    const row = { id: T1, biomarker_count: 150, biomarkers_list: [] };
+    state.tables.unified_provider_tests = [
+      { data: row },
+      { data: [row] },
+      { data: [row, { ...row, id: T2 }] },
+    ];
+    await run(getTest, { id: T1 });
+    await run(searchTests, { sort: "price_asc", limit: 5, offset: 0 });
+    await run(compareTests, { test_ids: [T1, T2] });
+    const selects = state.calls.filter((c) => c.method === "select");
+    expect(selects).toHaveLength(3);
+    for (const { args } of selects)
+      for (const column of [
+        "biomarker_count_qualifier",
+        "measurement_type",
+        "food_count",
+        "panel_label",
+      ])
+        expect(String(args[0])).toContain(column);
+  });
+
   it("list_categories returns slugs", async () => {
     state.rpc.mcp_list_categories = {
       data: [
@@ -559,6 +624,76 @@ describe("favourites", () => {
     expect(f.updated_at).toBe("2026-09-30");
   });
 
+  it("search_tests answers an empty page past the last match, with the total", async () => {
+    state.tables.unified_provider_tests = [
+      {
+        data: null,
+        error: {
+          code: "PGRST103",
+          message: "Requested range not satisfiable",
+        } as { message: string },
+      },
+      { data: null, count: 3 },
+    ];
+    const r = await run(searchTests, {
+      sort: "price_asc",
+      limit: 5,
+      offset: 50,
+    });
+    expect(r.isError).toBeUndefined();
+    expect(r.structuredContent).toMatchObject({
+      total_matches: 3,
+      offset: 50,
+      results: [],
+    });
+  });
+
+  it("search_tests says so when the total past the last match cannot be read", async () => {
+    state.tables.unified_provider_tests = [
+      {
+        data: null,
+        error: {
+          code: "PGRST103",
+          message: "Requested range not satisfiable",
+        } as { message: string },
+      },
+      { data: null, error: { message: "secret detail" } },
+    ];
+    const r = await run(searchTests, {
+      sort: "price_asc",
+      limit: 5,
+      offset: 50,
+    });
+    expect(r.isError).toBe(true);
+    expect(JSON.stringify(r)).not.toContain("secret detail");
+  });
+
+  it("a saved test says when its total leaves out the blood draw", async () => {
+    state.tables.favorites = [
+      { data: [{ id: "f", test_id: T1, price: 19, created_at: "x" }] },
+    ];
+    state.tables.unified_provider_tests = [
+      {
+        data: [
+          {
+            id: T1,
+            price: 19,
+            total_expected_cost: 19,
+            collection_fee_type: "self_arranged",
+            collection_fee_amount: 35,
+          },
+        ],
+      },
+    ];
+    const { favourites, note } = (await run(listMyFavourites, { limit: 10 }))
+      .structuredContent as { favourites: unknown[]; note: string };
+    expect(favourites[0]).toMatchObject({
+      collection_fee_type: "self_arranged",
+      collection_fee_amount: 35,
+    });
+    expect(note).toMatch(/self_arranged or varies.*leaves out the blood draw/);
+  });
+
   it("remove_favourite scopes the delete to the caller", async () => {
     state.tables.favorites = [{ data: [{ id: "f" }] }];
     const r = await run(removeFavourite, { test_id: T1 });
@@ -701,6 +836,23 @@ describe("admin tools", () => {
     expect(r.structuredContent).toBeUndefined();
   });
 
+  it("get_business_summary counts confirmed subscribers only", async () => {
+    state.rpc.has_role = { data: true };
+    await run(getBusinessSummary, { days: 30 });
+    // Every count of the table asks for one status: active.
+    const calls = state.calls.filter(
+      (call) => call.table === "newsletter_subscribers",
+    );
+    expect(calls.filter((call) => call.method === "select")).toHaveLength(1);
+    expect(calls.filter((call) => /^n?eq$/.test(call.method))).toEqual([
+      {
+        table: "newsletter_subscribers",
+        method: "eq",
+        args: ["status", "active"],
+      },
+    ]);
+  });
+
   it("get_price_movements passes provider, direction and threshold to SQL", async () => {
     state.rpc.has_role = { data: true };
     await run(getPriceMovements, {
@@ -744,6 +896,44 @@ describe("admin tools", () => {
     )[0];
     expect(inc.entity).toBe("[ip masked]");
     expect(inc.title).toBe("login by [email masked]");
+  });
+
+  it("get_security_posture and get_catalogue_coverage count past the first 1,000 rows", async () => {
+    const page = (n: number, row: Record<string, unknown>) => ({
+      data: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, ...row })),
+    });
+    state.rpc.has_role = { data: true };
+    state.tables.csp_reports = [
+      page(1000, { violated_directive: "img-src" }),
+      page(388, { violated_directive: "script-src" }),
+    ];
+    state.tables.soc_incidents = [page(130, { severity: "low" })];
+    const posture = (await run(getSecurityPosture, { days: 90 }))
+      .structuredContent!;
+    expect(posture.csp_reports_total).toBe(1388);
+    expect(posture.csp_reports_by_directive).toEqual({
+      "img-src": 1000,
+      "script-src": 388,
+    });
+    expect(posture.open_incidents_total).toBe(130);
+    expect(posture.open_incidents).toHaveLength(100);
+
+    state.tables.provider_tests = [
+      page(1000, { provider_id: "randox" }),
+      page(5, { provider_id: "medichecks" }),
+    ];
+    state.tables.category_test_mapping = [
+      page(1000, { provider_test_id: "r1" }),
+      page(639, { provider_test_id: "r2" }),
+    ];
+    state.tables.categories = [{ data: null, count: 16 }];
+    const coverage = (await run(getCatalogueCoverage, { stale_after_days: 30 }))
+      .structuredContent!;
+    expect(coverage).toMatchObject({
+      total_active_tests: 1005,
+      category_test_mappings: 1639,
+      active_categories: 16,
+    });
   });
 
   it("list_scraper_alerts truncates messages", async () => {
@@ -834,19 +1024,21 @@ describe("admin tools", () => {
 });
 
 describe("migration: mcp_log_denied_tool_call", () => {
-  it("matches the hardened production version", async () => {
-    const { readFileSync } = await import("node:fs");
-    const sql = readFileSync(
-      "supabase/migrations/20261001090000_mcp_server_upgrade.sql",
-      "utf8",
-    );
-    const start = sql.indexOf("FUNCTION public.mcp_log_denied_tool_call");
-    const body = sql.slice(start, sql.indexOf("$$;", start));
+  it("matches the hardened production version", () => {
+    const body = newestDefinition("public.mcp_log_denied_tool_call");
     expect(body).toContain("SECURITY DEFINER");
     expect(body).toContain("'^[a-z_]{1,60}$'");
     expect(body).toContain("v_tool := 'unknown'");
     expect(body).toContain("interval '10 minutes'");
+    // At most 20 rows an hour from one account, added by a later migration.
+    expect(body).toMatch(/interval '1 hour'\s*\) >= 20 THEN/);
     expect(body).toContain("IF auth.uid() IS NULL");
-    expect(sql).not.toContain("favorites_user_id_test_id_key");
+  });
+
+  it("came without a second rule on favourites", async () => {
+    const { readFileSync } = await import("node:fs");
+    expect(
+      readFileSync(migrationFile("mcp_server_upgrade"), "utf8"),
+    ).not.toContain("favorites_user_id_test_id_key");
   });
 });

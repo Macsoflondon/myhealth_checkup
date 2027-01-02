@@ -10,7 +10,7 @@ import {
   PolicySection,
   SupportEmail,
 } from "@/components/compliance/policy-parts";
-import { openCookieSettings } from "@/lib/consent";
+import { mayLoadThirdPartyScript, openCookieSettings } from "@/lib/consent";
 import {
   STORED_ITEMS,
   type StorageCategory,
@@ -69,12 +69,19 @@ const ItemList = ({ items }: { items: readonly StoredItem[] }) => (
 );
 
 const CookieSettings = () => {
-  const [status, setStatus] = useState<"idle" | "opening" | "failed">("idle");
+  const [status, setStatus] = useState<
+    "idle" | "opening" | "failed" | "signed-in"
+  >("idle");
   return (
     <div className="space-y-3">
       <Button
         disabled={status === "opening"}
         onClick={() => {
+          // The banner never loads while a session is stored in this browser.
+          if (!mayLoadThirdPartyScript(window.location.pathname)) {
+            setStatus("signed-in");
+            return;
+          }
           setStatus("opening");
           void openCookieSettings().then((opened) =>
             setStatus(opened ? "idle" : "failed"),
@@ -83,6 +90,12 @@ const CookieSettings = () => {
       >
         Change my cookie choice
       </Button>
+      {status === "signed-in" && (
+        <p role="alert" className="text-sm font-medium">
+          We do not load the cookie banner while you are signed in. Sign out to
+          change your choice.
+        </p>
+      )}
       {status === "failed" && (
         <p role="alert" className="text-sm font-medium">
           The cookie settings did not open. If you never accepted statistics, we

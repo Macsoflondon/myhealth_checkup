@@ -8,13 +8,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
 import { verifyAdminCaller, type AdminRefusal } from "./admin-access.ts";
 import { internalErrorResponse } from "./errors.ts";
 
-export const adminCorsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
 export interface RpcAnswer {
   data: unknown;
   error: { code?: string; message: string } | null;
@@ -48,9 +41,16 @@ export const liveAdminRpc: AdminRpcDeps = {
 export function adminJson(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...adminCorsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   });
 }
+
+/**
+ * Our own functions write a sentence with a capital letter. The database uses
+ * the same two codes for its own faults, in lower case, and can name a table, a
+ * function or a role in them: "cannot extract elements from a scalar".
+ */
+const isOurSentence = (message: string) => /^[A-Z]/.test(message);
 
 /** Refused values the database explains in plain words, safe to show. */
 const REFUSED_VALUE = "22023";
@@ -68,17 +68,17 @@ export async function runAdminRpc(
   try {
     const { data, error } = await deps.rpc(authHeader, name, args);
     if (!error) return adminJson(toBody(data));
-    if (error.code === REFUSED_VALUE)
+    if (error.code === REFUSED_VALUE && isOurSentence(error.message))
       return adminJson({ error: `${error.message}.` }, 400);
     if (error.code === MALFORMED_VALUE)
       return adminJson(
         { error: "A test id in the request is not valid." },
         400,
       );
-    if (error.code === NOT_ALLOWED)
+    if (error.code === NOT_ALLOWED && isOurSentence(error.message))
       return adminJson({ error: `${error.message}.` }, 403);
-    return internalErrorResponse(context, error, adminCorsHeaders);
+    return internalErrorResponse(context, error, {});
   } catch (error) {
-    return internalErrorResponse(context, error, adminCorsHeaders);
+    return internalErrorResponse(context, error, {});
   }
 }

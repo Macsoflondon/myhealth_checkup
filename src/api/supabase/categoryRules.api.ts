@@ -1,13 +1,9 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { edgeInvoke } from "@/lib/edgeInvoke";
 import { supabase } from "@/integrations/supabase/client";
 import { toReadError } from "@/lib/admin/read-error";
 
 // Category pages, rules and confirmed decisions (migrations *_category_pages_and_confirmed_tests
 // and *_category_rules_applied). The database decides; this only reads and asks.
-
-// category_pages is not in the generated types until the migration is applied.
-const db = supabase as unknown as SupabaseClient;
 
 export interface CategoryPage {
   /** Value stored in provider_tests.canonical_category. */
@@ -44,6 +40,15 @@ export interface CategoryReview {
   matching: number;
   pages: CategoryPage[];
   tests: CategoryReviewTest[];
+  /** Provider sections nobody wrote a rule for, over every open test. */
+  sections_without_rule: SectionWithoutRule[];
+}
+
+export interface SectionWithoutRule {
+  provider_id: string;
+  source_section: string;
+  tests: number;
+  example: string;
 }
 
 export interface CategoryChange {
@@ -82,7 +87,11 @@ export async function fetchCategoryReview(
     // this was set. It keeps a preview a preview while a release goes out.
     dryRun: true,
   });
-  if (!Array.isArray(review?.tests) || !Array.isArray(review?.pages))
+  if (
+    !Array.isArray(review?.tests) ||
+    !Array.isArray(review?.pages) ||
+    !Array.isArray(review?.sections_without_rule)
+  )
     throw new Error(
       "The category check is still being updated. Try again in a few minutes.",
     );
@@ -101,13 +110,13 @@ export function confirmTestCategories(
 }
 
 export async function fetchCategoryRules(): Promise<CategoryRule[]> {
-  const { data, error } = await db
+  const { data, error } = await supabase
     .from("provider_section_category_map")
     .select("provider_id, source_section, canonical_category, needs_review")
     .order("provider_id")
     .order("source_section");
   if (error) throw toReadError(error);
-  return (data ?? []) as CategoryRule[];
+  return data ?? [];
 }
 
 /** Saves one section rule. The tests it governs move in the same step. */

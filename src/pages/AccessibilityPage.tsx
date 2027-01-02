@@ -14,6 +14,12 @@ import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 /**
  * The last test this page describes. Change the date, the tool, the pages and
  * the known problems together, after running the check again.
+ *
+ * Run twice on 02/01/2027 with the same tool, pages and widths: on a preview
+ * of main, and on a local build of main merged with the fix pass of
+ * 31/12/2026. The second run added the provider's name on the kit boxes and
+ * the menu button of the phone bar (aria-controls with no aria-expanded, in
+ * BrowseByCategoryBar.tsx).
  */
 const LAST_TEST = {
   date: "02/01/2027",
@@ -65,7 +71,8 @@ const AccessibilityPage = () => (
           <PolicyList
             items={[
               "The word “health” in the slogan at the top of each page is turquoise on white, and its contrast is too low. The same words in the page footer have enough contrast.",
-              "The test names drawn on some kit boxes in the Featured Partner section on the homepage are small and have too little contrast. The test name also appears as normal text beside them.",
+              "The test names and the provider’s name drawn on some kit boxes in the Featured Partner section on the homepage are small and have too little contrast. Both also appear as normal text beside them.",
+              "On a phone, the menu button in the bar that appears when you scroll down does not tell a screen reader whether the menu is open or closed.",
             ]}
           />
           <p>

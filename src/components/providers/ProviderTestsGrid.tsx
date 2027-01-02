@@ -1,9 +1,14 @@
-import { useId, useState } from "react";
+import { countLabel } from "@/lib/count-label";
+import { useId } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { loadViewPricing, mergeActiveRows } from "@/lib/viewPricing";
 import { getProviderGridTests } from "@/services/provider-grid-tests";
 import { UnifiedTestCard } from "@/components/cards/UnifiedTestCard";
 import { Button } from "@/components/ui/button";
+import {
+  ShowMoreTests,
+  useShownTests,
+} from "@/components/common/ShowMoreTests";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBranding } from "@/data/providerBranding";
 import { toUnifiedCardProps } from "@/lib/unifiedCardAdapter";
@@ -22,12 +27,14 @@ const PROVIDER_ID_DB_MAP: Record<string, string> = {
   "medical-diagnosis": "medical-diagnosis",
 };
 
-// The query returns the most popular tests first. Rendering every card at
-// once (about 230 for Medichecks) built over 22,000 DOM nodes and blocked a
-// mid-range phone's main thread for about 4 seconds, so the grid starts with
-// the first tests and adds more on request.
-const FIRST_TESTS = 24;
-const MORE_TESTS = 24;
+/** "75 tests and 20 add-ons listed". An add-on is not a test on its own. */
+const listedWords = (rows: readonly { is_addon?: boolean | null }[]) => {
+  const addOns = rows.filter((row) => row.is_addon === true).length;
+  const tests = countLabel(rows.length - addOns, "test");
+  return addOns > 0
+    ? `${tests} and ${countLabel(addOns, "add-on")} listed`
+    : `${tests} listed`;
+};
 
 interface Props {
   providerSlug: string;
@@ -45,13 +52,8 @@ export const ProviderTestsGrid = ({
 
   const queryClient = useQueryClient();
   const gridId = useId();
-  // Kept per provider so moving to another provider's page starts again.
-  const [shownFor, setShownFor] = useState({
-    provider: dbId,
-    count: FIRST_TESTS,
-  });
-  const shown = shownFor.provider === dbId ? shownFor.count : FIRST_TESTS;
-  const { data, isLoading } = useQuery({
+  const { shown, showMore } = useShownTests(dbId);
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["provider-tests-grid", dbId, limit],
     queryFn: async () => {
       const data = await getProviderGridTests(dbId, limit);
@@ -78,6 +80,28 @@ export const ProviderTestsGrid = ({
     );
   }
 
+  // A failed read is not a provider without tests, so the page says which.
+  if (isError && !data)
+    return (
+      <section className="mb-8 rounded-xl border border-slate-200 bg-white p-6 text-center">
+        <h2 className="type-section-title text-[#081129]">
+          Tests from {providerDisplayName}
+        </h2>
+        <p role="alert" className="mt-2 text-slate-700">
+          We could not load these tests.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="mt-4"
+          disabled={isFetching}
+          onClick={() => void refetch()}
+        >
+          {isFetching ? "Loading" : "Try again"}
+        </Button>
+      </section>
+    );
+
   if (!data || data.length === 0) return null;
 
   return (
@@ -87,9 +111,7 @@ export const ProviderTestsGrid = ({
           <h2 className="type-section-title text-[#081129]">
             Tests from {providerDisplayName}
           </h2>
-          <p className="text-slate-600 text-sm mt-1">
-            {data.length} tests available
-          </p>
+          <p className="text-slate-600 text-sm mt-1">{listedWords(data)}</p>
         </div>
       </div>
       <div
@@ -111,6 +133,7 @@ export const ProviderTestsGrid = ({
             home_kit_available: t.home_kit_available ?? null,
             clinic_visit_available: t.clinic_visit_available ?? null,
             biomarker_count: t.biomarker_count ?? null,
+            count_label: t.count_label,
             url: t.url ?? null,
             url_verified: t.url_verified ?? null,
             image_url: t.image_url ?? null,
@@ -119,9 +142,6 @@ export const ProviderTestsGrid = ({
             collection_routes: t.collection_routes,
             categoryColor: branding?.primary || "#e70d69",
             is_addon: t.is_addon ?? false,
-            lab_ukas_accredited: t.lab_ukas_accredited ?? null,
-            lab_cqc_regulated: t.lab_cqc_regulated ?? null,
-            lab_iso15189: t.lab_iso15189 ?? null,
             purchase_notes: t.purchase_notes ?? null,
             what_is_tested: t.what_is_tested ?? null,
             preparation_notes: t.preparation_notes ?? null,
@@ -141,26 +161,12 @@ export const ProviderTestsGrid = ({
           ));
         })}
       </div>
-      {data.length > shown && (
-        <div className="mt-8 flex flex-col items-center gap-3">
-          <p className="text-sm text-slate-600" aria-live="polite">
-            Showing {shown} of {data.length} tests
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            aria-controls={gridId}
-            onClick={() =>
-              setShownFor({ provider: dbId, count: shown + MORE_TESTS })
-            }
-          >
-            {moreLabel(Math.min(MORE_TESTS, data.length - shown))}
-          </Button>
-        </div>
-      )}
+      <ShowMoreTests
+        shown={shown}
+        total={data.length}
+        controls={gridId}
+        onMore={showMore}
+      />
     </section>
   );
 };
-
-const moreLabel = (count: number) =>
-  `Show ${count} more ${count === 1 ? "test" : "tests"}`;

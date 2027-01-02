@@ -1,4 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { withAdminCors } from "../_shared/admin-cors.ts";
 import type { AdminRefusal } from "../_shared/admin-access.ts";
 import type { AdminRpcDeps, RpcAnswer } from "../_shared/admin-rpc.ts";
 import { createHandler, readChanges } from "./handler.ts";
@@ -145,7 +146,9 @@ Deno.test(
 );
 
 Deno.test("a preflight needs no sign-in and a GET is refused", async () => {
-  const { calls, handler } = setUp();
+  const { calls, handler: inner } = setUp();
+  // As index.ts serves it: the wrapper answers the preflight.
+  const handler = withAdminCors(inner);
   assertEquals(
     (await handler(new Request("http://x/", { method: "OPTIONS" }))).status,
     200,
@@ -159,3 +162,22 @@ Deno.test("a test with no page yet can be confirmed", () => {
     { ...change, from: null },
   ]);
 });
+
+Deno.test(
+  "the database's own refusal never names a table, function or role",
+  async () => {
+    for (const [code, message] of [
+      ["42501", "permission denied for function secret_name"],
+      ["42501", "must be owner of table secret_name"],
+      ["42501", 'permission denied to set role "secret_name"'],
+      ["22023", 'role "secret_name" does not exist'],
+      ["22023", "cannot extract elements from a scalar"],
+    ]) {
+      const { handler } = setUp({ data: null, error: { code, message } });
+      const res = await handler(post({}));
+      assertEquals(res.status, 500, message);
+      const shown = await res.text();
+      assertEquals(/secret_name|scalar/.test(shown), false, shown);
+    }
+  },
+);

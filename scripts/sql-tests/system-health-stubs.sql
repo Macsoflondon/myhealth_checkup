@@ -3,6 +3,11 @@
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
 do $$ begin create role service_role nologin bypassrls; exception when duplicate_object then null; end $$;
+-- What a table or function of production starts with (pg_default_acl, 01/01/2027).
+-- Without it, a migration that forgets to close a new one passes here.
+alter default privileges in schema public grant select, references, trigger, truncate on tables to anon;
+alter default privileges in schema public grant all on tables to authenticated, service_role;
+alter default privileges in schema public grant execute on functions to authenticated, service_role;
 
 create schema net;
 create sequence net.req_seq;
@@ -39,6 +44,8 @@ create type public.app_role as enum ('admin', 'user');
 create function public.has_role(_user_id uuid, _role public.app_role) returns boolean language sql stable as $$
   select _user_id = '00000000-0000-4000-8000-00000000000a' and _role = 'admin' $$;
 create schema private;
+create function private.provider_accreditation_shown(p_provider_id text, p_scheme text) returns boolean language sql stable as $$
+  select case when p_provider_id = 'randox' and p_scheme = 'ukas' then true end $$;
 create schema vault;
 create table vault.secrets (name text primary key);
 insert into vault.secrets values ('service_role_key');
@@ -61,12 +68,27 @@ begin
   return v_id;
 end $$;
 
-create table public.scrape_runs (provider_id text, status text, started_at timestamptz, tests_seen integer default 12, errors jsonb default '[]');
+create table public.scrape_runs (provider_id text, status text, started_at timestamptz, tests_seen integer default 12, errors jsonb default '[]',
+  scraper_function text not null default 'mhc-shopify-sync', metadata jsonb default '{}');
+-- Holds one provider's name, so the others show their id as words.
+create table public.provider_metadata (slug text, provider_name text);
+insert into public.provider_metadata values ('sports-blood-tests', 'EDGE'), ('lola-health', ' ');
 create table public.os_plugin_settings (plugin_id text primary key, enabled boolean);
-create table public.os_plugin_sync_log (plugin_id text, status text, started_at timestamptz, message text);
+create table public.os_plugin_sync_log (plugin_id text, status text, started_at timestamptz, message text, trigger text not null default 'cron');
 create table public.edge_function_logs (function_name text, status text, http_status integer, duration_ms integer, error_message text, triggered_by text, created_at timestamptz default now());
 create table public.scrape_run_log (id uuid default gen_random_uuid(), started_at timestamptz, completed_at timestamptz, status text, trigger_source text, details jsonb);
 create table public.provider_blog_posts (provider_id text, last_seen_at timestamptz);
+-- Read by the later rules. The two private functions stand in for the ones that
+-- run-provider-record.sh tests: here a test's total is its price, and one
+-- provider holds one accreditation.
+create table public.provider_tests (id uuid primary key default gen_random_uuid(), provider_id text, price numeric,
+  total_expected_cost numeric, is_active boolean default true, last_validated_at timestamptz, scraped_at timestamptz,
+  lab_ukas_accredited boolean, lab_cqc_regulated boolean, lab_iso15189 boolean);
+create function private.provider_test_total_for(p_test public.provider_tests) returns numeric language sql stable as $$ select p_test.price $$;
+create table public.engine_freezes (path text primary key, reason text, active boolean not null default true,
+  created_at timestamptz not null default now(), unfrozen_at timestamptz);
+create table public.consumer_complaints (id uuid primary key default gen_random_uuid(), notified_at timestamptz,
+  first_seen_at timestamptz, created_at timestamptz not null default now());
 create table public.mhc_feed_requests (feed_url text primary key, request_id bigint, requested_at timestamptz);
 create table public.ai_operation_logs (job_type text, model text, success boolean, error_type text, error_message text, metadata jsonb default '{}', created_at timestamptz default now());
 create table public.security_alert_recipients (id uuid primary key, email text, enabled boolean default true, alert_types text[]);

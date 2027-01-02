@@ -7,7 +7,7 @@ import {
   RefreshCw,
   XCircle,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { BusyButton } from "@/components/control/busy-button";
 import { Badge } from "@/components/ui/badge";
 import type { PriceSyncStatusRow } from "@/api/supabase/priceSync.api";
 import { getProviderName } from "@/constants/providers";
@@ -15,8 +15,10 @@ import {
   usePriceSyncStatus,
   useRequestPriceSync,
 } from "@/hooks/os/use-price-sync";
+import { describeCycle } from "@/lib/admin/price-sync-message";
 import { formatDateTime, formatTime } from "@/lib/os/format";
 import { ConfirmButton } from "./confirm-button";
+import { ReadState } from "./read-state";
 
 const SYNC_EFFECT =
   "This reads the provider's own site and updates the live prices, links and descriptions to match, as the six-hourly schedule does. A provider synced in the last 15 minutes is skipped.";
@@ -93,7 +95,7 @@ function ProviderRow({
         <p className="text-xs text-muted-foreground">
           {row.active_tests} active tests
           {cycle
-            ? ` · last sync ${formatDateTime(cycle.finished_at ?? cycle.started_at)}: ${cycle.tests_seen} checked, ${cycle.tests_updated} updated, ${cycle.tests_new} new`
+            ? ` · last sync ${formatDateTime(cycle.finished_at ?? cycle.started_at)}: ${describeCycle(cycle)}`
             : ""}
           {cycle && cycle.errors > 0
             ? `, ${cycle.errors} ${cycle.errors === 1 ? "error" : "errors"}`
@@ -102,6 +104,11 @@ function ProviderRow({
             ? ` · next scheduled ${formatTime(row.next_scheduled_at)}`
             : ""}
         </p>
+        {cycle?.problem && (
+          <p className="break-words text-xs text-muted-foreground">
+            {cycle.errors > 1 ? "Main problem" : "Problem"}: {cycle.problem}
+          </p>
+        )}
         {row.last_request_failure && (
           <p className="text-xs text-destructive">
             Last manual sync: {row.last_request_failed_jobs} of its requests
@@ -114,8 +121,8 @@ function ProviderRow({
         variant="outline"
         className="h-10 shrink-0 self-start sm:self-center"
         icon={<Play aria-hidden />}
-        disabled={disabled || queued}
-        pending={busy}
+        disabled={disabled}
+        pending={busy || queued}
         title={`Sync ${getProviderName(row.provider_id)} now?`}
         description={SYNC_EFFECT}
         confirmLabel="Sync now"
@@ -136,7 +143,6 @@ export function PriceSyncPanel() {
   const status = usePriceSyncStatus();
   const sync = useRequestPriceSync();
 
-  const rows = status.data ?? [];
   const busyProvider = sync.isPending ? (sync.variables ?? "all") : null;
 
   return (
@@ -155,18 +161,18 @@ export function PriceSyncPanel() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button
+          <BusyButton
             size="sm"
             variant="outline"
             className="h-10"
             onClick={() => void status.refetch()}
-            disabled={status.isFetching}
+            busy={status.isFetching}
             aria-label="Refresh price sync status"
           >
             <RefreshCw
               className={`h-4 w-4 ${status.isFetching ? "animate-spin" : ""}`}
             />
-          </Button>
+          </BusyButton>
           <ConfirmButton
             size="sm"
             className="h-10"
@@ -183,30 +189,23 @@ export function PriceSyncPanel() {
         </div>
       </div>
 
-      {status.isError ? (
-        <p role="alert" className="px-4 py-3 text-sm text-destructive">
-          Price sync status could not be loaded:{" "}
-          {status.error instanceof Error
-            ? status.error.message
-            : String(status.error)}
-        </p>
-      ) : status.isLoading ? (
-        <p className="flex items-center gap-2 px-4 py-3 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading price sync status
-        </p>
-      ) : (
-        <ul>
-          {rows.map((row) => (
-            <ProviderRow
-              key={row.provider_id}
-              row={row}
-              busy={busyProvider === row.provider_id}
-              disabled={sync.isPending}
-              onSync={() => sync.mutate(row.provider_id)}
-            />
-          ))}
-        </ul>
-      )}
+      <div className={status.data && !status.error ? "" : "p-4"}>
+        <ReadState query={status} what="The price sync status" rows={9}>
+          {(rows) => (
+            <ul>
+              {rows.map((row) => (
+                <ProviderRow
+                  key={row.provider_id}
+                  row={row}
+                  busy={busyProvider === row.provider_id}
+                  disabled={sync.isPending}
+                  onSync={() => sync.mutate(row.provider_id)}
+                />
+              ))}
+            </ul>
+          )}
+        </ReadState>
+      </div>
     </section>
   );
 }

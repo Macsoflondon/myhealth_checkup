@@ -12,7 +12,7 @@ import { SectionSkeleton } from "@/components/common/SectionSkeleton";
 import { usePerformanceOptimization } from "@/hooks/usePerformanceOptimization";
 import { useMobileOptimization } from "@/hooks/use-mobile";
 import { useActiveTestCount } from "@/hooks/queries/useActiveTestCount";
-import { Shield } from "lucide-react";
+import { FindTestFacts } from "@/components/sections/FindTestFacts";
 import { LiveCatalogueComparison } from "@/design-system/live-catalogue-comparison";
 import { useHomepageComparisons } from "@/hooks/use-homepage-comparisons";
 import { selectHomepageComparisons } from "@/lib/homepage-comparisons";
@@ -169,9 +169,10 @@ const Index = () => {
                       Checkup. Compare provider-listed prices, biomarkers,
                       collection options, additional collection fees and typical
                       result times side by side. Book directly with your chosen
-                      provider. Every provider we list uses a UKAS-accredited
-                      laboratory or a CQC-regulated clinic. We provide
-                      comparison information, not medical care or diagnosis.
+                      provider. A UKAS or CQC badge beside a test means we hold
+                      the register reference for the laboratory or the provider.
+                      We provide comparison information, not medical care or
+                      diagnosis.
                     </p>
 
                     <div
@@ -184,8 +185,8 @@ const Index = () => {
                         Not sure what test you need?
                       </h3>
                       <p className="text-white/85 text-sm sm:text-base leading-relaxed m-0 text-center 2xl:text-lg">
-                        Answer a few quick questions and our AI will match you
-                        with the best-fit tests from{" "}
+                        Answer a few questions and our AI will match you with
+                        the best-fit tests from{" "}
                         {activeTestCount === null
                           ? "the tests we list"
                           : `${activeTestCount.toLocaleString("en-GB")} listed tests`}
@@ -197,18 +198,11 @@ const Index = () => {
                         <Link
                           to="/find-test"
                           aria-label="Take the health quiz: find the right private blood test"
-                          className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-brand-turquoise text-white shadow-glow-teal hover:bg-brand-pink hover:shadow-glow-pink focus-visible:bg-brand-pink focus-visible:shadow-glow-pink focus-visible:outline-none font-bold font-[Montserrat] text-base px-8 py-3.5 rounded-full transition-all duration-200 hover:scale-[1.02]"
+                          className="inline-flex items-center justify-center gap-2 whitespace-nowrap bg-brand-turquoise text-brand-navy shadow-glow-teal hover:bg-brand-pink hover:text-white hover:shadow-glow-pink focus-visible:bg-brand-pink focus-visible:text-white focus-visible:shadow-glow-pink focus-visible:outline-none font-bold font-[Montserrat] text-base px-8 py-3.5 rounded-full transition-all duration-200 hover:scale-[1.02]"
                         >
                           Take the health quiz
                         </Link>
-                        <div className="flex flex-wrap justify-center items-center gap-x-3 gap-y-1 text-white/80 text-xs 2xl:text-sm">
-                          <span className="flex items-center gap-1">
-                            <Shield className="w-3 h-3 shrink-0" /> No account
-                            required
-                          </span>
-                          <span>Takes 2 minutes</span>
-                          <span>100% free</span>
-                        </div>
+                        <FindTestFacts className="text-white/80" />
                       </div>
                     </div>
                   </div>

@@ -9,7 +9,7 @@
 //   4. Suggest at most one test from each provider while others match.
 // Provider, commission, popularity and stock of markers unrelated to the
 // request never count. Tests for the other sex, add-ons that cannot be bought
-// alone and tests with no price are left out.
+// alone, sold-out tests and tests with no price are left out.
 //
 // The test finder shows this result when Claude does not answer in time, and
 // gives Claude the best matches to choose from when it does.
@@ -36,11 +36,16 @@ export interface CatalogueTest {
   clinic_visit_available: boolean | null;
   biomarkers_list: unknown;
   is_addon: boolean | null;
+  /** False: the provider has sold it out. Null or absent: not known. */
+  in_stock?: boolean | null;
 }
 
 /** The view columns a CatalogueTest needs. */
 export const CATALOGUE_COLUMNS =
   "id, test_name, provider_id, provider_name, price, total_expected_cost, collection_fee_type, collection_fee_amount, collection_fee_note, category_primary, biomarker_count, sample_type, home_kit_available, clinic_visit_available, biomarkers_list, is_addon";
+
+/** The columns with the stock, for a feature that suggests tests. */
+export const SUGGESTION_COLUMNS = `${CATALOGUE_COLUMNS}, in_stock`;
 
 /** Lower case, accents off, punctuation to spaces: "Müllerian (AMH)" to "mullerian amh". */
 export function normaliseText(value: string): string {
@@ -724,9 +729,187 @@ export function namesOnlyListedMarkers(
     ...also,
     ...tests.flatMap((test) => [...testMarkers(test)]),
   ]);
-  return [...testMarkers({ test_name: "", biomarkers_list: [text] })].every(
+  // "Your body needs it to make red blood cells" claims no blood count, and
+  // "these tests fit what you said" is not the bowel test called FIT.
+  const claimed = text
+    .replace(
+      /\b(?:mak(?:e|es|ing)|form(?:s|ing)?|build(?:s|ing)?|produc(?:e|es|ing)) (?:new )?red (?:blood )?cells?\b/gi,
+      "",
+    )
+    .replace(/\b[Ff]it\b/g, "");
+  return [...testMarkers({ test_name: "", biomarkers_list: [claimed] })].every(
     (id) =>
       listed.has(id) || (COVERED_BY[id] ?? []).some((near) => listed.has(near)),
+  );
+}
+
+type NamedTest = Pick<CatalogueTest, "test_name" | "biomarkers_list"> &
+  Partial<Pick<CatalogueTest, "provider_name">>;
+
+/**
+ * The listed providers, as a sentence can open with one. A name further into
+ * a sentence is caught by its capital letter.
+ */
+const PROVIDER =
+  /\b(?:medichecks|randox|goodbody|lola|clinilabs|london medical lab\w*|london health co\w*)\b/gi;
+/** Everyday words when they have no capital: "not a medical diagnosis". */
+const PROVIDER_CAPITALS =
+  /\b(?:London (?:Medical|Health)|LONDON (?:MEDICAL|HEALTH)|Medical Diagnosis|MEDICAL DIAGNOSIS|EDGE)\b/g;
+const CAPITALISED = /^[A-Z][a-z\u2019']+$/;
+
+/** Everyday words that some listing also gives as a marker's whole name. */
+const EVERYDAY = new Set(
+  (
+    "appearance bacteria casts colour concentration crystals morphology nodal orange organisms " +
+    "protein thyroid turkey vitality volume"
+  ).split(" "),
+);
+const singleWordMarkers = new WeakMap<object, ReadonlySet<string>>();
+
+/**
+ * Markers the catalogue lists under one plain word, such as "zonulin", that
+ * MARKERS does not hold. namesOnlyListedMarkers looks after the ones it does.
+ */
+function rarerMarkers(catalogue: readonly NamedTest[]): ReadonlySet<string> {
+  const held = singleWordMarkers.get(catalogue);
+  if (held) return held;
+  const words = new Set<string>();
+  for (const { biomarkers_list: list } of catalogue)
+    for (const item of Array.isArray(list) ? (list as unknown[]) : []) {
+      const word = typeof item === "string" ? normaliseText(item) : "";
+      if (
+        /^[a-z]{5,}$/.test(word) &&
+        !EVERYDAY.has(word) &&
+        !MARKER_IDS.some((id) => MARKERS[id].match.test(word))
+      )
+        words.add(singular(word));
+    }
+  singleWordMarkers.set(catalogue, words);
+  return words;
+}
+
+/** The names a text may use for these tests: their own and their markers'. */
+export const givenNames = (
+  tests: readonly NamedTest[],
+  also: readonly MarkerId[] = [],
+): string[] => [
+  ...tests.map(({ test_name }) => test_name),
+  ...[...also, ...tests.flatMap((test) => [...testMarkers(test)])].flatMap(
+    (id) => [markerLabel(id), markerLabel(id).replace(/ \(.*$/, "")],
+  ),
+];
+
+/** True when no provider is named but these tests' own. */
+export function namesNoOtherProvider(
+  text: string,
+  tests: readonly NamedTest[] = [],
+): boolean {
+  const own = tests
+    .map(({ test_name, provider_name }) => `${test_name} ${provider_name}`)
+    .join(" ")
+    .toLowerCase();
+  return [PROVIDER, PROVIDER_CAPITALS].every((pattern) =>
+    (text.match(pattern) ?? []).every((name) =>
+      own.includes(name.toLowerCase()),
+    ),
+  );
+}
+
+/** The names of tests a text holds, normalised, with no "the" or "this". */
+export const testNamesIn = (text: string): string[] =>
+  (text.match(TEST_NAME) ?? [])
+    .map((name) =>
+      normaliseText(name).replace(/^(?:the|this|that|your|our|a|an|each) /, ""),
+    )
+    // "This Test" on its own is no name.
+    .filter((name) => name.includes(" "));
+
+/** "The Advanced Thyroid Blood Test": a run of capitalised words that ends as test names do. */
+const TEST_NAME =
+  /(?:\b[A-Z][\w'\u2019&+()-]*\s+){1,7}(?:Test|Tests|Check|Checks|Profile|Panel|Screen|Kit|Package)\b/g;
+/** An abbreviation such as TSH, HbA1c, IGF-1 or NT-proBNP. */
+const ABBREVIATION =
+  /(?<![\w-])(?=[\w-]*[A-Z][\w-]*[A-Z0-9])[A-Za-z][\w-]*\w(?![\w-])/g;
+const SENTENCE_OPENERS = new Set(
+  "it this that each both one another the they these those neither".split(" "),
+);
+const PLAIN_ABBREVIATIONS = new Set(["uk", "dna", "id"]);
+
+/**
+ * True when a text names only what it was given: no test but these, and no
+ * abbreviation or proper name that is in none of their names, lists or our own
+ * labels for their markers. namesOnlyListedMarkers knows the common markers in
+ * full words. This catches a made-up test, another provider and a rarer
+ * marker: with the whole catalogue it also knows those in lower case.
+ */
+export function namesOnlyGivenTests(
+  text: string,
+  tests: readonly NamedTest[],
+  also: readonly MarkerId[] = [],
+  catalogue: readonly NamedTest[] = [],
+): boolean {
+  if (!namesNoOtherProvider(text, tests)) return false;
+  const names = tests.map(({ test_name }) => normaliseText(test_name));
+  if (
+    !testNamesIn(text).every((name) =>
+      names.some((given) => given.includes(name)),
+    )
+  )
+    return false;
+  const known = new Set(
+    normaliseText(
+      [
+        ...names,
+        ...tests.map(({ provider_name }) => provider_name ?? ""),
+        ...tests.flatMap(({ biomarkers_list: list }) =>
+          Array.isArray(list)
+            ? list.filter((item): item is string => typeof item === "string")
+            : [],
+        ),
+        ...[...also, ...tests.flatMap((test) => [...testMarkers(test)])].map(
+          markerLabel,
+        ),
+      ].join(" "),
+    )
+      .split(" ")
+      .flatMap((word) => [word, singular(word)]),
+  );
+  const rarer = rarerMarkers(catalogue);
+  if (
+    normaliseText(text)
+      .split(" ")
+      .map(singular)
+      .some((word) => rarer.has(word) && !known.has(word))
+  )
+    return false;
+  // A capital letter inside a sentence is a name: a provider or a product.
+  const inside = text
+    .split(/[.!?:]\s+/)
+    .flatMap((sentence) => sentence.split(/\s+/).slice(1))
+    .map((word) => word.replace(/^\W+|\W+$/g, "").replace(/['\u2019]s$/, ""));
+  if (
+    inside.some(
+      (word) => CAPITALISED.test(word) && !known.has(normaliseText(word)),
+    )
+  )
+    return false;
+  // "Superhealth sells it": the first word of a sentence, when it sells.
+  const sellers = [
+    ...text.matchAll(
+      /(?:^|[.!?:]\s+)([A-Z][\w'\u2019]+) (?:sells?|offers?|stocks?|makes|has|does|lists?)\b/g,
+    ),
+  ].map(([, word = ""]) => normaliseText(word));
+  if (sellers.some((word) => !SENTENCE_OPENERS.has(word) && !known.has(word)))
+    return false;
+  return (text.match(ABBREVIATION) ?? []).every((word) =>
+    normaliseText(word)
+      .split(" ")
+      .every(
+        (part) =>
+          known.has(part) ||
+          PLAIN_ABBREVIATIONS.has(part) ||
+          PLAIN_ABBREVIATIONS.has(part.replace(/s$/, "")),
+      ),
   );
 }
 
@@ -756,9 +939,14 @@ const MIN_SCORE = 0.3;
 const listedPrice = (test: CatalogueTest): number | null =>
   test.total_expected_cost ?? test.price;
 
-/** False for an add-on that needs another test, and for a test with no price. */
+/**
+ * False for an add-on that needs another test, for a test with no price and
+ * for one its provider has sold out. Stock that is not known counts as on sale.
+ */
 export const canBeBoughtAlone = (test: CatalogueTest): boolean =>
-  test.is_addon !== true && (listedPrice(test) ?? 0) > 0;
+  test.is_addon !== true &&
+  test.in_stock !== false &&
+  (listedPrice(test) ?? 0) > 0;
 
 /**
  * What a test costs with the sample taken, so that two tests compare fairly.
@@ -766,6 +954,8 @@ export const canBeBoughtAlone = (test: CatalogueTest): boolean =>
  */
 export function costWithSample(test: CatalogueTest): number | null {
   const total = listedPrice(test);
+  // The provider sells a blood draw and does not state its fee.
+  if (test.collection_fee_type === "varies") return null;
   if (total === null || test.collection_fee_type !== "self_arranged")
     return total;
   const draw = test.collection_fee_amount;

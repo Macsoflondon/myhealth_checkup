@@ -33,7 +33,11 @@ export type GroupedSort = (typeof GROUPED_SORTS)[number]["value"];
 /** Most providers first. */
 export const DEFAULT_GROUPED_SORT: GroupedSort = "providers";
 
-/** A category or a search on /compare. The page has no sort control. */
+/**
+ * A category on /compare: the lowest price first. The page has no sort
+ * control. A search there comes best match first, as on the search page
+ * (useCompareTestsData.ts).
+ */
 export const COMPARE_SORT = "price-asc";
 
 /** The side-by-side table on /compare/results. */
@@ -46,13 +50,14 @@ export const TABLE_SORTS = options([
 export type TableSort = (typeof TABLE_SORTS)[number]["value"];
 export const DEFAULT_TABLE_SORT: TableSort = "cost";
 
-/** The search page. */
+/** The search page. "Best match" is the order of search-match.ts. */
 export const SEARCH_SORTS = options([
+  { value: "relevance", label: "Best match" },
   { value: "price-low", label: "Price: low to high" },
   { value: "price-high", label: "Price: high to low" },
 ]);
 export type SearchSort = (typeof SEARCH_SORTS)[number]["value"];
-export const DEFAULT_SEARCH_SORT: SearchSort = "price-low";
+export const DEFAULT_SEARCH_SORT: SearchSort = "relevance";
 
 /** The Medichecks men's health page. */
 export const MEDICHECKS_SORTS = options([

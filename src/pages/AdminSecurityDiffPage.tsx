@@ -12,7 +12,6 @@ import { ReadState } from "@/components/control/read-state";
 import { describeSecurityScan } from "@/lib/admin/audit-results";
 import { errorText } from "@/lib/admin/read-error";
 import { edgeInvoke } from "@/lib/edgeInvoke";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -41,6 +40,9 @@ import {
 } from "lucide-react";
 import { AdminRecoveryTokenPanel } from "@/components/admin/AdminRecoveryTokenPanel";
 import { formatDateTimeYear } from "@/lib/os/format";
+
+/** The scan runs every 15 minutes: later than this, it has stopped. */
+const SCANS_STOPPED_MS = 60 * 60_000;
 
 const LevelBadge = ({ level }: { level: "error" | "warn" }) => (
   <Badge
@@ -134,6 +136,10 @@ function Scans({
   onReview: (id: string) => void;
 }) {
   const latest = scans.at(0);
+  // A change nobody has scanned for is not a change reviewed.
+  const stopped =
+    latest !== undefined &&
+    Date.now() - Date.parse(latest.scanned_at) > SCANS_STOPPED_MS;
   // A change stays at the top until someone reviews it, however old it is.
   const waiting = new Set(toReview.map((snap) => snap.id));
   const snapshots = [
@@ -146,12 +152,12 @@ function Scans({
       {latest && (
         <Alert
           className={
-            toReviewTotal > 0
+            toReviewTotal > 0 || stopped
               ? "border-amber-600/40 bg-amber-50 dark:bg-amber-950/30"
               : "border-green-600/40 bg-green-50 dark:bg-green-950/30"
           }
         >
-          {toReviewTotal > 0 ? (
+          {toReviewTotal > 0 || stopped ? (
             <ShieldAlert className="h-5 w-5" />
           ) : (
             <ShieldCheck className="h-5 w-5" />
@@ -159,11 +165,14 @@ function Scans({
           <AlertTitle>
             {toReviewTotal > 0
               ? `${toReviewTotal} ${toReviewTotal === 1 ? "change" : "changes"} to review, newest first`
-              : "Every change has been reviewed"}
+              : stopped
+                ? "The scans have stopped, so a new change would not show here"
+                : "Every change has been reviewed"}
           </AlertTitle>
           <AlertDescription>
             Last scan {formatDateTimeYear(latest.scanned_at)}:{" "}
             {latest.error_count} errors, {latest.warn_count} warnings.
+            {stopped ? " They should run every 15 minutes." : ""}
             {toReviewTotal > toReview.length
               ? ` The newest ${toReview.length} changes are listed.`
               : ""}
@@ -207,14 +216,18 @@ function Scans({
                     <Badge variant="secondary">No change</Badge>
                   )}
                   {snap.has_diff && !snap.acknowledged_at && (
-                    <Button
+                    <ConfirmButton
                       size="sm"
                       variant="outline"
-                      disabled={reviewing !== null}
-                      onClick={() => onReview(snap.id)}
+                      pending={reviewing === snap.id}
+                      disabled={reviewing !== null && reviewing !== snap.id}
+                      title="Mark this change as reviewed?"
+                      description="It leaves the list of changes to review, with your account and the time beside it. This cannot be undone here. It changes no setting."
+                      confirmLabel="I have reviewed it"
+                      onConfirm={() => onReview(snap.id)}
                     >
                       Mark as reviewed
-                    </Button>
+                    </ConfirmButton>
                   )}
                   {snap.acknowledged_at && (
                     <Badge variant="outline">

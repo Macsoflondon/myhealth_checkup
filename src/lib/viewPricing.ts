@@ -10,6 +10,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
+import { countWording } from "@/lib/measured-label";
 import {
   collectionRoutes,
   type CollectionFeeRule,
@@ -18,7 +19,7 @@ import {
 } from "@/lib/collection-routes";
 
 const VIEW_PRICING_COLUMNS =
-  "id, provider_id, is_addon, sample_type, sample_type_raw, home_kit_available, clinic_visit_available, price, collection_fee_type, collection_fee_amount, collection_fee_note, clinical_review_type, clinical_review_fee, total_expected_cost, price_checked_at";
+  "id, provider_id, is_addon, sample_type, sample_type_raw, home_kit_available, clinic_visit_available, price, collection_fee_type, collection_fee_amount, collection_fee_note, clinical_review_type, clinical_review_fee, total_expected_cost, price_checked_at, biomarker_count, biomarker_count_qualifier, measurement_type, food_count, panel_label";
 
 /** What the test's own row says about each route. */
 const ROUTE_COST_COLUMNS =
@@ -36,6 +37,15 @@ export interface ViewPricing {
   /** The whole test with its cheapest route. */
   total_expected_cost: number | null;
   price_checked_at: string | null;
+  /**
+   * The words to show in place of the bare number, or null when the number
+   * says it: the provider's own words for its count ("Up to 150 biomarkers"),
+   * or the listing's words for a list that names a panel nobody has itemised
+   * ("21 tests listed, including 1 panel"). Not a price: it travels with them
+   * because every surface that shows a test takes these fields from the
+   * listing.
+   */
+  count_label: string | null;
   /** Every route the provider sells, cheapest first, each with its own total. */
   collection_routes: RouteOffer[];
 }
@@ -103,6 +113,7 @@ export function toViewPricing(
     collection_fee_note: toText(row.collection_fee_note),
     total_expected_cost: toNum(row.total_expected_cost),
     price_checked_at: toText(row.price_checked_at),
+    count_label: countWording(row) ?? (toText(row.panel_label) || null),
     collection_routes: collectionRoutes(
       {
         provider_id: toText(row.provider_id),
@@ -233,6 +244,7 @@ export function mergeViewPricing<T extends object>(
     collection_fee_note: null,
     total_expected_cost: null,
     price_checked_at: null,
+    count_label: null,
     collection_routes: [],
   };
 }

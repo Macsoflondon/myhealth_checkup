@@ -5,6 +5,7 @@ import {
   ASSISTANT_PROMPT_VERSION,
 } from "@/lib/assistant/assistant-prompt";
 import { ASSISTANT_RATE_RULES } from "@/lib/assistant/assistant-rate";
+import { UNDER_AGE_NOTE } from "@/lib/assistant/reply-guard";
 import {
   fixedReply,
   latestQuestion,
@@ -38,10 +39,11 @@ import {
 import { catalogueReader } from "../../../../supabase/functions/_shared/catalogue";
 import {
   claudePauseSeconds,
-  resolveClaudeAccess,
+  visitorClaudeAccess,
   type ClaudeFailure,
 } from "../../../../supabase/functions/_shared/claude";
 import { urgentAdvice } from "../../../../supabase/functions/_shared/health-text";
+import { isForUnder18 } from "../../../../supabase/functions/_shared/under-age";
 
 const ASSISTANT = "site-assistant";
 const MAX_BODY_BYTES = 64 * 1024;
@@ -135,7 +137,8 @@ async function handle(request: Request): Promise<Response> {
     );
     return json(400, "Invalid request.", { "X-Chat-Restart": "true" });
   }
-  const question = latestQuestion(sanitised.messages);
+  const { messages, aboutUnder18 } = sanitised;
+  const question = latestQuestion(messages);
   if (!question?.trim()) return json(400, "Invalid request.");
 
   const leaving = new AbortController();
@@ -144,13 +147,15 @@ async function handle(request: Request): Promise<Response> {
     createUIMessageStreamResponse({
       headers: NO_STORE,
       stream: toStream(chunks, () => leaving.abort()).pipeThrough(
-        signAssistantStream(signingSecret),
+        signAssistantStream(signingSecret, aboutUnder18),
       ),
     });
   if (urgentAdvice(question)?.level === "crisis")
     return respond(fixedReply(SUPPORT_NOTE));
+  // The page shows the advice for a child, or for an emergency, beside it.
+  if (isForUnder18(question)) return respond(fixedReply(UNDER_AGE_NOTE));
 
-  const access = resolveClaudeAccess((name) => process.env[name]);
+  const access = visitorClaudeAccess((name) => process.env[name]);
   const store = { url, serviceKey };
   const context = {
     jobType: ASSISTANT,
@@ -173,7 +178,7 @@ async function handle(request: Request): Promise<Response> {
     );
   }
 
-  const reply = await startReply(toConversation(sanitised.messages), {
+  const reply = await startReply(toConversation(messages, aboutUnder18), {
     access,
     search: (input) =>
       searchTests(input, () => readCatalogue({ url, key: catalogueKey })),

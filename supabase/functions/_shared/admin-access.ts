@@ -57,6 +57,14 @@ export interface AdminRefusal {
 export async function verifyAdminCaller(
   authHeader: string,
 ): Promise<AdminRefusal | null> {
+  const caller = await signedInAdmin(authHeader);
+  return "error" in caller ? caller : null;
+}
+
+/** The same check, for a function that records which admin called it. */
+export async function signedInAdmin(
+  authHeader: string,
+): Promise<AdminRefusal | { userId: string }> {
   const token = /^Bearer\s+(.+)$/i.exec(authHeader)?.[1]?.trim() ?? "";
   if (!token) return { status: 401, error: "Unauthorized" };
 
@@ -88,7 +96,7 @@ export async function verifyAdminCaller(
     );
     if (hasRole !== true || !(await isActiveAccount(service, userId)))
       return { status: 403, error: "Admin access required" };
-    return null;
+    return { userId };
   } catch {
     console.error("admin access check failed");
     return { status: 503, error: "Could not verify admin access" };

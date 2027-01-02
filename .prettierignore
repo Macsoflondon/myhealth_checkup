@@ -11,7 +11,6 @@ dist/
 docs/edge-functions-outside-repo/
 # Written by the @lovable.dev/mcp-js Vite plugin on every build.
 supabase/functions/mcp/index.ts
-supabase/functions/mcp-public/index.ts
 # Byte-identical copy of the package's runtime files.
 supabase/functions/_vendor/
 # Captured provider pages used as parser test fixtures: keep byte for byte.

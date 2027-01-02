@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@/lib/router-compat";
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
-import { RETENTION } from "@/lib/legal/data-retention";
+import { RETENTION } from "../../../supabase/functions/_shared/retention-periods";
 import {
   DATA_COMPLAINT_LIMIT,
   DATA_REQUEST_LIMIT,
@@ -22,6 +22,9 @@ const NO_PERIOD =
   "We have not set a fixed period yet. We delete it when you ask us to, unless the law requires us to keep it.";
 /** The same, for records that carry nothing to find a person by. */
 const NO_PERIOD_ANONYMOUS = "we have not set a fixed period yet.";
+/** The same as NO_PERIOD, to end a sentence that gives a period first. */
+const NO_PERIOD_LOWER =
+  "we have not set a fixed period yet. We delete it when you ask us to, unless the law requires us to keep it.";
 
 interface Use {
   readonly purpose: string;
@@ -34,16 +37,16 @@ interface Use {
 const USES: readonly Use[] = [
   {
     purpose: "Showing you the website and keeping it secure",
-    data: "Your IP address and browser details, which every browser sends. To limit misuse, we count requests against a scrambled code made from your IP address. If your browser blocks a script, it can send us a report with your IP address and the page.",
+    data: "Your IP address and browser details, which every browser sends. To limit misuse, we count requests against a scrambled code made from your IP address, and email sign-ups against a code made from the email address. If your browser blocks a script, it sends us a report: we store the page's address, what was blocked and a scrambled code made from your IP address.",
     basis:
       "Legitimate interests: running a website that works and is protected from attack.",
-    kept: `The scrambled codes: about a day at most. Blocked script reports: ${RETENTION.blockedScripts.days} days. Technical records of calls to our services, which hold no address: ${RETENTION.functionCalls.days} days. Clean-up runs once a week, so a record can stay up to seven days longer.`,
+    kept: `The scrambled codes: within ${RETENTION.requestCode}. Blocked script reports: ${RETENTION.securityReports}. Technical records of calls to our services, which hold no address: ${RETENTION.functionCalls}. Clean-up runs once a day, so a record can stay up to a day longer.`,
   },
   {
     purpose: "Checking access to accounts and admin tools",
     data: "The account, what was done, the time, the IP address and the browser.",
     basis: "Legitimate interests: finding and stopping misuse of accounts.",
-    kept: `Calls to protected services: ${RETENTION.protectedCalls.days} days. Changes to access rights: ${RETENTION.roleChanges.days} days. Audit records: ${RETENTION.auditRecords.days} days.`,
+    kept: `Calls to protected services: ${RETENTION.protectedCalls}. Changes to access rights: ${RETENTION.roleChanges}. Audit records: ${RETENTION.auditRecords}.`,
   },
   {
     purpose: "Counting visits",
@@ -53,9 +56,9 @@ const USES: readonly Use[] = [
   },
   {
     purpose: "Measuring clicks, page speed and use of the test finder",
-    data: "What you click, how fast pages load, and which step of the test finder you reach, linked by a random code that lasts until you close the tab.",
+    data: "What you click, which our hosting company's visit counter records. How fast each page loads, with the page's address and the type of device and connection. When you start and finish the test finder, the last question you reached and the tests whose booking link you open from a test card. A random code that lasts until you close the tab links the page speed figures, and another links the test finder steps.",
     basis: "Consent, which you give in the cookie banner.",
-    kept: `Clicks: 90 days. Page speed: ${RETENTION.pageSpeed.days} days. Test finder steps: ${NO_PERIOD_ANONYMOUS}`,
+    kept: `Clicks: 90 days. Page speed: ${RETENTION.pageSpeed}. Test finder steps and the links opened: ${NO_PERIOD_ANONYMOUS}`,
   },
   {
     purpose: "Recording clicks on links to providers",
@@ -63,11 +66,16 @@ const USES: readonly Use[] = [
       <>
         A random reference, the time, the provider, the test, the page you
         clicked from and where the link was. We do not record your IP address,
-        browser, name, email or account with it. {COMMISSION.privacy.reference}
+        name, email or account with it, and nothing is stored on your device.{" "}
+        {COMMISSION.privacy.reference} To tell people from automated programs,
+        we read the name your browser gives and check that the click came from
+        our pages. We store a label such as &quot;bot&quot; on a click that
+        looks automated, and we do not store the browser&apos;s name. We also
+        count clicks against a scrambled code made from your IP address.
       </>
     ),
     basis: "Legitimate interests: knowing which links are used.",
-    kept: `${RETENTION.bookingClicks.months} months.`,
+    kept: `${RETENTION.bookingClicks}. The scrambled code: within ${RETENTION.clickCode}.`,
   },
   {
     purpose: "Answering messages from the contact page or by email",
@@ -77,15 +85,15 @@ const USES: readonly Use[] = [
   },
   {
     purpose: "Handling feedback and complaints sent with the complaints form",
-    data: "Your name, email address, the type of complaint, the provider and order reference if you give them, and your message. The form sends them to our support inbox. We keep no copy in our database.",
+    data: "Your name, email address, the type of complaint, the provider and order reference if you give them, your message and the time you gave consent. We store them in our database and email them to our support inbox.",
     basis: "Consent, which you give with the box on the form.",
-    kept: NO_PERIOD,
+    kept: `We delete the stored copy after ${RETENTION.feedbackForm}, and sooner if you ask. For the email in our support inbox: ${NO_PERIOD_LOWER}`,
   },
   {
     purpose: "Sending email updates",
-    data: "Your email address, any first name or interests you gave when you signed up, where and when you signed up, and the IP address and browser used, which show that you agreed.",
-    basis: "Consent, which you give when you subscribe.",
-    kept: NO_PERIOD,
+    data: "Your email address, any first name or interests you gave when you signed up, and where and when you signed up. We send you a link to confirm the address. When you confirm, we record the time, your IP address and the name your browser gives, which show that you agreed.",
+    basis: "Consent, which you give when you subscribe and confirm.",
+    kept: `The link to confirm works for ${RETENTION.confirmationLink}. If you do not confirm, we delete your address ${RETENTION.unconfirmedSignUp} after the link runs out. Once you confirm: ${NO_PERIOD_LOWER}`,
   },
   {
     purpose: "Running your account, if you already have one",
@@ -107,7 +115,7 @@ const USES: readonly Use[] = [
     ),
     basis:
       "Explicit consent, which you give with the box in the tool. Without it, nothing is sent.",
-    kept: `Your words and the answer are not saved on our servers. The technical record of each request, which holds no words: ${NO_PERIOD_ANONYMOUS}`,
+    kept: `Your words and the answer are not saved on our servers. We delete the technical record of each request, which holds no words, within ${RETENTION.aiRecord}.`,
   },
 ];
 
@@ -118,7 +126,7 @@ const RECIPIENTS: readonly { name: string; gets: string }[] = [
   },
   {
     name: "Supabase",
-    gets: "Runs our database, sign-in and server functions. It holds account details, email sign-ups, click records and security records. Our database is in London.",
+    gets: "Runs our database, sign-in and server functions. It holds account details, email sign-ups, complaints, click records and security records. Our database is in London.",
   },
   {
     name: "Resend",
@@ -134,7 +142,7 @@ const RECIPIENTS: readonly { name: string; gets: string }[] = [
   },
   {
     name: "Google (Gemini)",
-    gets: "For signed-in accounts only. Receives the readings you enter in the blood test analysis, after you tick the box, and the text of a page you ask us to translate.",
+    gets: "For signed-in accounts only. Receives the names and units of the biomarkers you enter in the blood test analysis, after you tick the box, and the text of a page you ask us to translate. We do not send the values.",
   },
 ];
 
@@ -144,7 +152,7 @@ const PrivacyPolicy = () => (
 
     <CompanyDetails>
       <dt className="font-semibold">ICO registration</dt>
-      <dd>ZC202547 (Information Commissioner&apos;s Office)</dd>
+      <dd>ZC202547 (Information Commission&apos;s Office)</dd>
     </CompanyDetails>
 
     <PolicySection title="1. About this policy">
@@ -208,9 +216,9 @@ const PrivacyPolicy = () => (
       </p>
       <p>
         You can change your mind at any time before you send. We do not save
-        what you sent, so there is nothing for us to delete afterwards. To clear
-        your chat with the site assistant and withdraw your consent there,
-        choose &quot;New conversation&quot;.
+        what you sent, so there is nothing for us to delete afterwards. To stop,
+        untick the box or leave the page. To clear your chat with the site
+        assistant, choose &quot;New conversation&quot;.
       </p>
       <p>
         Please do not put health details in a message to us unless we need them
@@ -221,7 +229,9 @@ const PrivacyPolicy = () => (
     <PolicySection title="4. AI tools" id="ai-tools">
       <p>
         Some of our tools send what you type to an AI service run by another
-        company. This is what each tool sends, and who receives it.
+        company. This is what each tool sends, and who receives it. Each tool
+        below asks you to agree before it sends anything, except page
+        translation.
       </p>
       <h3 className="font-medium">Sent to Anthropic (Claude)</h3>
       <ul className="list-disc space-y-2 pl-5">
@@ -244,7 +254,8 @@ const PrivacyPolicy = () => (
         items={[
           <>
             <strong>Blood test analysis</strong>, for signed-in accounts: the
-            readings and details you enter.
+            names and units of the biomarkers you enter, and your age and gender
+            if you give them. We do not send the values.
           </>,
           <>
             <strong>Page translation</strong>, for signed-in accounts: the text
@@ -259,7 +270,7 @@ const PrivacyPolicy = () => (
           "Lovable, which hosts this website, passes your words to Anthropic or Google.",
           "Before we send your words to Anthropic, we take out email addresses, phone numbers, postcodes, dates and similar details. We can miss some, names above all. Please do not type your name, contact details or anything else that identifies you.",
           "Lovable tells us that Anthropic stores the requests it receives. We do not control how long Anthropic keeps them.",
-          "We do not save your words or the answer on our servers. We keep a technical record of each request: the tool, the time, how long the answer took and whether it worked.",
+          `We do not save your words or the answer on our servers. We keep a technical record of each request: the tool, the time, how long the answer took and whether it worked. We delete that record within ${RETENTION.aiRecord}. If you are signed in, the record also holds your account's id.`,
           "Your browser keeps your chat with the site assistant until you choose “New conversation”.",
           "The AI makes no decision about you, and its answers are not medical advice.",
         ]}
@@ -325,8 +336,8 @@ const PrivacyPolicy = () => (
       />
       <p>
         <strong>You can object to direct marketing at any time.</strong> We then
-        stop. To unsubscribe from our emails, reply to any of them or email{" "}
-        <SupportEmail /> and ask us to stop.
+        stop. To unsubscribe from our emails, use the link in one, reply to any
+        of them or email <SupportEmail /> and ask us to stop.
       </p>
       <p>
         To use any of these rights, email <SupportEmail />. It is free. By law,
@@ -359,8 +370,8 @@ const PrivacyPolicy = () => (
         tell you the outcome without undue delay. We reply {REPLY_TIME}.
       </p>
       <p>
-        You can also complain to the Information Commissioner&apos;s Office
-        (ICO) at{" "}
+        You can also complain to the Information Commission&apos;s Office (ICO)
+        at{" "}
         <a
           href="https://ico.org.uk/make-a-complaint/"
           target="_blank"

@@ -11,7 +11,6 @@ import {
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import PageBanner from "@/components/sections/PageBanner";
-import SupportSLA from "@/components/compliance/SupportSLA";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,12 +25,14 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
+import { refusalSentence } from "@/lib/function-refusal";
 import { CONSUMER_HELP_URL } from "@/lib/legal/site-statements";
 import { Link } from "@/lib/router-compat";
 import { COMPANY } from "../../supabase/functions/_shared/company";
 import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
+import SupportSLA from "@/components/compliance/SupportSLA";
 import { logger } from "@/lib/logger";
-import { FunctionsHttpError } from "@supabase/supabase-js";
+import { RETENTION } from "../../supabase/functions/_shared/retention-periods";
 
 const CATEGORIES = [
   { value: "complaint", label: "Complaint about a listing or experience" },
@@ -91,30 +92,6 @@ const initialState: FormState = {
 const NOT_SENT =
   "We could not send your message, so we have not received it. Please email support@myhealthcheckup.co.uk.";
 
-/**
- * The function's own sentence when it refused (a missing field, too many
- * requests, an email that could not be sent). Without this the page showed
- * "Edge Function returned a non-2xx status code".
- */
-async function refusalSentence(error: unknown): Promise<string> {
-  if (error instanceof FunctionsHttpError) {
-    try {
-      const answer: unknown = await error.context.json();
-      if (
-        answer &&
-        typeof answer === "object" &&
-        "error" in answer &&
-        typeof answer.error === "string" &&
-        answer.error
-      )
-        return answer.error;
-    } catch {
-      // The answer was not JSON.
-    }
-  }
-  return NOT_SENT;
-}
-
 const ComplaintsPage: React.FC = () => {
   const [form, setForm] = useState<FormState>(initialState);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -122,6 +99,8 @@ const ComplaintsPage: React.FC = () => {
     "idle",
   );
   const [reference, setReference] = useState<string | null>(null);
+  // True only when the email service accepted the email with the reference.
+  const [acknowledged, setAcknowledged] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -151,9 +130,14 @@ const ComplaintsPage: React.FC = () => {
           body: { ...parsed.data, hp: form.hp },
         },
       );
-      if (error) throw new Error(await refusalSentence(error));
+      if (error) throw new Error(await refusalSentence(error, NOT_SENT));
       if (data?.error) throw new Error(data.error);
-      setReference(data?.reference ?? null);
+      // A reference means the message is stored with us. Without one it is
+      // not, whatever else the answer says.
+      if (typeof data?.reference !== "string" || !data.reference)
+        throw new Error(NOT_SENT);
+      setReference(data.reference);
+      setAcknowledged(data.acknowledged === true);
       setStatus("ok");
       setForm(initialState);
     } catch (err) {
@@ -182,21 +166,30 @@ const ComplaintsPage: React.FC = () => {
               </CardHeader>
               <CardContent>
                 {status === "ok" ? (
-                  <div className="flex flex-col items-start gap-3 p-4 rounded-lg bg-green-50 border border-green-200">
+                  <div
+                    role="status"
+                    className="flex flex-col items-start gap-3 p-4 rounded-lg bg-green-50 border border-green-200"
+                  >
                     <CheckCircle2 className="w-6 h-6 text-green-600" />
                     <h3 className="font-semibold text-green-900">
-                      Thanks — we've received your submission
+                      We have your message
                     </h3>
                     <p className="text-sm text-green-900/80">
                       Your reference is{" "}
-                      <span className="font-mono font-semibold">
+                      <span
+                        className="font-mono font-semibold"
+                        data-no-translate="true"
+                      >
                         {reference}
                       </span>
-                      . We've sent an acknowledgement to your email and will
-                      reply {REPLY_TIME}.
+                      .{" "}
+                      {acknowledged
+                        ? "We have emailed it to you."
+                        : "We could not email it to you, so please note it down."}{" "}
+                      We reply {REPLY_TIME}.
                     </p>
                     <Button variant="outline" onClick={() => setStatus("idle")}>
-                      Submit another
+                      Send another message
                     </Button>
                   </div>
                 ) : (
@@ -325,7 +318,9 @@ const ComplaintsPage: React.FC = () => {
                             "Please include any relevant dates, links, or order details."
                           )}
                         </span>
-                        <span>{form.message.length}/5000</span>
+                        <span className="shrink-0 pl-3">
+                          {form.message.length}/5000
+                        </span>
                       </div>
                     </div>
 
@@ -356,6 +351,11 @@ const ComplaintsPage: React.FC = () => {
                         {errors.consent}
                       </p>
                     )}
+                    <p className="text-xs text-muted-foreground">
+                      We keep your message and contact details for{" "}
+                      {RETENTION.feedbackForm} from the day we receive them,
+                      then delete them.
+                    </p>
 
                     {serverError && (
                       <div className="flex items-start gap-2 p-3 rounded-md bg-destructive/10 text-destructive text-sm">
@@ -426,7 +426,8 @@ const ComplaintsPage: React.FC = () => {
                         rel="noopener noreferrer"
                         className="underline text-primary"
                       >
-                        Information Commissioner's Office (ICO)
+                        Information Commission (formerly the Information
+                        Commissioner's Office, ICO)
                       </a>
                       , about your personal data
                     </li>

@@ -11,24 +11,24 @@ import { useAllTests } from "@/hooks/queries/useAllTests";
 const SEO = {
   title: "Test categories | YourHealth Checkup",
   description:
-    "Browse every clinically validated private health test from trusted UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
+    "Browse private health tests from UK providers. Filter by category and compare prices, biomarkers, and turnaround times.",
   keywords:
-    "test categories, private blood tests, health screening, compare tests UK, UKAS accredited",
+    "test categories, private blood tests, health screening, compare tests UK",
   canonical: "https://myhealthcheckup.co.uk/test-categories",
 };
 
 const BENEFITS = [
   {
     icon: Shield,
-    title: "UKAS-accredited labs",
+    title: "Accreditation from the registers",
     description:
-      "Every listed test is processed by an accredited UK laboratory",
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: FlaskConical,
     title: "Transparent pricing",
     description:
-      "Full biomarker lists and total costs shown up front — no hidden fees",
+      "Each test shows its price with the collection fee its provider states",
   },
   {
     icon: Scale,
@@ -55,9 +55,6 @@ const TestCategoriesPage = () => {
   if (isLoading || (isFetching && !tests)) {
     return (
       <CategoryStatusShell
-        seoTitle={SEO.title}
-        seoDescription={SEO.description}
-        canonicalUrl={SEO.canonical}
         pillLabel={PILL_LABEL}
         subtitle={SUBTITLE}
         benefits={BENEFITS_TUPLE}
@@ -71,9 +68,6 @@ const TestCategoriesPage = () => {
   if (error) {
     return (
       <CategoryStatusShell
-        seoTitle={SEO.title}
-        seoDescription={SEO.description}
-        canonicalUrl={SEO.canonical}
         pillLabel={PILL_LABEL}
         subtitle={SUBTITLE}
         benefits={BENEFITS_TUPLE}
@@ -90,9 +84,6 @@ const TestCategoriesPage = () => {
   if (!tests || tests.length === 0) {
     return (
       <CategoryStatusShell
-        seoTitle={SEO.title}
-        seoDescription={SEO.description}
-        canonicalUrl={SEO.canonical}
         pillLabel={PILL_LABEL}
         subtitle={SUBTITLE}
         benefits={BENEFITS_TUPLE}
@@ -107,8 +98,8 @@ const TestCategoriesPage = () => {
     <CategoryPageLayout
       seoTitle={SEO.title}
       seoDescription={SEO.description}
-      seoKeywords={SEO.keywords}
       canonicalUrl={SEO.canonical}
+      seoKeywords={SEO.keywords}
       headline="Browse tests by category"
       subtitle={SUBTITLE}
       tests={tests}

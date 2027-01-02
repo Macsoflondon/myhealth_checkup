@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { edgeInvoke } from "@/lib/edgeInvoke";
+import { toReadError, toWriteError } from "@/lib/admin/read-error";
 import type { ApiResponse } from "./base";
 
 type IncidentRow = Database["public"]["Tables"]["soc_incidents"]["Row"];
@@ -24,24 +25,6 @@ async function currentUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-async function logEvent(
-  incidentId: string,
-  eventType: string,
-  detail: NonNullable<Json> = {},
-): Promise<void> {
-  const actor = await currentUserId();
-  if (!actor) return;
-  const { error } = await supabase.from("soc_incident_events").insert({
-    incident_id: incidentId,
-    actor_id: actor,
-    event_type: eventType,
-    detail,
-  });
-  // The incident itself is saved, with who and when: only this line of its
-  // history is missing.
-  if (error) console.error("incident history not written:", error.message);
-}
-
 async function list(
   filters: SocIncidentListFilters = {},
 ): Promise<ApiResponse<IncidentRow[]>> {
@@ -62,6 +45,20 @@ async function list(
   return { data: data ?? null, error, count };
 }
 
+/** How many incidents of one source and severity are open or acknowledged. */
+export interface SocIncidentCount {
+  source: string;
+  severity: string;
+  incidents: number;
+}
+
+/** Counted in the database, so the 200 rows of a list never pass for all. */
+async function activeCounts(): Promise<SocIncidentCount[]> {
+  const { data, error } = await supabase.rpc("admin_soc_incident_counts");
+  if (error) throw toReadError(error);
+  return data ?? [];
+}
+
 async function getEvents(
   incidentId: string,
 ): Promise<ApiResponse<IncidentEventRow[]>> {
@@ -74,115 +71,30 @@ async function getEvents(
   return { data: data ?? null, error };
 }
 
-async function acknowledge(
+/**
+ * Changes an incident and adds the line to its history, in one step in the
+ * database, which refuses a change that no longer fits the incident.
+ */
+async function change(
   incidentId: string,
-): Promise<ApiResponse<IncidentRow>> {
-  const actor = await currentUserId();
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({
-      status: "acknowledged",
-      acknowledged_at: new Date().toISOString(),
-      acknowledged_by: actor,
-    })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data) await logEvent(incidentId, "acknowledged");
-  return { data: data ?? null, error };
+  kind: "acknowledged" | "assigned" | "unassigned" | "resolved" | "reopened",
+  note?: string,
+): Promise<ApiResponse<null>> {
+  const { error } = await supabase.rpc("admin_change_incident", {
+    p_id: incidentId,
+    p_change: kind,
+    ...(note === undefined ? {} : { p_note: note.trim() }),
+  });
+  return { data: null, error: error && toWriteError(error) };
 }
 
-async function assignToSelf(
-  incidentId: string,
-): Promise<ApiResponse<IncidentRow>> {
-  const actor = await currentUserId();
-  if (!actor) return { data: null, error: new Error("Not authenticated") };
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({ assignee_id: actor })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data)
-    await logEvent(incidentId, "assigned", { assignee_id: actor });
-  return { data: data ?? null, error };
-}
-
-async function unassign(incidentId: string): Promise<ApiResponse<IncidentRow>> {
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({ assignee_id: null })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data) await logEvent(incidentId, "unassigned");
-  return { data: data ?? null, error };
-}
-
-async function resolve(
-  incidentId: string,
-  note: string,
-): Promise<ApiResponse<IncidentRow>> {
-  const actor = await currentUserId();
-  const trimmed = note.trim();
-  if (trimmed.length < 3)
-    return {
-      data: null,
-      error: new Error("Resolution note required (min 3 chars)"),
-    };
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({
-      status: "resolved",
-      resolved_at: new Date().toISOString(),
-      resolved_by: actor,
-      resolution_note: trimmed,
-    })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data) await logEvent(incidentId, "resolved", { note: trimmed });
-  return { data: data ?? null, error };
-}
-
-async function reopen(
-  incidentId: string,
-  reason: string,
-): Promise<ApiResponse<IncidentRow>> {
-  const trimmed = reason.trim();
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({
-      status: "open",
-      resolved_at: null,
-      resolved_by: null,
-      resolution_note: null,
-    })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data)
-    await logEvent(incidentId, "reopened", { reason: trimmed });
-  return { data: data ?? null, error };
-}
-
-async function suppress(
-  incidentId: string,
-  reason: string,
-): Promise<ApiResponse<IncidentRow>> {
-  const trimmed = reason.trim();
-  if (trimmed.length < 3)
-    return { data: null, error: new Error("Suppression reason required") };
-  const { data, error } = await supabase
-    .from("soc_incidents")
-    .update({ status: "suppressed" })
-    .eq("id", incidentId)
-    .select()
-    .single();
-  if (!error && data)
-    await logEvent(incidentId, "suppressed", { reason: trimmed });
-  return { data: data ?? null, error };
-}
+const acknowledge = (incidentId: string) => change(incidentId, "acknowledged");
+const assignToSelf = (incidentId: string) => change(incidentId, "assigned");
+const unassign = (incidentId: string) => change(incidentId, "unassigned");
+const resolve = (incidentId: string, note: string) =>
+  change(incidentId, "resolved", note);
+const reopen = (incidentId: string, reason: string) =>
+  change(incidentId, "reopened", reason);
 
 async function addNote(
   incidentId: string,
@@ -205,7 +117,7 @@ async function addNote(
     .select()
     .single();
 
-  return { data: data ?? null, error };
+  return { data: data ?? null, error: error && toWriteError(error) };
 }
 
 interface ClusterResult {
@@ -238,13 +150,13 @@ export type { IncidentRow as SocIncident };
 
 export const socIncidentsApi = {
   list,
+  activeCounts,
   getEvents,
   acknowledge,
   assignToSelf,
   unassign,
   resolve,
   reopen,
-  suppress,
   addNote,
   triggerCluster,
   executeAction,

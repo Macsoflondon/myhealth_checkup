@@ -1,6 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.51.0";
-import { internalErrorResponse } from "../_shared/errors.ts";
+import {
+  GENERIC_ERROR_MESSAGE,
+  internalErrorResponse,
+} from "../_shared/errors.ts";
 import { htmlToText } from "../_shared/scrape/html.ts";
+import { legacyGate } from "../_shared/legacy-gate.ts";
+import { limitedText } from "../_shared/limited-body.ts";
+import { constantTimeEqual } from "../_shared/mhc-auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -497,20 +503,29 @@ async function fetchWithDelay(
         "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
       "Accept-Language": "en-GB,en;q=0.9",
     },
+    signal: AbortSignal.timeout(20_000),
   });
 
   if (!response.ok)
     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-  return response.text();
+  return await limitedText(response);
 }
 
 Deno.serve(async (req) => {
+  const switchedOff = legacyGate();
+  if (switchedOff) return switchedOff;
+
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   const _serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  if ((req.headers.get("Authorization") ?? "") !== `Bearer ${_serviceKey}`) {
+  if (
+    !constantTimeEqual(
+      req.headers.get("Authorization") ?? "",
+      `Bearer ${_serviceKey}`,
+    )
+  ) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -701,7 +716,7 @@ Deno.serve(async (req) => {
       .from("scraping_jobs")
       .update({
         status: "failed",
-        error_message: error instanceof Error ? error.message : String(error),
+        error_message: GENERIC_ERROR_MESSAGE,
       })
       .eq("provider_id", "london-medical-laboratory");
 

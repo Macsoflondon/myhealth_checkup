@@ -1,17 +1,17 @@
 import TestPageTemplate from "@/components/tests/TestPageTemplate";
 import { TestPageData } from "@/types/TestPageTypes";
-import { Heart, Clock, Shield } from "lucide-react";
+import { Heart, Clock } from "lucide-react";
 
 const GeneralHealthTestPage = () => {
   const testData: TestPageData = {
     title: "General health test",
     description:
-      "Get a comprehensive overview of your health with testing for cholesterol levels, liver function, iron levels, diabetes risk and more essential health markers.",
+      "Measures cholesterol, liver, iron, blood sugar and other markers in one panel.",
     category: "General Health",
     breadcrumbTitle: "General health test",
     metaTitle: "General health test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare General Health Tests from top UK providers. Get comprehensive health screening with cholesterol, liver function, diabetes risk and more.",
+      "Compare General Health Tests from UK providers. See which measure cholesterol, liver, blood sugar and more.",
 
     biomarkerSections: [
       {
@@ -33,17 +33,16 @@ const GeneralHealthTestPage = () => {
     ],
 
     featureBadges: [
-      { icon: Shield, label: "UKAS accredited" },
       { icon: Clock, label: "Fast results" },
       { icon: Heart, label: "Health insights" },
     ],
 
     whyChooseTitle: "Why Choose a General Health Test?",
     whyChooseItems: [
-      "Early detection of potential health issues",
+      "Markers of liver, kidney, blood sugar and cholesterol in one panel",
       "Establish baseline health measurements",
       "Monitor progress of lifestyle changes",
-      "Peace of mind about your health status",
+      "A result to discuss with your GP",
       "No GP referral required",
     ],
 

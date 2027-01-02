@@ -242,3 +242,32 @@ export function htmlToText(
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/** Attribute patterns for scriptBodies: which script elements to read. */
+export const JSON_LD_SCRIPT =
+  /\stype\s*=\s*(["']?)application\/ld\+json\1(?=[\s/]|$)/i;
+export const NG_STATE_SCRIPT = /\sid\s*=\s*(["']?)ng-state\1(?=[\s/]|$)/i;
+
+/**
+ * The contents of each script element whose attributes match `attribute`, in
+ * page order. A script ends where a browser ends it: at "</script" followed
+ * by white space, "/" or ">", in any letter case, whatever else the end tag
+ * holds. A script with no end tag was cut off and is left out.
+ */
+export function scriptBodies(html: string, attribute: RegExp): string[] {
+  const bodies: string[] = [];
+  const open = /<script(?=[\s/>])/gi;
+  const close = /<\/script(?=[\s/>])/gi;
+  let start: RegExpExecArray | null;
+  while ((start = open.exec(html))) {
+    const attributesFrom = start.index + start[0].length;
+    const from = endOfTag(html, attributesFrom);
+    close.lastIndex = from;
+    const end = close.exec(html);
+    if (!end) break;
+    if (attribute.test(html.slice(attributesFrom, from - 1)))
+      bodies.push(html.slice(from, end.index));
+    open.lastIndex = end.index + end[0].length;
+  }
+  return bodies;
+}

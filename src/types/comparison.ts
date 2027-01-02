@@ -52,10 +52,9 @@ export interface EnhancedTestData {
   // Biomarkers — null means no real list/count is known; never inferred
   // from free-text keyword matching
   biomarkerCount: number | null;
+  /** The provider's own words for its count, such as "Up to 150 biomarkers". */
+  countLabel?: string | null;
   biomarkersList: string[] | null;
-
-  // Quality
-  accreditations: string[];
 
   // Meta
   description: string;

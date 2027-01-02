@@ -1,5 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useMutationState,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ExternalLink, Play } from "lucide-react";
+import { fetchLastIndexNowSend } from "@/api/supabase/auditTrail.api";
 import { fetchBiomarkerAudit } from "@/api/supabase/biomarkerAudit.api";
 import { NormalizeCategoriesCard } from "@/components/admin/NormalizeCategoriesCard";
 import { StatusPill } from "@/components/os/ui";
@@ -20,6 +26,7 @@ import { edgeInvoke, EdgeFunctionError } from "@/lib/edgeInvoke";
 import {
   formatDate,
   formatDateTime,
+  formatDateTimeYear,
   formatInt,
   formatTime,
 } from "@/lib/os/format";
@@ -39,6 +46,15 @@ interface AuditTask {
   detailsTo?: string;
 }
 
+/**
+ * How long the page waits for an answer. The platform cuts a call that has not
+ * answered after 150 seconds, so a longer wait would never end well.
+ */
+const WAIT = { timeoutMs: 150_000 };
+const NO_INPUT = undefined;
+/** A result stays on its row this long after the admin leaves the page. */
+const KEPT_MS = 60 * 60_000;
+
 const TASKS: AuditTask[] = [
   {
     id: "verify-images",
@@ -49,7 +65,9 @@ const TASKS: AuditTask[] = [
     effect:
       "This opens the stored picture of every listed test on the providers' sites and stores the result below. It takes about half a minute and changes no test.",
     run: async () =>
-      describeImageRun(await edgeInvoke("verify-provider-images")),
+      describeImageRun(
+        await edgeInvoke("verify-provider-images", NO_INPUT, WAIT),
+      ),
   },
   {
     id: "security-snapshot",
@@ -59,7 +77,9 @@ const TASKS: AuditTask[] = [
     button: "Scan now",
     effect: "This stores one more scan. It changes no setting.",
     run: async () =>
-      describeSecurityScan(await edgeInvoke("security-scan-snapshot")),
+      describeSecurityScan(
+        await edgeInvoke("security-scan-snapshot", NO_INPUT, WAIT),
+      ),
     detailsTo: "/control/security-diff",
   },
   {
@@ -72,7 +92,7 @@ const TASKS: AuditTask[] = [
       "This tries to create a test account with a leaked password, then deletes the account. No email is sent.",
     run: async () =>
       describeLeakedPasswords(
-        await edgeInvoke("check-leaked-password-protection"),
+        await edgeInvoke("check-leaked-password-protection", NO_INPUT, WAIT),
       ),
   },
   {
@@ -85,13 +105,16 @@ const TASKS: AuditTask[] = [
     // No urls: the function reads the live sitemap. A refusal answers with an
     // error status and the count it did take.
     run: () =>
-      edgeInvoke("indexnow-submit", {}).then(describeIndexNow, (error) => {
-        if (error instanceof EdgeFunctionError && error.body !== undefined) {
-          const result = describeIndexNow(error.body);
-          if (result.tone === "error") return result;
-        }
-        throw error;
-      }),
+      edgeInvoke("indexnow-submit", {}, WAIT).then(
+        describeIndexNow,
+        (error) => {
+          if (error instanceof EdgeFunctionError && error.body !== undefined) {
+            const result = describeIndexNow(error.body);
+            if (result.tone === "error") return result;
+          }
+          throw error;
+        },
+      ),
   },
   {
     id: "gsc-sitemap",
@@ -101,7 +124,8 @@ const TASKS: AuditTask[] = [
     button: "Send sitemap",
     effect:
       "This asks Google to read https://myhealthcheckup.co.uk/sitemap.xml again.",
-    run: async () => describeSitemap(await edgeInvoke("gsc-resubmit-sitemap")),
+    run: async () =>
+      describeSitemap(await edgeInvoke("gsc-resubmit-sitemap", NO_INPUT, WAIT)),
     detailsTo: "/control/traffic",
   },
 ];
@@ -123,31 +147,74 @@ export default function AuditsSection() {
   );
 }
 
+/** When the addresses last went to IndexNow, whoever sent them. */
+function LastSent() {
+  const last = useQuery({
+    queryKey: ["control", "indexnow-last"],
+    queryFn: fetchLastIndexNowSend,
+  });
+  if (last.isError)
+    return (
+      <>When they were last sent could not be read. {errorText(last.error)}</>
+    );
+  if (last.data === undefined) return <>Reading when they were last sent.</>;
+  if (last.data === null) return <>No send is recorded.</>;
+  const { at, submitted, total } = last.data;
+  return (
+    <>
+      Last sent {formatDateTimeYear(at)}
+      {submitted !== null && total !== null
+        ? `: ${formatInt(submitted)} of ${formatInt(total)} addresses taken.`
+        : "."}
+    </>
+  );
+}
+
 function TaskRow({ task }: { task: AuditTask }) {
   const queryClient = useQueryClient();
-  const run = useMutation({
+  const mutationKey = ["control", "audit-task", task.id];
+  const { mutate } = useMutation({
+    mutationKey,
     mutationFn: task.run,
+    gcTime: KEPT_MS,
     onSettled: () => queryClient.invalidateQueries({ queryKey: ["control"] }),
   });
-  const at =
-    run.submittedAt > 0
-      ? formatTime(new Date(run.submittedAt).toISOString())
-      : "";
+  // Read from the shared cache, not from this row: a run goes on when the
+  // admin leaves, and its result, or that it still runs, is here on return.
+  const run = useMutationState({
+    filters: { mutationKey, exact: true },
+    select: ({ state }) => ({
+      isPending: state.status === "pending",
+      isError: state.status === "error",
+      error: state.error,
+      data: state.data as TaskResult | undefined,
+      submittedAt: state.submittedAt,
+    }),
+  }).at(-1);
+  const at = run ? formatTime(new Date(run.submittedAt).toISOString()) : "";
   return (
     <li className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 space-y-1">
         <h2 className="text-sm font-medium">{task.label}</h2>
-        <p className="text-xs text-muted-foreground">{task.description}</p>
-        {run.isPending ? (
+        <p className="text-xs text-muted-foreground">
+          {task.description}
+          {task.id === "indexnow" && (
+            <>
+              {" "}
+              <LastSent />
+            </>
+          )}
+        </p>
+        {run?.isPending ? (
           <p role="status" className="text-sm">
             Running since {at}.
           </p>
-        ) : run.isError ? (
+        ) : run?.isError ? (
           <p role="alert" className="break-words text-sm">
             <StatusPill tone="error">Failed at {at}</StatusPill>{" "}
             {errorText(run.error)}
           </p>
-        ) : run.data ? (
+        ) : run?.data ? (
           <p role="status" className="break-words text-sm">
             <StatusPill tone={run.data.tone}>Run at {at}</StatusPill>{" "}
             {run.data.message}
@@ -167,11 +234,20 @@ function TaskRow({ task }: { task: AuditTask }) {
           variant="outline"
           className="h-10"
           icon={<Play aria-hidden />}
-          pending={run.isPending}
+          pending={run?.isPending ?? false}
           title={`${task.button}?`}
-          description={task.effect}
+          description={
+            <>
+              <p>{task.effect}</p>
+              {task.id === "indexnow" && (
+                <p>
+                  <LastSent />
+                </p>
+              )}
+            </>
+          }
           confirmLabel={task.button}
-          onConfirm={() => run.mutate()}
+          onConfirm={() => mutate()}
         >
           {task.button}
         </ConfirmButton>

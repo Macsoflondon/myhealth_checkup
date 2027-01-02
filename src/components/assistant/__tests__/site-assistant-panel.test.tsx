@@ -1,22 +1,10 @@
 import "@testing-library/jest-dom/vitest";
-import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestProviders } from "@/test/test-providers";
 import { ChatPanel } from "../site-assistant-panel";
 
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({
-    to,
-    hash,
-    children,
-  }: {
-    to: string;
-    hash?: string;
-    children: ReactNode;
-  }) => <a href={hash ? `${to}#${hash}` : to}>{children}</a>,
-}));
 const chat = vi.hoisted(() => ({ messages: [] as unknown[] }));
 vi.mock("@ai-sdk/react", () => ({
   useChat: () => ({
@@ -42,10 +30,15 @@ const user = (text: string) => ({
 describe("ChatPanel", () => {
   it("says before the first question who gets the words", async () => {
     open([]);
-    expect(await screen.findByText(/^Not medical advice/)).toHaveTextContent(
-      /do not type your name, contact details or health details/,
+    const box = await screen.findByRole("checkbox");
+    expect(box).toHaveAccessibleName(/Claude, made by Anthropic/);
+    expect(box).toHaveAccessibleDescription(
+      /Your browser keeps your chat until you choose New conversation.*do not type your name, contact details/,
     );
-    expect(screen.getByRole("link", { name: "How we use AI" })).toHaveAttribute(
+    expect(
+      screen.getByText(/Please do not type health details/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /How we use AI/ })).toHaveAttribute(
       "href",
       "/privacy-policy#ai-tools",
     );

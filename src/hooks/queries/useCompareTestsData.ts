@@ -3,28 +3,28 @@
  * Centralises all test comparison data operations with React Query
  */
 
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@/lib/router-compat";
 import {
   CompareService,
   type CompareTestData,
 } from "@/services/CompareService";
-import { logger } from "@/lib/logger";
 import { isJunkTestName } from "@/utils/is-junk-test-name";
 import {
   priceHeadline,
   type CollectionRouteKey,
 } from "@/lib/collection-routes";
-import { formatClinicalReview } from "@/lib/comparisonFormat";
+import { clinicalReviewFact } from "@/lib/clinical-review";
 import { COMPARE_SORT } from "@/lib/listing-order";
 import { describeSampleType } from "@/lib/sampleType";
+import { inMatchOrder } from "@/lib/search-match";
+import { soldOutLast } from "@/lib/stock";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 
 // Query keys
 const compareQueryKeys = {
   tests: (category: string, provider: string, search: string) =>
     ["compare", "tests", category, provider, search] as const,
-  categories: () => ["compare", "categories"] as const,
 };
 
 export interface CompareFilters {
@@ -105,8 +105,10 @@ export function applyLocalFilters(
   if (filters.gpReview) {
     filtered = filtered.filter(
       (test) =>
-        formatClinicalReview(test.clinicalReviewType, test.clinicalReviewFee)
-          .isIncluded,
+        clinicalReviewFact({
+          clinical_review_type: test.clinicalReviewType,
+          clinical_review_fee: test.clinicalReviewFee,
+        })?.included === true,
     );
   }
 
@@ -121,8 +123,6 @@ function sortTests(
   const sorted = [...tests];
 
   switch (sortBy) {
-    case "price-asc":
-      return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
     case "price-desc":
       return sorted.sort((a, b) => shownPrice(b) - shownPrice(a));
     case "turnaround":
@@ -130,73 +130,44 @@ function sortTests(
         (a, b) => (a.turnaroundDays ?? 999) - (b.turnaroundDays ?? 999),
       );
     default:
-      return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
+      // COMPARE_SORT, the page's one order: the lowest price first. A search
+      // answers best match first (search-match.ts) and keeps that order.
+      return sorted.some((test) => test.searchMatch)
+        ? sorted
+        : sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
   }
 }
 
 export function useCompareTestsData(filters: CompareFilters) {
-  const location = useLocation();
+  const { isSoldOut } = useSoldOutTests();
 
-  // Get category from URL on mount
-  const urlCategory = useMemo(() => {
-    const params = new URLSearchParams(location.search);
-    return params.get("category") || "";
-  }, [location.search]);
-
-  // Use URL category if no filter category is set
-  const effectiveCategory = filters.selectedCategory || urlCategory;
-
-  // Categories query
-  const categoriesQuery = useQuery({
-    queryKey: compareQueryKeys.categories(),
-    queryFn: async () => {
-      try {
-        return await CompareService.getCategories();
-      } catch (error) {
-        logger.error("Error fetching categories:", error);
-        return [];
-      }
-    },
-    staleTime: 10 * 60 * 1000, // 10 minutes
-  });
-
-  // Tests query
+  // A failed read stays an error: the page must never call an outage "no
+  // tests".
   const testsQuery = useQuery({
     queryKey: compareQueryKeys.tests(
-      effectiveCategory,
+      filters.selectedCategory,
       filters.selectedProvider,
       filters.searchQuery,
     ),
-    queryFn: async () => {
-      try {
-        const providerFilter =
-          filters.selectedProvider === "all"
-            ? ["all"]
-            : [filters.selectedProvider];
-
-        let results: CompareTestData[] = [];
-
-        if (filters.searchQuery.trim()) {
-          results = await CompareService.searchTests(
+    queryFn: (): Promise<CompareTestData[]> => {
+      const providerFilter =
+        filters.selectedProvider === "all"
+          ? ["all"]
+          : [filters.selectedProvider];
+      return filters.searchQuery.trim()
+        ? CompareService.searchTests(
             filters.searchQuery,
             providerFilter,
-            effectiveCategory || undefined,
-          );
-        } else {
-          const categoryName = effectiveCategory || "all";
-          results = await CompareService.getTestsByCategory(
-            categoryName,
+            filters.selectedCategory || undefined,
+          )
+        : CompareService.getTestsByCategory(
+            filters.selectedCategory || "all",
             providerFilter,
           );
-        }
-
-        return results;
-      } catch (error) {
-        logger.error("Error fetching tests:", error);
-        return [];
-      }
     },
     staleTime: 2 * 60 * 1000, // 2 minutes
+    // Each search text has its own answer of up to 600 rows.
+    gcTime: 5 * 60 * 1000,
   });
 
   // Apply local filters and sorting
@@ -204,33 +175,21 @@ export function useCompareTestsData(filters: CompareFilters) {
     if (!testsQuery.data) return [];
     const clean = testsQuery.data.filter((test) => !isJunkTestName(test.name));
     const filtered = applyLocalFilters(clean, filters);
-    return sortTests(filtered, filters.sortBy);
-  }, [testsQuery.data, filters]);
-
-  // Clear cache
-  const clearCache = useCallback(() => {
-    CompareService.clearCache();
-  }, []);
+    const ordered = soldOutLast(sortTests(filtered, filters.sortBy), (test) =>
+      isSoldOut(test.id),
+    );
+    return filters.sortBy === COMPARE_SORT
+      ? inMatchOrder(ordered, (test) => test.searchMatch)
+      : ordered;
+  }, [testsQuery.data, filters, isSoldOut]);
 
   return {
-    // Data
     tests: processedTests,
-    categories: categoriesQuery.data || [],
-    urlCategory,
-
-    // Loading states
     isLoading: testsQuery.isLoading,
-    isCategoriesLoading: categoriesQuery.isLoading,
-
-    // Error states
+    /** True when the tests could not be read, which is not the same as none. */
+    isError: testsQuery.isError,
     error: testsQuery.error,
-    categoriesError: categoriesQuery.error,
-
-    // Refetch
+    isFetching: testsQuery.isFetching,
     refetch: testsQuery.refetch,
-    refetchCategories: categoriesQuery.refetch,
-
-    // Utilities
-    clearCache,
   };
 }

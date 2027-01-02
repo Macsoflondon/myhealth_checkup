@@ -4,7 +4,7 @@
  * for each problem in scrape_runs.errors. Runs from before 29 December 2026
  * hold no page counts: those providers show as not recorded, never as fine.
  */
-import { newestRunPerPart, type SyncRunRow } from "./biomarker-comparison";
+import { newestRunPerPages, type SyncRunRow } from "./biomarker-comparison";
 
 export interface PageReadRun extends SyncRunRow {
   status: string;
@@ -61,7 +61,7 @@ function problemsOf(run: PageReadRun): PageProblem[] {
 }
 
 export function summarisePageReads(runs: readonly PageReadRun[]): PageReads {
-  const latest = newestRunPerPart(runs);
+  const latest = newestRunPerPages(runs);
   const ids = [...new Set(latest.map((run) => run.provider_id))].sort();
   const problems = latest.flatMap(problemsOf);
   return {

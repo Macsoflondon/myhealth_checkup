@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   buildSearchFilter,
   biomarkerLibraryHref,
-  sanitiseSearchTerm,
 } from "@/services/BiomarkerLibraryService";
+import { sanitiseSearchTerm } from "@/lib/search-term";
 import { normaliseReferenceRanges } from "@/components/biomarker-library/biomarker-ranges";
 
 describe("biomarker library search", () => {

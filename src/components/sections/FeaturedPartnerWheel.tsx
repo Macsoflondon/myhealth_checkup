@@ -1,8 +1,12 @@
 "use client";
 
 import { useFeaturedKits } from "@/hooks/queries/use-featured-kits";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { DetailDialog } from "@/components/common/DetailDialog";
+import { DialogTitle } from "@/components/ui/dialog";
 import { Link } from "@/lib/router-compat";
 import { EyebrowBadge } from "@/components/ui/EyebrowBadge";
 import { observeVisibleActivity } from "@/hooks/use-visible-activity";
@@ -21,29 +25,26 @@ const COMPARE_HREF_BY_NAME: Record<string, string> = {
 };
 const compareHrefFor = (k: { name: string; compareHref?: string }) =>
   k.compareHref || COMPARE_HREF_BY_NAME[k.name] || "/compare";
-const GOODBODY_CATALOG_HREF = "/provider/goodbody-clinic";
-const GOODBODY_PROFILE_HREF = "/provider/goodbody-clinic";
+const PROVIDER_HREF = "/provider/goodbody-clinic";
 
 /**
- * FeaturedPartnerWheel — Goodbody Clinic
- * ------------------------------------------------------------------
- * The "Featured Partner" rotating test-kit wheel, on its own
- * (no "Goodbody Range" strip). Drop straight into a Lovable / React + TS app.
+ * A turning strip of one provider's test kits (Goodbody Clinic).
  *
- *  • Flat-arc carousel of test-kit cards — gentle auto-drift when idle,
- *    pauses on hover/interaction, drag/swipe + prev/next arrows.
- *  • Each card is a live, data-driven KIT FACE (rendered from the kit's
- *    name / sample type / accent colour) — NOT a baked image. Feed it your
- *    real database rows via the `kits` prop and the faces update in real time.
- *  • HOVER a card → an info preview crossfades in over the partner blurb.
- *  • CLICK a card → full information modal.
+ * Its label is "Featured Partner": the owner's wording, which he kept on
+ * 02/01/2027. /how-we-rank says what the section is: we choose the provider by
+ * hand, it does not pay for the section, and the section plays no part in the
+ * order of any list. The strip has no "of the month" label and no provider
+ * slogan.
  *
- * Fonts: Montserrat (body) and EB Garamond (editorial accent), self-hosted.
- * stack); falls back to system fonts otherwise. To load them, add to index.html:
- * Fonts: Montserrat (body) and EB Garamond (editorial accent), self-hosted.
+ * ORDER: A to Z by the kit's name, in code (`inOrder`), whatever order the
+ * kits arrive in. It follows no price, commission or popularity. A kit whose
+ * test the provider no longer sells is left out. Guard:
+ * `__tests__/FeaturedPartnerWheel.test.tsx`.
  *
- * AUTO-ROTATE SPEED — the `autoDriftSpeed` prop (cards per ms).
- *   0.00009 is the current "very slow" value. Lower = slower. 0 = no drift.
+ * Each kit is a button drawn from the kit's name, sample type and colour. It
+ * drifts when idle, waits while the pointer or the keyboard is on it, turns by
+ * drag or with the two arrow buttons, and opens a dialog. Price, result time,
+ * what it measures and the description come from the listed test.
  */
 
 export type FeaturedKit = {
@@ -66,10 +67,7 @@ export type FeaturedKit = {
 export type FeaturedPartnerWheelProps = {
   /** Your kits. Omit to use the built-in Goodbody set below. */
   kits?: FeaturedKit[];
-  partnerName?: string;
-  eyebrow?: string;
-  blurbItalic?: string;
-  blurb?: string;
+  providerName?: string;
   /** Continuous gentle auto-rotation when idle. Default true. */
   autoRotate?: boolean;
   /** Auto-drift speed in cards/ms. Default 0.00009 (very slow). 0 = off. */
@@ -178,6 +176,33 @@ const norm = (
   sample: "Blood Test",
   ...k,
 });
+
+/** The stated order: A to Z by name. */
+const inOrder = (kits: readonly FeaturedKit[]): FeaturedKit[] =>
+  [...kits].sort((a, b) => a.name.localeCompare(b.name, "en-GB"));
+
+/**
+ * Where card `i` of `count` sits when the wheel stands at `pos`. The server
+ * render uses it at 0, so the kits show without a script.
+ */
+function place(i: number, count: number, pos: number, raised = false) {
+  let rel = i - pos;
+  rel = ((rel % count) + count) % count;
+  if (rel > count / 2) rel -= count;
+  const x = rel * SPACING;
+  const y = (x * x) / (2 * RCURVE);
+  const tilt = ((Math.atan(x / RCURVE) * 180) / Math.PI) * TILT;
+  const ax = Math.abs(x);
+  const scale = Math.max(0.8, 1 - ax * 0.00022) * (raised ? 1.1 : 1);
+  const opacity =
+    ax > FADE0 ? Math.max(0, 1 - (ax - FADE0) / (FADE1 - FADE0)) : 1;
+  return {
+    transform: `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${tilt.toFixed(3)}deg) scale(${scale.toFixed(3)})`,
+    opacity: opacity.toFixed(3),
+    zIndex: String(2000 - Math.round(ax) + (raised ? 9000 : 0)),
+    pointerEvents: opacity > 0.15 ? ("auto" as const) : ("none" as const),
+  };
+}
 
 /* ============================================================= *
  *  KitFace — the live, data-driven product-box face.            *
@@ -320,7 +345,7 @@ function KitFace({
             </div>
           </div>
         </div>
-        {/* right: name, sample chip, skeleton, tagline */}
+        {/* right: name, sample chip, skeleton */}
         <div
           style={{
             flex: 1,
@@ -421,24 +446,6 @@ function KitFace({
                 }
               />
             </div>
-            <div
-              style={
-                {
-                  borderLeft: `0.9cqw solid ${accent}`,
-                  paddingLeft: "3.5%",
-                  fontFamily: BODY,
-                  fontWeight: 800,
-                  fontSize: "max(12px, 5.4cqw)",
-                  lineHeight: 1.18,
-                  color: "#0e1b3d",
-                  whiteSpace: "nowrap",
-                } as React.CSSProperties
-              }
-            >
-              Know more.
-              <br />
-              Live better.
-            </div>
           </div>
         </div>
       </div>
@@ -451,22 +458,22 @@ function KitFace({
  * ============================================================= */
 export default function FeaturedPartnerWheel({
   kits,
-  partnerName = "Goodbody Clinic",
-  eyebrow = "Featured Partner",
-  blurbItalic = "High-quality private blood tests & cancer screening.\u00a0\nAccessible, Affordable, Convenient.",
-  blurb = "Blood tests and cancer screening, with home kits and clinic appointments.\n\n",
+  providerName = "Goodbody Clinic",
   autoRotate = true,
   autoDriftSpeed = 0.00009,
   faceTexture,
 }: FeaturedPartnerWheelProps) {
-  // each kit rendered exactly once around the wheel — no duplicates
-  const wheel = (kits && kits.length ? kits : DEFAULT_KITS).map(norm);
+  const listed = inOrder(kits && kits.length ? kits : DEFAULT_KITS).map(norm);
   // Price, result time, what the test measures and its description all come
-  // from the listed test. Until they load, and for a kit with no listed
-  // test, the preview shows the name alone.
+  // from the listed test. Until they load the preview shows the name alone.
+  const { isSoldOut } = useSoldOutTests();
   const { data: facts } = useFeaturedKits(
-    wheel.flatMap((kit) => (kit.slug ? [kit.slug] : [])),
+    listed.flatMap((kit) => (kit.slug ? [kit.slug] : [])),
   );
+  // Each kit once around the wheel. A kit with no listed test is not for sale.
+  const wheel = facts
+    ? listed.filter((kit) => !kit.slug || facts[kit.slug])
+    : listed;
   const factsOf = (kit: FeaturedKit) =>
     kit.slug ? facts?.[kit.slug] : undefined;
 
@@ -476,9 +483,11 @@ export default function FeaturedPartnerWheel({
     !!window.matchMedia?.("(hover: hover)").matches;
 
   const activityRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const [hovered, setHovered] = useState<number | null>(null);
   const [selKit, setSelKit] = useState<FeaturedKit | null>(null);
+  /** The kit that opened the dialog, for the focus when it closes. */
+  const opener = useRef<HTMLButtonElement | null>(null);
 
   // imperative rotation state (kept out of React so spinning never re-renders)
   const a = useRef({
@@ -490,8 +499,8 @@ export default function FeaturedPartnerWheel({
     lastX: 0,
     downX: 0,
     moved: false,
-    downKit: null as FeaturedKit | null,
-    openedAt: 0,
+    /** The keyboard is on a kit: stand still. */
+    focused: false,
   });
   // latest reactive state, readable inside the rAF loop
   const live = useRef({ hovered, selKit, autoRotate, autoDriftSpeed });
@@ -502,37 +511,47 @@ export default function FeaturedPartnerWheel({
     const hv = live.current.selKit ? null : live.current.hovered;
     for (let i = 0; i < N; i++) {
       const el = cardRefs.current[i];
-      if (!el) continue;
-      let rel = i - a.current.pos;
-      rel = ((rel % N) + N) % N;
-      if (rel > N / 2) rel -= N;
-      const x = rel * SPACING;
-      const y = (x * x) / (2 * RCURVE);
-      const tilt = ((Math.atan(x / RCURVE) * 180) / Math.PI) * TILT;
-      const ax = Math.abs(x);
-      const sc = Math.max(0.8, 1 - ax * 0.00022) * (hv === i ? 1.1 : 1);
-      let op = 1;
-      if (ax > FADE0) op = Math.max(0, 1 - (ax - FADE0) / (FADE1 - FADE0));
-      el.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) rotate(${tilt.toFixed(3)}deg) scale(${sc.toFixed(3)})`;
-      el.style.opacity = op.toFixed(3);
-      el.style.zIndex = String(2000 - Math.round(ax) + (hv === i ? 9000 : 0));
-      el.style.pointerEvents = op > 0.15 ? "auto" : "none";
+      if (el) Object.assign(el.style, place(i, N, a.current.pos, hv === i));
     }
   };
 
-  const startDrag = (e: React.PointerEvent, kit: FeaturedKit | null) => {
+  const startDrag = (e: React.PointerEvent) => {
     a.current.dragging = true;
     a.current.target = null;
     a.current.vel = 0;
     a.current.lastX = e.clientX;
     a.current.downX = e.clientX;
     a.current.moved = false;
-    a.current.downKit = kit;
     try {
       (e.target as Element).setPointerCapture?.(e.pointerId);
     } catch {
       /* pointer capture unsupported */
     }
+  };
+
+  /** Turn to a kit by the shorter way round. */
+  const turnTo = (index: number) => {
+    const N = wheel.length;
+    const from = a.current.pos;
+    let rel = (((index - from) % N) + N) % N;
+    if (rel > N / 2) rel -= N;
+    a.current.vel = 0;
+    a.current.target = from + rel;
+  };
+  const step = (by: -1 | 1) => {
+    a.current.vel = 0;
+    a.current.target = Math.round(a.current.target ?? a.current.pos) + by;
+    a.current.idleUntil = performance.now() + 4000;
+  };
+
+  const openKit = (kit: FeaturedKit, button: HTMLButtonElement) => {
+    opener.current = button;
+    setSelKit(kit);
+    setHovered(null);
+  };
+  const closeKit = () => {
+    setSelKit(null);
+    setHovered(null);
   };
 
   useEffect(() => {
@@ -554,17 +573,13 @@ export default function FeaturedPartnerWheel({
       if (!st.dragging) return;
       st.dragging = false;
       st.idleUntil = performance.now() + 4000;
-      if (!st.moved && st.downKit) {
-        const k = st.downKit;
-        st.openedAt = performance.now();
-        setSelKit((cur) => (cur && cur.name === k.name ? null : k));
-        setHovered(null);
-      }
-      st.downKit = null;
     };
 
     window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
+    // A touch that scrolls the page ends here and sends no pointerup. Without
+    // it the wheel stood still, and the next touch anywhere turned it.
+    window.addEventListener("pointercancel", onUp);
 
     const clock = { last: performance.now(), raf: 0 };
     const loop = (now: number) => {
@@ -592,7 +607,7 @@ export default function FeaturedPartnerWheel({
         return;
       }
       if (live.current.autoRotate === false) return;
-      if (live.current.hovered != null) return; // pause drift on hover preview
+      if (live.current.hovered != null || st.focused) return;
       if (now < st.idleUntil) return;
       st.pos += live.current.autoDriftSpeed * dt; // gentle auto drift
     };
@@ -616,18 +631,21 @@ export default function FeaturedPartnerWheel({
       cancelAnimationFrame(clock.raf);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wheel.length]);
+
+  if (wheel.length === 0) return null;
 
   const preview = !selKit && hovered != null ? wheel[hovered] : null;
 
   return (
     <div ref={activityRef} style={{ fontFamily: BODY }}>
-      <style>{`@keyframes gbpop{from{transform:translate(-50%,14px)}to{transform:translate(-50%,0)}}@keyframes gbpopc{from{transform:translateY(10px) scale(.985)}to{transform:translateY(0) scale(1)}}
+      <style>{`@keyframes gbpop{from{transform:translate(-50%,14px)}to{transform:translate(-50%,0)}}
 .gbp-preview{display:flex;gap:22px;align-items:center;background:rgba(255,255,255,0.97);border-radius:22px;padding:22px 26px;box-shadow:0 30px 70px -22px rgba(0,0,0,.7);border:2px solid var(--color-brand-turquoise)}
-.gbp-box{border:2px solid var(--color-brand-turquoise);transition:border-color .2s}
-.gbp-box:hover{border-color:var(--color-brand-pink)}
+.gbp-kit{appearance:none;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:center;cursor:pointer}
+.gbp-kit:focus-visible{outline:3px solid var(--color-brand-navy);outline-offset:6px;border-radius:24px}
 .gbp-face{flex:none;width:88px;height:119px;border-radius:14px;overflow:hidden;box-shadow:0 8px 20px -10px rgba(8,17,41,.45)}
 .gbp-text{flex:1;min-width:0;text-align:left}
 .gbp-side{flex:none;max-width:190px;text-align:right;padding-left:8px;border-left:1px solid #eef2f5}
@@ -652,14 +670,14 @@ export default function FeaturedPartnerWheel({
         }}
       >
         <EyebrowBadge
-          label={eyebrow}
+          label="Featured Partner"
           size="md"
           tone="onLight"
           className="[&>span[aria-hidden=true]]:block"
         />
 
         <h2 className="type-section-title mt-[22px] text-center text-brand-navy tracking-normal">
-          {partnerName}
+          Tests from {providerName}
         </h2>
 
         <div
@@ -673,7 +691,7 @@ export default function FeaturedPartnerWheel({
         >
           {/* drag-capture backdrop */}
           <div
-            onPointerDown={(e) => startDrag(e, null)}
+            onPointerDown={startDrag}
             style={{
               position: "absolute",
               inset: 0,
@@ -696,8 +714,11 @@ export default function FeaturedPartnerWheel({
             {wheel.map((k, i) => {
               const on = hovered === i;
               return (
-                <div
-                  key={i}
+                <button
+                  key={k.slug ?? k.name}
+                  type="button"
+                  className="gbp-kit"
+                  aria-label={`View details of ${k.name}`}
                   ref={(el) => {
                     cardRefs.current[i] = el;
                   }}
@@ -707,7 +728,21 @@ export default function FeaturedPartnerWheel({
                   onMouseLeave={() => {
                     if (!selKit) setHovered(null);
                   }}
-                  onPointerDown={(e) => startDrag(e, k)}
+                  onPointerDown={startDrag}
+                  onClick={(e) => {
+                    // A drag that ends on a kit is not a press. A key press
+                    // (detail 0) never follows one.
+                    if (e.detail !== 0 && a.current.moved) return;
+                    openKit(k, e.currentTarget);
+                  }}
+                  onFocus={(e) => {
+                    if (!e.currentTarget.matches(":focus-visible")) return;
+                    a.current.focused = true;
+                    turnTo(i);
+                  }}
+                  onBlur={() => {
+                    a.current.focused = false;
+                  }}
                   style={{
                     position: "absolute",
                     left: 0,
@@ -719,7 +754,7 @@ export default function FeaturedPartnerWheel({
                     transformOrigin: "center center",
                     willChange: "transform, opacity",
                     backfaceVisibility: "hidden",
-                    opacity: 0,
+                    ...place(i, wheel.length, 0),
                   }}
                 >
                   <div
@@ -758,21 +793,19 @@ export default function FeaturedPartnerWheel({
                       fontSize: 13.5,
                       lineHeight: 1.2,
                       letterSpacing: ".01em",
-                      color: on ? "#22C0D4" : "#081129",
+                      color: on
+                        ? "var(--color-brand-turquoise-text)"
+                        : "#081129",
                       transition: "color .2s",
                       pointerEvents: "none",
                     }}
                   >
                     {k.name}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
-
-          {/* arrows removed */}
-
-          {/* blurb moved out of the wheel container — see below section */}
 
           {/* hover preview */}
           {preview && (
@@ -806,7 +839,7 @@ export default function FeaturedPartnerWheel({
                       fontSize: 12,
                       letterSpacing: ".16em",
                       textTransform: "uppercase",
-                      color: "#22C0D4",
+                      color: "var(--color-brand-turquoise-text)",
                     }}
                   >
                     {preview.provider}
@@ -841,8 +874,11 @@ export default function FeaturedPartnerWheel({
                     <div style={{ fontSize: 12, color: "#081129" }}>
                       {factsOf(preview)?.label}
                     </div>
+                    {isSoldOut(factsOf(preview)?.id) && (
+                      <SoldOutNotice className="mt-1" />
+                    )}
                     <div
-                      style={{ fontSize: 12, color: "#8a94a3", marginTop: 2 }}
+                      style={{ fontSize: 12, color: "#5b6678", marginTop: 2 }}
                     >
                       {factsOf(preview)?.measures}
                     </div>
@@ -855,7 +891,7 @@ export default function FeaturedPartnerWheel({
                       fontWeight: 700,
                       fontSize: 12,
                       letterSpacing: ".04em",
-                      color: "#22C0D4",
+                      color: "var(--color-brand-turquoise-text)",
                       textTransform: "uppercase",
                       whiteSpace: "nowrap",
                     }}
@@ -868,21 +904,29 @@ export default function FeaturedPartnerWheel({
           )}
         </div>
 
-        {/* partner blurb + CTAs — now in normal flow below the wheel */}
-        <div
-          style={{
-            marginTop: 32,
-            width: 640,
-            maxWidth: "100%",
-            textAlign: "center",
-            padding: "0 8px",
-          }}
-        >
-          <p className="m-0 font-heading font-medium not-italic text-brand-turquoise-text tracking-normal text-sm sm:text-base md:text-lg">
-            {blurbItalic}
-          </p>
-          <p className="type-body mt-[14px] font-heading text-brand-navy/80 tracking-normal">
-            {blurb}
+        <div className="mt-6 flex justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label="Previous kit"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-brand-navy bg-white text-brand-navy transition-colors hover:bg-brand-navy hover:text-white"
+          >
+            <ChevronLeft aria-hidden="true" className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label="Next kit"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-brand-navy bg-white text-brand-navy transition-colors hover:bg-brand-navy hover:text-white"
+          >
+            <ChevronRight aria-hidden="true" className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-6 w-[640px] max-w-full px-2 text-center">
+          <p className="type-body m-0 font-heading text-brand-navy/80 tracking-normal">
+            Home kits and clinic tests from one of the providers we compare, in
+            A to Z order. Open a kit for its price and what it measures.
           </p>
           <div
             style={{
@@ -894,289 +938,191 @@ export default function FeaturedPartnerWheel({
             }}
           >
             <Link
-              to={GOODBODY_CATALOG_HREF}
-              style={{
-                display: "inline-block",
-                textDecoration: "none",
-                fontFamily: HEAD,
-                fontWeight: 700,
-                fontSize: 14,
-                padding: "13px 26px",
-                borderRadius: 999,
-                border: "1px solid var(--color-brand-navy)",
-                color: "var(--color-brand-navy)",
-                cursor: "pointer",
-                boxShadow: "0 10px 24px -10px rgba(8,17,41,.5)",
-                backgroundColor: "#22c0d4",
-                whiteSpace: "nowrap",
-              }}
+              to={PROVIDER_HREF}
+              className="inline-flex min-h-11 items-center rounded-full border border-brand-navy bg-brand-turquoise px-6 font-heading text-sm font-bold text-brand-navy shadow-md transition-colors hover:bg-brand-pink hover:text-white"
             >
-              Explore the range
-            </Link>
-            <Link
-              to={GOODBODY_PROFILE_HREF}
-              style={{
-                display: "inline-block",
-                textDecoration: "none",
-                fontFamily: HEAD,
-                fontWeight: 700,
-                fontSize: 14,
-                padding: "13px 26px",
-                borderRadius: 999,
-                border: "1px solid var(--color-brand-navy)",
-                background: "transparent",
-                color: "#081129",
-
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
-            >
-              Visit Goodbody
+              See all {providerName} tests
             </Link>
           </div>
         </div>
       </section>
 
-      {/* info modal — portalled to <body> so transformed ancestors can't break fixed positioning */}
-      {selKit &&
-        typeof document !== "undefined" &&
-        createPortal(
+      {selKit && (
+        <DetailDialog
+          onClose={closeKit}
+          returnFocusTo={opener}
+          className="max-w-[560px] border-2 border-brand-turquoise"
+        >
+          <button
+            type="button"
+            onClick={closeKit}
+            aria-label="Close"
+            className="absolute right-4 top-4 z-[3] inline-flex h-11 w-11 items-center justify-center rounded-full border border-brand-navy bg-brand-navy/5 text-brand-navy"
+          >
+            <X aria-hidden="true" className="h-5 w-5" />
+          </button>
           <div
-            onClick={() => {
-              if (performance.now() - a.current.openedAt < 600) return;
-              setSelKit(null);
-              setHovered(null);
-            }}
             style={{
-              position: "fixed",
-              inset: 0,
-              zIndex: 9999,
-              background: "rgba(8,17,41,.62)",
-              backdropFilter: "blur(4px)",
               display: "flex",
+              gap: 26,
               alignItems: "center",
-              justifyContent: "center",
-              padding: 28,
+              padding: "34px 36px 24px",
+              background: "linear-gradient(180deg,#f4f9fb 0%,#ffffff 100%)",
             }}
           >
             <div
-              className="gbp-box"
-              onClick={(e) => e.stopPropagation()}
               style={{
-                position: "relative",
-                width: 560,
-                maxWidth: "100%",
-                maxHeight: "calc(100dvh - 32px)",
-                overflowY: "auto",
-                overscrollBehavior: "contain",
-                background: "#fff",
-                borderRadius: 26,
-                boxShadow: "0 50px 120px -30px rgba(0,0,0,.7)",
-                animation: "gbpopc .3s cubic-bezier(.4,0,.2,1) both",
+                flex: "none",
+                width: 140,
+                height: 189,
+                borderRadius: 18,
+                overflow: "hidden",
+                boxShadow:
+                  "0 16px 34px -16px rgba(8,17,41,.45),0 0 0 1px rgba(8,17,41,.05)",
               }}
             >
-              <button
-                onClick={() => {
-                  setSelKit(null);
-                  setHovered(null);
-                }}
-                aria-label="Close"
+              <KitFace
+                name={selKit.name}
+                sample={selKit.sample!}
+                accent={selKit.accent}
+                texture={faceTexture}
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+              <div
                 style={{
-                  position: "absolute",
-                  top: 16,
-                  right: 16,
-                  zIndex: 3,
-                  width: 38,
-                  height: 38,
-                  borderRadius: "50%",
-                  border: "1px solid var(--color-brand-navy)",
-                  background: "rgba(8,17,41,.06)",
-                  color: "#081129",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  fontFamily: HEAD,
+                  fontWeight: 700,
+                  fontSize: 12,
+                  letterSpacing: ".16em",
+                  textTransform: "uppercase",
+                  color: "var(--color-brand-turquoise-text)",
                 }}
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
+                {selKit.provider}
+              </div>
+              <DialogTitle className="type-card-title mt-1 text-brand-navy tracking-normal">
+                {selKit.name}
+              </DialogTitle>
               <div
                 style={{
                   display: "flex",
-                  gap: 26,
-                  alignItems: "center",
-                  padding: "34px 36px 24px",
-                  background: "linear-gradient(180deg,#f4f9fb 0%,#ffffff 100%)",
+                  alignItems: "baseline",
+                  gap: 10,
+                  marginTop: 12,
                 }}
               >
-                <div
+                <span
                   style={{
-                    flex: "none",
-                    width: 140,
-                    height: 189,
-                    borderRadius: 18,
-                    overflow: "hidden",
-                    boxShadow:
-                      "0 16px 34px -16px rgba(8,17,41,.45),0 0 0 1px rgba(8,17,41,.05)",
+                    fontFamily: HEAD,
+                    fontWeight: 800,
+                    fontSize: factsOf(selKit) ? 30 : 18,
+                    color: "#081129",
                   }}
                 >
-                  <KitFace
-                    name={selKit.name}
-                    sample={selKit.sample!}
-                    accent={selKit.accent}
-                    texture={faceTexture}
-                  />
+                  {factsOf(selKit)?.text ?? "Price not loaded"}
+                </span>
+                <span style={{ fontSize: 13, color: "#5b6678" }}>
+                  {factsOf(selKit)?.label}
+                </span>
+              </div>
+              {(factsOf(selKit)?.others ?? []).map((line) => (
+                <div key={line} style={{ fontSize: 13, color: "#5b6678" }}>
+                  {line}
                 </div>
-                <div style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
-                  <div
+              ))}
+              {isSoldOut(factsOf(selKit)?.id) && (
+                <SoldOutNotice className="mt-2" />
+              )}
+            </div>
+          </div>
+          <div style={{ padding: "8px 36px 0" }}>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              {[factsOf(selKit)?.measures, factsOf(selKit)?.turnaround]
+                .filter(Boolean)
+                .map((c, i) => (
+                  <span
+                    key={i}
                     style={{
                       fontFamily: HEAD,
-                      fontWeight: 700,
+                      fontWeight: 600,
                       fontSize: 12,
-                      letterSpacing: ".16em",
-                      textTransform: "uppercase",
-                      color: "#22C0D4",
+                      color: "#0b6b78",
+                      background: "#e3f4f7",
+                      borderRadius: 999,
+                      padding: "7px 14px",
                     }}
                   >
-                    {selKit.provider}
-                  </div>
-                  <h4 className="type-card-title mt-1 text-brand-navy tracking-normal">
-                    {selKit.name}
-                  </h4>
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      gap: 10,
-                      marginTop: 12,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontFamily: HEAD,
-                        fontWeight: 800,
-                        fontSize: 30,
-                        color: "#081129",
-                      }}
-                    >
-                      {factsOf(selKit)?.text}
-                    </span>
-                    <span style={{ fontSize: 13, color: "#5b6678" }}>
-                      {factsOf(selKit)?.label}
-                    </span>
-                  </div>
-                  {(factsOf(selKit)?.others ?? []).map((line) => (
-                    <div key={line} style={{ fontSize: 13, color: "#5b6678" }}>
-                      {line}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div style={{ padding: "8px 36px 0" }}>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  {[factsOf(selKit)?.measures, factsOf(selKit)?.turnaround]
-                    .filter(Boolean)
-                    .map((c, i) => (
-                      <span
-                        key={i}
-                        style={{
-                          fontFamily: HEAD,
-                          fontWeight: 600,
-                          fontSize: 12,
-                          color: "#0b6b78",
-                          background: "#e3f4f7",
-                          borderRadius: 999,
-                          padding: "7px 14px",
-                        }}
-                      >
-                        {c}
-                      </span>
-                    ))}
-                </div>
-                <p
-                  style={{
-                    margin: "18px 0 0",
-                    fontSize: 15,
-                    lineHeight: 1.65,
-                    color: "#4a5563",
-                  }}
-                >
-                  {factsOf(selKit)?.about}
-                </p>
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  gap: 12,
-                  padding: "24px 36px 30px",
-                  flexWrap: "wrap",
-                }}
-              >
-                <Link
-                  to={compareHrefFor(selKit)}
-                  onClick={() => {
-                    setSelKit(null);
-                    setHovered(null);
-                  }}
-                  style={{
-                    flex: "1 1 180px",
-                    minWidth: 0,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    textDecoration: "none",
-                    fontFamily: HEAD,
-                    fontWeight: 700,
-                    fontSize: 15,
-                    padding: 15,
-                    borderRadius: 14,
-                    border: "1px solid var(--color-brand-navy)",
-                    background: "#22c0d4",
-                    color: "var(--color-brand-navy)",
-                    cursor: "pointer",
-                    boxShadow: "0 12px 26px -12px rgba(34,192,212,.8)",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  Compare this test
-                </Link>
-                <button
-                  onClick={() => {
-                    setSelKit(null);
-                    setHovered(null);
-                  }}
-                  style={{
-                    flexShrink: 0,
-                    fontFamily: HEAD,
-                    fontWeight: 700,
-                    fontSize: 15,
-                    padding: "15px 22px",
-                    borderRadius: 14,
-                    border: "1px solid var(--color-brand-navy)",
-                    background: "#fff",
-                    color: "#081129",
-                    cursor: "pointer",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  Back
-                </button>
-              </div>
+                    {c}
+                  </span>
+                ))}
             </div>
-          </div>,
-          document.body,
-        )}
+            <p
+              style={{
+                margin: "18px 0 0",
+                fontSize: 15,
+                lineHeight: 1.65,
+                color: "#4a5563",
+              }}
+            >
+              {factsOf(selKit)?.about}
+            </p>
+          </div>
+          <div
+            style={{
+              display: "flex",
+              gap: 12,
+              padding: "24px 36px 30px",
+              flexWrap: "wrap",
+            }}
+          >
+            <Link
+              to={compareHrefFor(selKit)}
+              onClick={closeKit}
+              style={{
+                flex: "1 1 180px",
+                minWidth: 0,
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                textDecoration: "none",
+                fontFamily: HEAD,
+                fontWeight: 700,
+                fontSize: 15,
+                padding: 15,
+                borderRadius: 14,
+                border: "1px solid var(--color-brand-navy)",
+                background: "#22c0d4",
+                color: "#081129",
+                cursor: "pointer",
+                boxShadow: "0 12px 26px -12px rgba(34,192,212,.8)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Compare similar tests
+            </Link>
+            <button
+              type="button"
+              onClick={closeKit}
+              style={{
+                flexShrink: 0,
+                fontFamily: HEAD,
+                fontWeight: 700,
+                fontSize: 15,
+                padding: "15px 22px",
+                borderRadius: 14,
+                border: "1px solid var(--color-brand-navy)",
+                background: "#fff",
+                color: "#081129",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+              }}
+            >
+              Back
+            </button>
+          </div>
+        </DetailDialog>
+      )}
     </div>
   );
 }

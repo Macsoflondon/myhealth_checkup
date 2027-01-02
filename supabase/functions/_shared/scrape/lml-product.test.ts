@@ -78,7 +78,7 @@ Deno.test(
 );
 
 Deno.test(
-  "the sample follows the options, saliva is named, and a swab is left unsaid",
+  "the sample follows the options, saliva is named, and so is a second sample",
   () => {
     const kit = "Royal Mail We post a kit. +£3.99 ";
     const sample = (body: string, description = "A test.") =>
@@ -86,7 +86,23 @@ Deno.test(
     assertEquals(sample("Onsite Test +£35.00"), "Venous");
     assertEquals(sample(`${kit}Onsite Test +£35.00`), "Finger-prick or venous");
     assertEquals(sample(`${kit}just collect a small saliva sample`), "Saliva");
-    assertEquals(sample(kit, "Analyses a blood sample and a self-swab."), null);
+    // The two sexual health tests, in the pages' own words.
+    const both = `${kit}Onsite Test +£35.00`;
+    assertEquals(
+      sample(
+        both,
+        "This profile for women analyses a blood sample and a self-swab checking for the commonest sexually transmitted infections.",
+      ),
+      "Finger-prick or venous blood, and a swab",
+    );
+    assertEquals(
+      sample(
+        both,
+        "This profile for men analyses a blood and urine sample checking for the commonest sexually transmitted infections.",
+      ),
+      "Finger-prick or venous blood, and urine",
+    );
+    assertEquals(sample(kit, "You take a swab at home."), null);
   },
 );
 

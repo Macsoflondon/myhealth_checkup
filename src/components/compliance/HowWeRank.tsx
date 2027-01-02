@@ -74,7 +74,7 @@ const SURFACES: readonly Surface[] = [
     standard: labelOf(CATEGORY_SORTS, DEFAULT_CATEGORY_SORT),
     choices: labels(CATEGORY_SORTS),
     detail:
-      "In the standard order, tests labelled Most popular come first. On category pages and the all tests page the rest follow by the provider’s test price, lowest first, before any collection fee. Category pages put add-on tests last. The home kits page lists the rest from A to Z, and the most popular page lists them in no set order.",
+      "In the standard order, tests labelled Most popular come first. On category pages and the all tests page the rest follow by the provider’s test price, lowest first, before any collection fee. Category pages put add-on tests last, and a test its provider shows as sold out after the tests you can buy. The home kits page lists the rest from A to Z, and the most popular page lists them in no set order.",
   },
   {
     id: "grouped",
@@ -90,21 +90,23 @@ const SURFACES: readonly Surface[] = [
     standard: "Price, lowest first",
     choices: [],
     detail:
-      "This is the order for a category or a search on the compare page. With neither, the page shows up to eight general health tests: those labelled Most popular first, then, if there are fewer than four, the lowest test prices with no more than two tests from one provider.",
+      "This is the order for a category on the compare page. A search there lists the closest matches first, as the search page does. A test its provider shows as sold out comes last. With neither, the page shows up to eight general health tests: those labelled Most popular first, then, if there are fewer than four, the lowest test prices with no more than two tests from one provider.",
   },
   {
     id: "table",
     title: "Side-by-side comparison",
     standard: labelOf(TABLE_SORTS, DEFAULT_TABLE_SORT),
     choices: labels(TABLE_SORTS),
-    detail: "The table shows one test from each provider.",
+    detail:
+      "The table shows one test from each provider. In every order a test that is not available or sold out comes last.",
   },
   {
     id: "search",
     title: "Search page",
     standard: labelOf(SEARCH_SORTS, DEFAULT_SEARCH_SORT),
     choices: labels(SEARCH_SORTS),
-    detail: "Every test that matches the search is listed by price.",
+    detail:
+      "Best match lists first the providers and tests named for your words, then the tests that list them among what they measure, then the tests that mention them. In each group tests come before add-on tests and the lowest price comes first. The two price orders list every match by price. A test its provider shows as sold out comes last.",
   },
   {
     id: "test-page",
@@ -151,6 +153,10 @@ const bestSellerNames = new Intl.ListFormat("en-GB").format(
   BEST_SELLER_PROVIDERS.map(({ name }) => name),
 );
 
+// The four listing rules. The owner confirmed on 02/01/2027 that every listed
+// provider meets them, and that a provider with no laboratory or clinic of its
+// own meets the first through the one it contracts. The paragraph under the
+// list says what the site shows from the public registers.
 const INCLUSION: readonly string[] = [
   "Samples processed in a UKAS-accredited ISO 15189 laboratory, or for clinic-based services, a CQC-registered facility.",
   "Lawful UK operation, complying with UK GDPR, the Data Protection Act 2018 and applicable MHRA guidance.",
@@ -177,7 +183,7 @@ const CADENCE: readonly Item[] = [
   {
     icon: FileSearch,
     title: "Provider profiles",
-    body: "Accreditation, contact details and services re-checked at least quarterly, and on any detected change.",
+    body: "Accreditation, contact details and services re-checked at least quarterly, and on any detected change. Where a provider's page shows a UKAS or CQC entry, it gives the date we last checked that entry against the public register.",
   },
   {
     icon: Stethoscope,
@@ -416,6 +422,13 @@ const HowWeRank = () => {
             ))}
           </ol>
           <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
+            We record what the UKAS and CQC public registers show for each
+            provider. A provider can meet the first rule through a laboratory or
+            clinic that another company runs. A test or a provider page carries
+            a UKAS or CQC badge only where we hold the register reference, and
+            the provider's page gives the reference and the date we checked it.
+          </p>
+          <p className="mt-4 text-sm leading-relaxed text-muted-foreground">
             Providers that fail an accreditation check, that we cannot reach for
             verification, or that we observe making unsupported clinical claims
             are removed from comparison until the issue is resolved.

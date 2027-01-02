@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { RouteOffer } from "@/lib/collection-routes";
+import { collectionRoutes, type RouteOffer } from "@/lib/collection-routes";
 import {
   summariseHub,
   turnaroundLabel,
@@ -11,7 +11,26 @@ const offer = (
   total: number | null,
   cost: RouteOffer["cost"] = "included",
   fee: number | null = 0,
-): RouteOffer => ({ route, label: route, cost, fee, total });
+): RouteOffer => ({
+  route,
+  label: route === "home_kit" ? "At-home finger-prick kit" : route,
+  cost,
+  fee,
+  total,
+});
+/** The routes of a kit, from the listing's own words for its sample. */
+const kitFor = (sample_type_raw: string | null, price: number) =>
+  collectionRoutes(
+    { provider_id: "x", price, home_kit_available: true, sample_type_raw },
+    [
+      {
+        provider_id: "x",
+        route: "home_kit",
+        fee_type: "none",
+        fee_amount: null,
+      },
+    ],
+  );
 const ownDraw = (total: number) =>
   offer("self_arranged", total, "not_included", null);
 
@@ -269,6 +288,10 @@ describe("summariseHub", () => {
           biomarker_count: 5,
           sample_type: "capillary",
           total: 46,
+          collection_routes: kitFor(
+            "Capillary blood (QuickDraw upper-arm device)",
+            46,
+          ),
         }),
       ],
       [],
@@ -278,7 +301,7 @@ describe("summariseHub", () => {
       ["Thyroid Function Blood Test", 39],
       ["Thyroid Function Quickdraw Test", 46],
     ]);
-    expect(rows[1].sample).toBe("Capillary (home device)");
+    expect(rows[1].sample).toBe("QuickDraw upper-arm device");
   });
 
   it("links each row to the test's canonical id address", () => {
@@ -349,7 +372,60 @@ describe("turnaroundLabel", () => {
     ["Same Day", "Same day"],
     ["Results typically within 2 days", "2 days"],
     [null, "Not stated"],
+    // Words with no time in them, as the cards treat them.
+    ["results", "Not stated"],
   ])("%s reads as %s", (input, expected) => {
     expect(turnaroundLabel(input)).toBe(expected);
+  });
+});
+
+describe("the count in a hub table", () => {
+  it("keeps the provider's own words, and a bare number otherwise", () => {
+    const hub = summariseHub(
+      [
+        view({
+          provider_id: "randox",
+          test_name: "General Health",
+          biomarker_count: 150,
+          count_label: "Up to 150 biomarkers",
+          total: 40,
+        }),
+        view({
+          provider_id: "clinilabs",
+          test_name: "General Health",
+          biomarker_count: 35,
+          count_label: null,
+          total: 50,
+        }),
+      ],
+      [],
+    );
+    const rows = hub.groups.find((g) => g.key === "full-body")?.rows ?? [];
+    expect(rows.map((r) => r.countLabel ?? r.biomarkerCount)).toEqual([
+      "Up to 150 biomarkers",
+      35,
+    ]);
+  });
+
+  it("names a kit's sample only when the listing's own words do", () => {
+    // Medichecks, 01/01/2027: "Blood" with a kit and a clinic is "multiple".
+    const sampleOf = (raw: string | null) =>
+      summariseHub(
+        [
+          view({
+            provider_id: "medichecks",
+            sample_type: "multiple",
+            total: 40,
+            collection_routes: kitFor(raw, 40),
+          }),
+          view({ provider_id: "clinilabs", total: 50 }),
+        ],
+        [],
+      ).groups[0]!.rows[0]!.sample;
+    expect(sampleOf("Blood")).toBe("Not stated");
+    expect(sampleOf("Venous")).toBe("Not stated");
+    expect(sampleOf(null)).toBe("Not stated");
+    expect(sampleOf("Finger-prick or venous")).toBe("Finger-prick");
+    expect(sampleOf("Tasso device")).toBe("Capillary blood");
   });
 });

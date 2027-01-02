@@ -34,12 +34,12 @@ const faqCategories = [
       },
       {
         q: "Do I need a GP referral for these tests?",
-        a: "No! All tests on our platform are private and don't require a GP referral. You can book directly with accredited providers.",
+        a: "No! All tests on our platform are private and don't require a GP referral. You book directly with the provider you choose.",
         popular: true,
       },
       {
         q: "Are the test providers regulated?",
-        a: "Yes, all the providers we list are UKAS-accredited and regulated by relevant UK authorities including CQC and MHRA where applicable.",
+        a: "UKAS accredits medical laboratories. The Care Quality Commission (CQC) registers health services in England. We keep a record of what both registers show for each provider. A test or a provider page carries a UKAS or CQC badge only where we hold the register reference.",
       },
       {
         q: "How do I choose the right test for me?",
@@ -51,7 +51,7 @@ const faqCategories = [
       },
       {
         q: "Are your tests suitable for all ages?",
-        a: "Most tests are suitable for adults aged 18+. Some tests have specific age requirements or recommendations. Age-appropriate guidance is shown on each test page.",
+        a: "The tools on this site suggest tests only to people aged 18 or over. Check the provider's page for its own age limit before you book. If you are worried about a child, see your GP.",
       },
       {
         q: "Do I need to register before ordering?",
@@ -69,21 +69,21 @@ const faqCategories = [
     faqs: [
       {
         q: "How accurate are the tests?",
-        a: "All tests are processed in UKAS-accredited laboratories using the same standards as NHS labs. Results are reviewed by qualified healthcare professionals.",
+        a: "Accuracy depends on the laboratory and on the sample. UKAS assesses medical laboratories against ISO 15189, the international standard for their quality and competence. A test shows a UKAS badge where we hold the register reference for the laboratory that analyses it.",
         popular: true,
       },
       {
         q: "How long do results take?",
-        a: "Turnaround times vary by test type, typically ranging from 2-14 days. Specific timelines are shown for each test during comparison.",
+        a: "It depends on the test. Each test page shows the result time its provider states, and says so when the provider states none.",
         popular: true,
       },
       {
         q: "What if my results are abnormal?",
-        a: "Many providers offer GP review services or can recommend follow-up care. We also provide educational resources to help you understand your results.",
+        a: "Take the report to your GP, who can explain the result and arrange any care you need. Some tests include a clinical review, and a test's page says so where the provider states it.",
       },
       {
         q: "Can I share results with my GP?",
-        a: "Absolutely! All results come with detailed reports that you can share with your NHS GP or private healthcare provider.",
+        a: "Yes. The results are yours, so you can show them to your GP or to another clinic.",
       },
       {
         q: "Are blood tests painful?",
@@ -91,7 +91,7 @@ const faqCategories = [
       },
       {
         q: "What's the difference between finger-prick and venous blood tests?",
-        a: "Finger-prick tests use capillary blood from your fingertip - convenient for home testing. Venous blood is drawn from a vein and allows for more comprehensive panels. Both are equally accurate for most biomarkers.",
+        a: "Finger-prick tests use capillary blood from your fingertip - convenient for home testing. Venous blood is drawn from a vein and allows for more comprehensive panels.",
       },
       {
         q: "Can I use test results for insurance purposes?",
@@ -99,15 +99,15 @@ const faqCategories = [
       },
       {
         q: "Will my test results be reviewed by a doctor?",
-        a: "Yes, all results are reviewed by qualified healthcare professionals. Many providers also offer optional GP consultations to discuss your results in detail.",
+        a: "That depends on the test. Some providers include a clinical review and some offer one for a fee. A test's page says so where the provider states it. Take any result that worries you to your GP.",
       },
       {
-        q: "What accreditations do the laboratories hold?",
-        a: "All the laboratories providers use are UKAS-accredited to ISO 15189 standards - the same standard used for NHS laboratories.",
+        q: "Which accreditations do the laboratories hold?",
+        a: "It differs by provider. Where the UKAS register confirms a provider's laboratory, the provider's page names the laboratory, its UKAS reference and the date we checked it. UKAS accredits a laboratory for the tests on its published schedule.",
       },
       {
-        q: "How do your tests compare to NHS tests?",
-        a: "The tests use identical laboratory standards and equipment. The main difference is speed (private results in days vs weeks) and accessibility (no GP referral needed).",
+        q: "How do private tests compare to NHS tests?",
+        a: "Your GP orders an NHS test when there is a clinical reason, and it is free. You choose a private test and pay for it. Result times, sample methods and laboratories differ by provider, and each test page shows what the provider states. A private result does not replace your GP's advice.",
       },
     ],
   },
@@ -117,11 +117,11 @@ const faqCategories = [
     faqs: [
       {
         q: "What do my biomarker values mean?",
-        a: "Each biomarker result includes your value, the reference range, and clinical significance. Most providers offer detailed guides and many include GP review services to explain your results.",
+        a: "Your report shows your value beside the laboratory's reference range. A value outside the range is not a diagnosis. Ask your GP what it means for you.",
       },
       {
         q: "What is a reference range and why does it vary by lab?",
-        a: "Reference ranges represent typical values for healthy individuals. They can vary slightly between labs due to different equipment and methodologies, but all ranges are clinically validated.",
+        a: "Reference ranges represent typical values for healthy individuals. They can vary between labs because the equipment and methods differ, so use the range on your own report.",
       },
       {
         q: "Why are some results flagged as 'abnormal'?",
@@ -129,15 +129,15 @@ const faqCategories = [
       },
       {
         q: "Can I download my results as a PDF?",
-        a: "Yes, all providers offer downloadable PDF reports that you can save, print, or share with healthcare professionals.",
+        a: "That depends on the provider. Its website says how it sends your results.",
       },
       {
         q: "How do I track results over time?",
-        a: "Most providers offer online dashboards where you can view historical results. Comparing tests over time helps track trends and monitor improvements.",
+        a: "Keep each report. Use the same provider where you can, because reference ranges differ between laboratories.",
       },
       {
         q: "What if I don't understand my results?",
-        a: "Many providers include detailed result explanations and educational resources. Optional GP consultations are also available for personalised interpretation and next steps.",
+        a: "Ask your GP. Some tests include a clinical review, and a test's page says so where the provider states it.",
       },
     ],
   },
@@ -147,52 +147,52 @@ const faqCategories = [
     faqs: [
       {
         q: "What collection methods are available?",
-        a: "Options include home test kits, clinic visits, mobile phlebotomy, or self-collection at provider locations.",
+        a: "A home kit, a clinic visit or a nurse visit at home. Each test page lists the ways its provider offers, with the price of each one it states.",
         popular: true,
       },
       {
         q: "How do home test kits work?",
-        a: "Kits are posted to you with detailed instructions. Most involve simple finger-prick blood samples or saliva collection.",
+        a: "The provider posts the kit to you. You take the sample at home, often from a finger-prick, and send it back as the instructions say.",
       },
       {
         q: "Are home tests as accurate as clinic tests?",
-        a: "Yes! Home test kits use the same laboratory standards. Clear instructions ensure proper sample collection.",
+        a: "A home kit goes to a laboratory for analysis, as a clinic sample does. The result depends on the sample, so follow the kit's instructions. Each test page shows the sample the test needs and how you give it.",
       },
       {
         q: "What if I can't collect the sample myself?",
-        a: "Many providers offer mobile phlebotomy services or you can visit their clinic locations for professional collection.",
+        a: "Look for a test with a clinic visit or a nurse visit at home. Each test page lists the ways its provider offers.",
       },
       {
         q: "Do I need to fast before my test?",
-        a: "Fasting requirements vary by test type. Lipid profiles and glucose tests typically require 8-12 hours fasting. Specific instructions are provided with your test kit.",
+        a: "It depends on the test. Some, such as a fasting glucose test, ask you to fast. Follow the instructions your provider sends, and drink water as normal unless they say otherwise.",
       },
       {
         q: "What time of day should I take my blood sample?",
-        a: "Morning samples (before 10am) are recommended for most tests, especially hormone panels, as biomarker levels can vary throughout the day.",
+        a: "Follow the instructions your provider sends. Testosterone and cortisol are highest in the morning, so those tests may ask for a morning sample.",
       },
       {
         q: "How do I ensure I collect enough blood for the sample?",
-        a: "Warm your hands, stay hydrated, and follow the kit instructions carefully. Most kits include extra lancets in case you need another attempt.",
+        a: "Warm your hands, drink water and follow the instructions in the kit.",
       },
       {
         q: "What happens if my sample is rejected?",
-        a: "Rejected samples are rare but can occur due to insufficient volume or contamination. Providers will send a replacement kit free of charge.",
+        a: "Contact your provider. Its terms say whether it sends another kit and whether you pay for it.",
       },
       {
         q: "How should I store my sample before posting?",
-        a: "Store at room temperature unless specified otherwise. Post on the same day of collection or the next morning using the prepaid envelope provided.",
+        a: "Follow the instructions in the kit. They say how to store the sample and when to post it.",
       },
       {
         q: "Can I take the test during menstruation?",
-        a: "For most tests, yes. However, sex hormone tests should be taken on specific cycle days (typically day 3 for fertility tests). Instructions will specify timing requirements.",
+        a: "Follow the instructions your provider sends. Some hormones change across your cycle, so a test may name the day for your sample.",
       },
       {
         q: "What medications might affect my results?",
-        a: "Biotin supplements, blood thinners, and hormones can affect some results. Don't stop prescribed medications - note them on your test form and discuss with your GP.",
+        a: "Some medicines and supplements can change a result. A high dose of biotin, for example, can make a thyroid result too high or too low. Do not stop a prescribed medicine. Note it on your test form and talk to your GP.",
       },
       {
         q: "How do I activate my test kit?",
-        a: "Most kits require online activation using a unique code. This links your sample to your account and ensures secure result delivery.",
+        a: "Follow the instructions in the kit. Some providers ask you to register it online before you post the sample.",
       },
       {
         q: "What if I'm needle-phobic?",
@@ -204,11 +204,11 @@ const faqCategories = [
       },
       {
         q: "What if I can't get enough blood from my finger?",
-        a: "Run your hands under warm water, massage your finger towards the tip, and keep your hand below heart level. Kits include extra lancets if needed.",
+        a: "Run your hands under warm water, massage your finger towards the tip and keep your hand below your heart. If you still cannot fill the tube, contact your provider.",
       },
       {
         q: "What happens after I post my sample?",
-        a: "Your sample is tracked, arrives at the lab within 1-2 days, undergoes analysis, is reviewed by healthcare professionals, and results are typically available within the stated turnaround time.",
+        a: "The laboratory analyses it and your provider sends you the results. The test's page shows the result time the provider states.",
       },
     ],
   },
@@ -226,7 +226,7 @@ const faqCategories = [
       },
       {
         q: "What payment methods are accepted?",
-        a: "Payment methods vary by provider but typically include credit/debit cards, PayPal, and some offer payment plans or 'buy now, pay later' options.",
+        a: "Each provider chooses the payment methods it takes. You see them when you book on its website.",
       },
       {
         q: "Can I cancel or reschedule?",
@@ -234,19 +234,19 @@ const faqCategories = [
       },
       {
         q: "What's your refund policy?",
-        a: "Refund policies are set by individual providers. Most offer refunds if you cancel before the kit is dispatched. Check provider terms during booking.",
+        a: "You buy from the provider, so its refund policy applies. Read it before you book.",
       },
       {
         q: "Can I gift a test to someone?",
-        a: "Yes! Many providers offer gift vouchers or allow you to purchase tests for others. The recipient will need to activate the kit in their name.",
+        a: "Ask the provider. Each one has its own rules for a test you buy for someone else.",
       },
       {
         q: "Do you offer subscriptions or regular testing?",
-        a: "Some providers offer subscription plans for regular monitoring at discounted rates. These are ideal for tracking long-term health metrics.",
+        a: "We sell no tests and no subscriptions. Ask the provider whether it offers repeat tests.",
       },
       {
         q: "Are there any additional fees?",
-        a: "Prices shown include testing and standard delivery. Additional fees may apply for express delivery, mobile phlebotomy, or optional GP consultations.",
+        a: "A provider can charge for taking the sample as well as for the test. Each test page shows both, for each way to give the sample, and says so when a fee is not stated. Check the total on the provider's website before you pay.",
       },
     ],
   },
@@ -256,27 +256,27 @@ const faqCategories = [
     faqs: [
       {
         q: "How long does delivery take?",
-        a: "Standard delivery is typically 2-3 working days. Express options are available from most providers for next-day delivery.",
+        a: "Each provider sets its own delivery times and charges. Check its website before you order.",
       },
       {
         q: "Can I track my test kit delivery?",
-        a: "Yes, you'll receive tracking information via email once your kit is dispatched.",
+        a: "That depends on the provider. Its delivery information says how it sends kits.",
       },
       {
         q: "What if I'm not home for delivery?",
-        a: "Kits are small enough to fit through most letterboxes. If not, a collection card will be left by the courier.",
+        a: "Ask the provider how it sends its kits before you order, so you can choose an address that suits you.",
       },
       {
         q: "How quickly must I return my sample?",
-        a: "Samples should be posted on the same day of collection or the next morning. Prepaid Royal Mail envelopes are provided for convenient posting.",
+        a: "Follow the instructions in the kit. They say when to post the sample and how.",
       },
       {
         q: "Is return postage included?",
-        a: "Yes, all kits include prepaid return envelopes. Simply drop in any Royal Mail postbox - no trip to the post office needed.",
+        a: "Check the provider's page for the test. It says what comes with the kit.",
       },
       {
         q: "Can I collect my kit from a pharmacy?",
-        a: "Currently, kits are home-delivered. However, you can choose a clinic appointment if you prefer immediate collection and testing.",
+        a: "Ask the provider. Each test page lists the ways to give a sample that its provider offers.",
       },
     ],
   },
@@ -303,7 +303,7 @@ const faqCategories = [
       },
       {
         q: "Do you share data with third parties?",
-        a: "We do not sell your personal data. We share it with the companies that run this website for us, such as our hosting and analytics services. Some of our tools send what you type to an AI service run by Anthropic or Google, and our privacy policy lists what each tool sends. You buy a test from the provider on its own website, so the provider receives your order.",
+        a: "We do not sell your personal data. We share it with the companies that run this website for us, such as our hosting, database and email services. Some of our tools send what you type to an AI service run by Anthropic or Google, and our privacy policy lists what each tool sends. You buy a test from the provider on its own website, so the provider receives your order.",
       },
       {
         q: "Is my data encrypted?",
@@ -317,7 +317,7 @@ const faqCategories = [
     faqs: [
       {
         q: "Can I take a test if I'm pregnant or breastfeeding?",
-        a: "Most tests are safe during pregnancy and breastfeeding, but reference ranges may differ. Inform your provider of your status for accurate interpretation.",
+        a: "Ask your midwife or GP first. Pregnancy changes some results, so tell the provider if you are pregnant or breastfeeding.",
       },
       {
         q: "Should I continue taking my medications before testing?",
@@ -325,19 +325,19 @@ const faqCategories = [
       },
       {
         q: "Can I exercise before my test?",
-        a: "Avoid strenuous exercise 24 hours before testing as it can affect some biomarkers. Light activity is fine, but rest is recommended before sample collection.",
+        a: "Hard exercise can change some results, such as liver markers and PSA. Follow the instructions your provider sends.",
       },
       {
         q: "What if I have a medical condition?",
-        a: "Private tests are suitable for people with existing conditions. Results can help monitor your condition, but always share them with your treating physician.",
+        a: "Ask your GP or care team before you book. Share any result with them.",
       },
       {
         q: "Can I use results to monitor chronic conditions?",
-        a: "Yes, regular private testing is excellent for monitoring conditions like diabetes, thyroid disorders, or vitamin deficiencies between NHS appointments.",
+        a: "Your GP or care team arranges the tests your condition needs, and a private test does not replace them. Share any private result with them.",
       },
       {
         q: "When should I retest?",
-        a: "Retesting frequency depends on your condition and biomarkers. Generally, 3-6 months for monitoring; 3-12 months for routine health checks. Your results report will include guidance.",
+        a: "It depends on the test and on you. Ask your GP or the clinician who reviews your result.",
       },
     ],
   },
@@ -347,16 +347,16 @@ const faqCategories = [
     faqs: [
       {
         q: "How do you select providers?",
-        a: "All providers must meet strict criteria: UKAS-accredited labs, CQC registration where applicable, ISO certifications, and transparent pricing. Review scores are not one of them: where a provider states a score on its own website, we show it only when its page links to its own listing on the review platform, with that link and the date we checked.",
+        a: "To be listed, a provider must meet the four listing rules on our How we rank page. For each provider we record what the UKAS and CQC public registers show, and its page shows what we hold a reference for. Review scores are not one of the rules: where a provider states a score on its own website, we show it only when its page links to its own listing on the review platform, with that link and the date we checked.",
         popular: true,
       },
       {
-        q: "Are all providers UKAS-accredited?",
-        a: "Yes. We only list providers whose samples go to a UKAS-accredited laboratory working to ISO 15189, or whose clinics are registered with the CQC.",
+        q: "Does UKAS accredit every provider's laboratory?",
+        a: "UKAS accredits laboratories, not the companies that sell tests. A provider's page shows a UKAS entry where the register confirms the laboratory that analyses its samples. Where we hold no register reference, the page shows no UKAS entry.",
       },
       {
         q: "What's the difference between providers?",
-        a: "Providers differ in price, turnaround times, collection methods, additional services (like GP consultations), and user experience. We compare all factors to help you choose.",
+        a: "Providers differ in price, result times, ways to give a sample and what they include. Each test page shows what its provider states.",
       },
       {
         q: "Why do prices vary between providers?",
@@ -423,7 +423,7 @@ const FAQsPage = () => {
       <Helmet>
         <meta
           name="keywords"
-          content="health test FAQs, private blood test questions, UK health testing, UKAS accredited tests"
+          content="health test FAQs, private blood test questions, UK health testing"
         />
         <meta property="og:type" content="website" />
         <script type="application/ld+json">

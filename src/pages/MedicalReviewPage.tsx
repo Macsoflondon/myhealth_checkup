@@ -15,7 +15,7 @@ import { Link } from "@/lib/router-compat";
  */
 const REVIEWER = {
   name: "Nathanial Smith",
-  role: "Clinical Reviewer — Registered Healthcare Professional",
+  role: "Clinical Reviewer, Registered Healthcare Professional",
   registration: {
     body: "Health and Care Professions Council (HCPC)",
     number: "PA43353",
@@ -162,10 +162,9 @@ const MedicalReviewPage = () => {
                 reviewer named above carried out that check.
               </p>
               <p>
-                Commercial information — pricing, turnaround times, sample
-                methods — is sourced directly from each provider's published
-                website and read automatically about every 6 hours. Commercial
-                data is not part of clinical review.
+                Prices, result times and sample methods come from each
+                provider's published website. We read them automatically about
+                every 6 hours. Commercial data is not part of clinical review.
               </p>
               <p>
                 For how we order tests, how often we check them and our

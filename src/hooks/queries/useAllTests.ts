@@ -1,16 +1,12 @@
-import {
-  TURNAROUND_NOT_STATED,
-  turnaroundSortDays,
-} from "@/lib/resolve-test-fields";
+import { turnaroundSortDays } from "@/lib/resolve-test-fields";
 import { useQuery } from "@tanstack/react-query";
 import { priceHeadline } from "@/lib/collection-routes";
 import { priceRows } from "@/lib/viewPricing";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
+import { allRows } from "../../../supabase/functions/_shared/all-rows";
 import { CategoryTestItem } from "@/components/category/CategoryPageLayout";
-import {
-  categoryMenuIconFor,
-  resolveCategoryMenuName,
-} from "@/components/header/menuIcons";
+import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
 const PROVIDER_NAMES: Record<string, string> = {
   medichecks: "Medichecks",
@@ -24,50 +20,45 @@ const PROVIDER_NAMES: Record<string, string> = {
   "medical-diagnosis": "Medical Diagnosis",
 };
 
-const CATEGORY_DISPLAY: Record<string, string> = {
-  "womens-health": "Women's Health",
-  "mens-health": "Men's Health",
-  fertility: "Fertility",
-  "sexual-health": "Sexual Health",
-  hormones: "Hormones",
-  thyroid: "Thyroid",
-  heart: "Heart Health",
-  gut: "Gut Health",
-  vitamins: "Vitamins",
-  "cancer-screening": "Cancer Screening",
-  "sports-performance": "Sports & Fitness",
-  "general-health": "General Health",
-  "at-home": "At Home Test Kits",
-};
+const ALL_TESTS_COLUMNS =
+  "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon,in_stock";
 
-const displayFor = (slug: string | null | undefined): string => {
-  if (!slug) return "General Health";
-  if (CATEGORY_DISPLAY[slug]) return CATEGORY_DISPLAY[slug];
-  return slug
-    .split("-")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-};
+type AllTestsRow = Pick<
+  Database["public"]["Tables"]["provider_tests"]["Row"],
+  | "id"
+  | "provider_id"
+  | "test_name"
+  | "description"
+  | "price"
+  | "url"
+  | "image_url"
+  | "biomarker_count"
+  | "biomarkers_list"
+  | "turnaround_days_text"
+  | "is_popular"
+  | "category"
+  | "canonical_category"
+  | "is_addon"
+  | "in_stock"
+>;
 
 export function useAllTests() {
   return useQuery({
     queryKey: ["all-tests-db"],
     queryFn: async (): Promise<CategoryTestItem[]> => {
-      const { data, error } = await supabase
-        .from("provider_tests")
-        .select(
-          "id,provider_id,test_name,description,price,url,image_url,biomarker_count,biomarkers_list,turnaround_days_text,is_popular,popularity_rank,sample_type,category,source_section_label,canonical_category,is_addon",
-        )
-        .eq("is_active", true)
-        .not("url", "is", null)
-        .not("canonical_category", "is", null)
-        .order("is_popular", { ascending: false })
-        .order("popularity_rank", { ascending: true, nullsFirst: false })
-        .order("price", { ascending: true })
-        .limit(1000);
-
-      if (error) throw error;
-      if (!data) return [];
+      const data = await allRows<AllTestsRow>((from, to) =>
+        supabase
+          .from("provider_tests")
+          .select(ALL_TESTS_COLUMNS)
+          .eq("is_active", true)
+          .not("url", "is", null)
+          .not("canonical_category", "is", null)
+          .order("is_popular", { ascending: false })
+          .order("popularity_rank", { ascending: true, nullsFirst: false })
+          .order("price", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to),
+      );
 
       return (await priceRows(data)).map((row): CategoryTestItem => {
         const providerName = PROVIDER_NAMES[row.provider_id] || row.provider_id;
@@ -75,32 +66,29 @@ export function useAllTests() {
         const biomarkers = Array.isArray(row.biomarkers_list)
           ? (row.biomarkers_list as unknown[]).map(String).slice(0, 6)
           : [];
-        const turnaround = row.turnaround_days_text || TURNAROUND_NOT_STATED;
         const turnaroundDays = turnaroundSortDays(row.turnaround_days_text);
-        const tag = displayFor(row.canonical_category);
-        const badgeColor = categoryMenuIconFor(
-          resolveCategoryMenuName(row.canonical_category),
-        ).color;
+        const badgeColor = categoryMenuIconFor(row.canonical_category).color;
 
         return {
           id: row.id,
           providerId: row.provider_id,
           popular: !!row.is_popular,
-          badge: tag,
           badgeColor,
           provider: providerName,
           testPrice: row.price,
           routes: row.collection_routes,
-          priceNum: headline.amount ?? 0,
+          priceNum: headline.amount,
           price: `${headline.text} (${headline.shortLabel})`,
-          turnaround,
+          turnaround: row.turnaround_days_text || null,
           turnaroundDays,
-          biomarkerCount: row.biomarker_count ?? biomarkers.length ?? 0,
+          biomarkerCount: row.biomarker_count || null,
+          countLabel: row.count_label,
           title: row.test_name,
-          desc: row.description || `${row.test_name} from ${providerName}.`,
+          desc: row.description || null,
           biomarkers,
-          tag,
+          category: row.category || row.canonical_category,
           isAddon: !!row.is_addon,
+          inStock: row.in_stock,
           url: row.url || undefined,
           imageUrl: row.image_url || undefined,
         };

@@ -1,110 +1,9 @@
-const CATEGORY_SEARCH_TERMS: Record<string, string[]> = {
-  "Blood Tests": [
-    "blood",
-    "full blood count",
-    "fbc",
-    "biochemistry",
-    "blood panel",
-  ],
-  "Hormone Tests": [
-    "hormone",
-    "hormonal",
-    "testosterone",
-    "estrogen",
-    "progesterone",
-    "cortisol",
-  ],
-  "Thyroid Tests": [
-    "thyroid",
-    "tsh",
-    "t3",
-    "t4",
-    "thyroglobulin",
-    "thyroid antibodies",
-  ],
-  "Vitamin & Mineral Tests": [
-    "vitamin",
-    "mineral",
-    "b12",
-    "d3",
-    "folate",
-    "iron",
-    "zinc",
-    "magnesium",
-    "nutrient",
-  ],
-  "Diabetes Testing": [
-    "diabetes",
-    "diabetic",
-    "glucose",
-    "hba1c",
-    "insulin",
-    "blood sugar",
-  ],
-  "Heart Health": [
-    "heart",
-    "cardiac",
-    "cardiovascular",
-    "cholesterol",
-    "lipid",
-    "triglycerides",
-    "hdl",
-    "ldl",
-  ],
-  "Liver Health": [
-    "liver",
-    "hepatic",
-    "alt",
-    "ast",
-    "bilirubin",
-    "liver function",
-  ],
-  "Kidney Health": [
-    "kidney",
-    "renal",
-    "creatinine",
-    "urea",
-    "kidney function",
-    "egfr",
-  ],
-  "Fertility Testing": [
-    "fertility",
-    "reproductive",
-    "sperm",
-    "ovarian",
-    "amh",
-    "fsh",
-    "lh",
-  ],
-  "General Health": [
-    "general",
-    "comprehensive",
-    "health check",
-    "wellness",
-    "screening",
-  ],
-  "Allergy Testing": [
-    "allergy",
-    "allergic",
-    "intolerance",
-    "food sensitivity",
-    "ige",
-  ],
-  "Cancer Screening": [
-    "cancer",
-    "screening",
-    "tumour",
-    "psa",
-    "cea",
-    "ca125",
-    "oncology",
-  ],
-};
-
 /**
  * Maps URL slugs to the actual category values stored in the provider_tests table.
  * Multiple DB values may map to a single slug (e.g. "Hormones" and "Hormone Tests" → "hormones").
  */
+import { ownEntry } from "@/lib/own-entry";
+
 export const SLUG_TO_DB_CATEGORIES: Record<string, string[]> = {
   hormones: ["Hormones", "Hormone Tests", "Hormone", "Reproductive Hormones"],
   thyroid: ["Thyroid", "Thyroid Tests"],
@@ -297,11 +196,11 @@ export const viewCategory = (canonical: string): string =>
   canonical === "gut" ? "gut-health" : canonical;
 
 export function getNameFilterForSlug(slug: string): SlugNameFilter | undefined {
-  return SLUG_TO_NAME_FILTER[slug.toLowerCase()];
+  return ownEntry(SLUG_TO_NAME_FILTER, slug.toLowerCase());
 }
 
 function getCanonicalCategoriesForSlug(slug: string): string[] | undefined {
-  return SLUG_TO_CANONICAL_CATEGORIES[slug.toLowerCase()];
+  return ownEntry(SLUG_TO_CANONICAL_CATEGORIES, slug.toLowerCase());
 }
 
 /**
@@ -316,11 +215,3 @@ export function categoryListingFilter(slug: string): string | null {
   const names = HORMONE_PANEL_NAMES.map((n) => `test_name.ilike.%${n}%`);
   return `${own},and(canonical_category.in.(${HORMONE_PANEL_PAGES.join(",")}),or(${names.join(",")}))`;
 }
-
-export function getCategorySearchTerms(category: string): string[] {
-  return CATEGORY_SEARCH_TERMS[category] || [category.toLowerCase()];
-}
-
-// Compare categories with full details - merged from src/data/compare/categories.ts
-
-// Category mapping helper function

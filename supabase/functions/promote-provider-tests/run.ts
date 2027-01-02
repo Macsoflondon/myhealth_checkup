@@ -3,20 +3,23 @@
 import {
   planPromotion,
   type Listing,
+  type MarkerNames,
   type MappingDetails,
   type MappingWrite,
   type NewMaster,
   type ReplacedMapping,
   type SkippedTest,
   type StoredMapping,
+  type StoredMaster,
 } from "./plan.ts";
-import type { MasterRow } from "./match.ts";
 
 /** What the run needs from the database. Every write resolves to an error message or null. */
 export interface PromotionStore {
   listings: () => Promise<Listing[]>;
-  masters: () => Promise<MasterRow[]>;
+  masters: () => Promise<StoredMaster[]>;
   mappings: () => Promise<StoredMapping[]>;
+  /** The biomarker library's names, or null when it cannot be read. */
+  names: () => Promise<MarkerNames | null>;
   insertMasters: (rows: NewMaster[]) => Promise<string | null>;
   upsertMappings: (rows: MappingWrite[]) => Promise<string | null>;
   /** Copies collection and review details onto the mapping of one master. */
@@ -29,8 +32,34 @@ export interface PromotionStore {
     ids: string[],
     category: string,
   ) => Promise<string | null>;
+  setMasterBiomarkers: (
+    id: string,
+    biomarkers: string[],
+  ) => Promise<string | null>;
   /** Best effort: a failed log never changes the outcome. */
   log: (outcome: PromotionOutcome) => Promise<void>;
+}
+
+/** The run's own row in scrape_run_log, which also keeps a second run out. */
+export interface PromotionRunRow {
+  /** False when another run is working. */
+  begin: () => Promise<boolean>;
+  /** The run stopped before it had an outcome. */
+  fail: () => Promise<void>;
+}
+
+/** One run, or null when another is working. A run that stops says so in its row. */
+export async function runAlone<T>(
+  row: PromotionRunRow,
+  run: () => Promise<T>,
+): Promise<T | null> {
+  if (!(await row.begin())) return null;
+  try {
+    return await run();
+  } catch (error) {
+    await row.fail().catch(() => {});
+    throw error;
+  }
 }
 
 export interface PromotionOutcome {
@@ -44,6 +73,8 @@ export interface PromotionOutcome {
   mappings_changed: number;
   mappings_retired: number;
   masters_recategorised: number;
+  /** Masters given the biomarkers their listed tests share now. */
+  masters_relisted: number;
   skipped: number;
   /** Number of skipped tests per reason. */
   skipped_reasons: Record<string, number>;
@@ -94,15 +125,17 @@ export async function runPromotion(
 ): Promise<PromotionOutcome> {
   // All three lists are read in full. Matching against part of them is what
   // made duplicate masters in August 2026, so a failed read ends the run.
-  const [listings, masters, mappings] = await Promise.all([
+  const [listings, masters, mappings, names] = await Promise.all([
     store.listings(),
     store.masters(),
     store.mappings(),
+    store.names(),
   ]);
   const plan = planPromotion({
     listings,
     masters,
     mappings,
+    names,
     provider: options.provider,
     newId: options.newId ?? (() => crypto.randomUUID()),
   });
@@ -158,6 +191,13 @@ export async function runPromotion(
       else recategorised += ids.length;
     }
 
+  let relisted = 0;
+  for (const { id, biomarkers } of plan.relisted) {
+    const msg = await store.setMasterBiomarkers(id, biomarkers);
+    if (msg) errors.push({ id, msg: `master biomarkers: ${msg}` });
+    else relisted++;
+  }
+
   const reasons: Record<string, number> = {};
   for (const { reason } of plan.skipped)
     reasons[reason] = (reasons[reason] ?? 0) + 1;
@@ -168,6 +208,11 @@ export async function runPromotion(
       : []),
     ...(errors.length > 0
       ? [`${errors.length} ${errors.length === 1 ? "write" : "writes"} failed.`]
+      : []),
+    ...(names === null
+      ? [
+          "The biomarker library could not be read, so no master test's list was refreshed.",
+        ]
       : []),
     ...(plan.processed === 0 ? ["No listed test was found."] : []),
   ];
@@ -181,6 +226,7 @@ export async function runPromotion(
     mappings_changed: plan.changed,
     mappings_retired: retired,
     masters_recategorised: recategorised,
+    masters_relisted: relisted,
     skipped: plan.skipped.length,
     skipped_reasons: reasons,
     skipped_tests: plan.skipped.slice(0, 50),

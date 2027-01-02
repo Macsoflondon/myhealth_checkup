@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Search, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { badgeVariants } from "@/components/ui/badge";
 import { useSearchTestsQuery } from "@/hooks/queries/useTestsQuery";
 import { useActiveTestCount } from "@/hooks/queries/useActiveTestCount";
 import {
@@ -12,6 +13,9 @@ import {
   normalizeProviderId,
 } from "@/constants/providers";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
+import { SearchResultGroups } from "@/components/search/SearchResultGroups";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { soldOutLast } from "@/lib/stock";
 import { fromSearchRow } from "@/lib/universalTestAdapter";
 import { priceHeadline } from "@/lib/collection-routes";
 import {
@@ -24,9 +28,9 @@ const EXAMPLE_SEARCHES = [
   "Thyroid function",
   "Vitamin D",
   "Full blood count",
-  "Hormone levels",
+  "Testosterone",
   "Cholesterol",
-  "Diabetes screening",
+  "Diabetes",
   "Iron deficiency",
   "Liver function",
 ];
@@ -58,21 +62,30 @@ const IntelligentSearch = () => {
     setActiveQuery(q);
   }, [searchParams]);
 
-  const { data: rawResults = [], isFetching } = useSearchTestsQuery(
-    activeQuery,
-    {
-      enabled: activeQuery.trim().length >= 2,
-    },
-  );
+  const {
+    data: rawResults = [],
+    isFetching,
+    isError,
+    refetch,
+  } = useSearchTestsQuery(activeQuery, {
+    enabled: activeQuery.trim().length >= 2,
+  });
 
+  const { isSoldOut } = useSoldOutTests();
   const results = useMemo(() => {
-    const arr = rawResults.map(fromSearchRow);
+    const arr = rawResults.map((row) => ({
+      match: row.search_match,
+      test: fromSearchRow(row),
+    }));
     // By the price each card shows. A test with no price goes last.
-    const shown = (test: (typeof arr)[number]) => priceHeadline(test).amount;
-    return sortBy === "price-high"
-      ? arr.sort((a, b) => (shown(b) ?? -Infinity) - (shown(a) ?? -Infinity))
-      : arr.sort((a, b) => (shown(a) ?? Infinity) - (shown(b) ?? Infinity));
-  }, [rawResults, sortBy]);
+    const shown = ({ test }: (typeof arr)[number]) =>
+      priceHeadline(test).amount;
+    if (sortBy === "price-low")
+      arr.sort((a, b) => (shown(a) ?? Infinity) - (shown(b) ?? Infinity));
+    if (sortBy === "price-high")
+      arr.sort((a, b) => (shown(b) ?? -Infinity) - (shown(a) ?? -Infinity));
+    return soldOutLast(arr, ({ test }) => isSoldOut(test.id));
+  }, [rawResults, sortBy, isSoldOut]);
 
   const runSearch = (term: string) => {
     const next = term.trim();
@@ -96,7 +109,9 @@ const IntelligentSearch = () => {
   const isLoading = isFetching && activeQuery.length >= 2;
   const hasQuery = activeQuery.trim().length >= 2;
   const hasResults = hasQuery && results.length > 0;
-  const noResults = hasQuery && !isLoading && results.length === 0;
+  // A search that could not run is not a search that found nothing.
+  const failed = hasQuery && isError && results.length === 0;
+  const noResults = hasQuery && !isLoading && !failed && results.length === 0;
 
   return (
     <div className="mx-auto max-w-6xl p-6">
@@ -154,17 +169,20 @@ const IntelligentSearch = () => {
           </div>
           <div className="flex flex-wrap gap-2">
             {EXAMPLE_SEARCHES.map((s) => (
-              <Badge
+              <button
                 key={s}
-                variant="outline"
-                className="px-3 py-2 cursor-pointer hover:bg-health-50 hover:border-health-200"
+                type="button"
+                className={badgeVariants({
+                  variant: "outline",
+                  className: "cursor-pointer px-3 py-2",
+                })}
                 onClick={() => {
                   setSearchTerm(s);
                   runSearch(s);
                 }}
               >
                 {s}
-              </Badge>
+              </button>
             ))}
           </div>
         </div>
@@ -202,12 +220,26 @@ const IntelligentSearch = () => {
           </div>
 
           <AffiliateCommissionNote className="mb-4" />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
-            {results.map((row) => (
-              <UniversalTestCard key={row.id} test={row} />
-            ))}
-          </div>
+          <SearchResultGroups
+            words={activeQuery}
+            rows={results}
+            matchOf={({ match }) =>
+              sortBy === "relevance" ? match : undefined
+            }
+            gridClassName="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3"
+            renderRow={({ test }) => (
+              <UniversalTestCard key={test.id} test={test} />
+            )}
+          />
         </div>
+      )}
+
+      {failed && !isLoading && (
+        <ReadFailed
+          message="We could not search the tests just now."
+          busy={isFetching}
+          onRetry={() => void refetch()}
+        />
       )}
 
       {noResults && (

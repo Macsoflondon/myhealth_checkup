@@ -1,18 +1,18 @@
 import TestPageTemplate from "@/components/tests/TestPageTemplate";
 import { TestPageData } from "@/types/TestPageTypes";
-import { Heart, Clock, Shield } from "lucide-react";
+import { Heart, Clock } from "lucide-react";
 
 const WellWomanTestPage = () => {
   const testData: TestPageData = {
     title: "Well woman blood test",
     description:
-      "Comprehensive female health screening including hormone analysis, fertility markers, general health indicators and nutritional status tailored specifically for women.",
+      "Measures hormones and general health markers in one panel, by test.",
     category: "Women's Health",
     breadcrumbTitle: "Well Woman Test",
     metaTitle:
       "Well woman blood test: compare UK providers | YourHealth Checkup",
     metaDescription:
-      "Compare Well Woman Tests from top UK providers. Comprehensive female health screening including hormones, fertility, and general health markers.",
+      "Compare Well Woman Tests from UK providers. See which measure hormones, iron, thyroid, cholesterol and blood sugar.",
 
     biomarkerSections: [
       {
@@ -41,11 +41,10 @@ const WellWomanTestPage = () => {
       {
         title: "Key areas covered",
         items: [
-          "Menstrual cycle health and regularity",
-          "Fertility and reproductive health",
-          "Menopause transition markers",
-          "Energy levels and fatigue assessment",
-          "Bone health and osteoporosis risk",
+          "Hormones that change across your cycle",
+          "Hormones that change around the menopause",
+          "Iron and blood count",
+          "Thyroid, cholesterol and blood sugar",
         ],
         bgColor: "bg-primary/10",
         textColor: "text-primary",
@@ -53,18 +52,15 @@ const WellWomanTestPage = () => {
     ],
 
     featureBadges: [
-      { icon: Shield, label: "UKAS accredited" },
       { icon: Clock, label: "Fast results" },
       { icon: Heart, label: "Female focus" },
     ],
 
     whyChooseTitle: "Why Choose Well Woman Testing?",
     whyChooseItems: [
-      "Tailored specifically for women's unique health needs",
-      "Comprehensive hormone analysis for all life stages",
-      "Early detection of common female health issues",
-      "Monitor fertility and reproductive health",
-      "Track menopause transition and symptoms",
+      "Hormones and general health markers in one panel",
+      "Each test's page lists what it measures",
+      "A result to discuss with your GP",
     ],
 
     panel: "well-woman",

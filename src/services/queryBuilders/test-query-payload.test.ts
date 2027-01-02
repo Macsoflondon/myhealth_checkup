@@ -38,7 +38,7 @@ describe("lightweight catalogue pools", () => {
     expect(columns).not.toContain("biomarkers_list");
   });
   it("search uses the same lightweight projection", () => {
-    TestQueryBuilder.buildSearchQuery("cholesterol");
+    TestQueryBuilder.listedIn();
     expect(
       selections[0]?.split(",").map((column) => column.trim()),
     ).not.toContain("biomarkers_list");

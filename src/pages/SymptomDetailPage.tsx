@@ -21,12 +21,13 @@ const BENEFITS = [
   {
     icon: Activity,
     title: "Symptom-led matching",
-    description: "See the tests commonly used to investigate this symptom",
+    description: "Compare the tests listed for this symptom",
   },
   {
     icon: Shield,
-    title: "UKAS accredited labs",
-    description: "Every listed provider uses UKAS-accredited UK laboratories",
+    title: "Accreditation from the registers",
+    description:
+      "A UKAS or CQC badge shows only where we hold the register reference",
   },
   {
     icon: Clock,
@@ -80,7 +81,7 @@ const SymptomDetailPage = () => {
             </div>
             <div className="min-w-0">
               <h2 className="type-section-title text-[#081129] mb-3">
-                Why test for {symptom.name.toLowerCase()}?
+                About {symptom.name.toLowerCase()}
               </h2>
               <p className="text-[#081129]/80 leading-relaxed">
                 {symptom.clinicalExplanation}
@@ -88,9 +89,24 @@ const SymptomDetailPage = () => {
             </div>
           </div>
 
-          {/* Recommended tests */}
+          {/* When to see your GP comes before any test */}
+          <div className="rounded-xl border border-[#e70d69]/30 bg-[#e70d69]/10 p-5 mb-10">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-[#e70d69] flex-shrink-0 mt-0.5" />
+              <div>
+                <h3 className="type-card-title text-[#081129] mb-1">
+                  When to see your GP
+                </h3>
+                <p className="text-base text-[#081129]/75">
+                  {symptom.whenToSeeGP}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Tests to compare */}
           <h2 className="type-section-title text-[#081129] mb-5">
-            Recommended tests
+            Tests to compare
           </h2>
           <div className="space-y-4 mb-10">
             {symptom.recommendedTests.map((test, i) => (
@@ -129,21 +145,6 @@ const SymptomDetailPage = () => {
             ))}
           </div>
 
-          {/* When to see GP */}
-          <div className="rounded-xl border border-[#e70d69]/30 bg-[#e70d69]/10 p-5 mb-10">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-[#e70d69] flex-shrink-0 mt-0.5" />
-              <div>
-                <h3 className="type-card-title text-[#081129] mb-1">
-                  When to see your GP
-                </h3>
-                <p className="text-base text-[#081129]/75">
-                  {symptom.whenToSeeGP}
-                </p>
-              </div>
-            </div>
-          </div>
-
           {/* CTA */}
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button
@@ -171,7 +172,7 @@ const SymptomDetailPage = () => {
       </section>
 
       <CategoryPageBottom
-        benefitsTitle={`Why test for ${symptom.name.toLowerCase()}?`}
+        benefitsTitle={`Comparing tests for ${symptom.name.toLowerCase()}`}
         benefits={[BENEFITS[0], BENEFITS[1], BENEFITS[2]]}
       />
     </MainLayout>

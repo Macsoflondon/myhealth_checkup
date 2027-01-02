@@ -24,7 +24,12 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
-import { replaceBackupCodes } from "@/lib/mfa";
+import {
+  discardBackupCodes,
+  getBackupCodeStatus,
+  replaceBackupCodes,
+  type BackupCodeStatus,
+} from "@/lib/mfa";
 
 /**
  * Two-step verification (TOTP) enrolment for the consumer account.
@@ -38,6 +43,8 @@ import { replaceBackupCodes } from "@/lib/mfa";
  *      and require the user to tick "I've saved these" before dismissing.
  *
  * Users can also regenerate backup codes at any time and remove a factor.
+ * Codes made before 31/12/2026 are stored in an older format: they still
+ * work, and the card asks their owner to regenerate them.
  */
 export function MfaEnrollment() {
   const { user, refreshMfaState } = useAuth();
@@ -60,9 +67,11 @@ export function MfaEnrollment() {
   const [savedAck, setSavedAck] = useState(false);
   const [copied, setCopied] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [codeStatus, setCodeStatus] = useState<BackupCodeStatus | null>(null);
 
   const refresh = async () => {
     setLoading(true);
+    setCodeStatus(await getBackupCodeStatus());
     const { data, error } = await supabase.auth.mfa.listFactors();
     if (error) {
       toast.error("Could not load two-step verification", {
@@ -195,6 +204,7 @@ export function MfaEnrollment() {
       setBackupCodes(codes);
       setShowBackup(true);
       setSavedAck(false);
+      setCodeStatus({ unused: codes.length, oldFormat: false });
       toast.success("New backup codes generated.");
     } catch (e) {
       const message = e instanceof Error ? e.message : "Unknown error";
@@ -220,9 +230,9 @@ export function MfaEnrollment() {
       });
       return;
     }
-    if (user) {
-      await supabase.from("mfa_backup_codes").delete().eq("user_id", user.id);
-    }
+    // The codes belonged to that authenticator. The server removes them once
+    // no authenticator is left: the browser holds no right to delete a code.
+    await discardBackupCodes();
     toast.success("Two-step verification turned off.");
     await refresh();
     await refreshMfaState();
@@ -241,7 +251,7 @@ export function MfaEnrollment() {
   const downloadCodes = () => {
     const blob = new Blob(
       [
-        `YourHealth Checkup — backup codes\n`,
+        `YourHealth Checkup backup codes\n`,
         `Account: ${user?.email ?? ""}\n`,
         `Generated: ${new Date().toISOString()}\n\n`,
         `Each code can be used ONCE if you lose access to your authenticator app.\n`,
@@ -394,6 +404,18 @@ export function MfaEnrollment() {
                   </Button>
                 </div>
               </div>
+            )}
+
+            {verified && codeStatus?.oldFormat && !showBackup && (
+              <Alert>
+                <KeyRound className="h-4 w-4" />
+                <AlertTitle>Regenerate your backup codes</AlertTitle>
+                <AlertDescription>
+                  Your backup codes date from before 31 December 2026. They
+                  still work. Regenerate them to get codes with stronger
+                  protection.
+                </AlertDescription>
+              </Alert>
             )}
 
             {!pendingFactorId && (

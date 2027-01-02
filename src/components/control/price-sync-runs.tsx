@@ -1,5 +1,6 @@
 import { DataTable, Panel, StatusPill } from "@/components/os/ui";
 import { usePriceSyncRuns } from "@/hooks/os/use-run-log";
+import { runProblem } from "@/lib/admin/price-sync-message";
 import { formatDateTime, formatInt, providerName } from "@/lib/os/format";
 import { ReadState } from "./read-state";
 
@@ -14,31 +15,13 @@ const RESULT: Record<
   running: { tone: "idle", label: "Running" },
 };
 
-/** "2 problems. First: the page answered HTTP 503", or null. */
-function problemText(errors: unknown): string | null {
-  if (!Array.isArray(errors) || errors.length === 0) return null;
-  const first: unknown = errors[0];
-  const message =
-    typeof first === "string"
-      ? first
-      : first !== null &&
-          typeof first === "object" &&
-          "message" in first &&
-          typeof first.message === "string"
-        ? first.message
-        : "no reason stored";
-  return errors.length === 1
-    ? message
-    : `${errors.length} problems. First: ${message}`;
-}
-
 /** The newest runs of the price syncs, scheduled or started by hand. */
 export function PriceSyncRuns() {
   const runs = usePriceSyncRuns();
   return (
     <Panel
       title="Latest price sync runs"
-      subtitle="The newest 20 runs of any provider. A large provider is read in several runs."
+      subtitle="The newest 20 runs of any provider. A large provider is read in several runs. Provider monitoring lists the prices that changed."
     >
       <ReadState query={runs} what="The price sync runs" rows={6}>
         {(rows) => (
@@ -48,8 +31,7 @@ export function PriceSyncRuns() {
               { key: "started", label: "Started" },
               { key: "provider", label: "Provider" },
               { key: "result", label: "Result" },
-              { key: "seen", label: "Seen", align: "right" },
-              { key: "updated", label: "Updated", align: "right" },
+              { key: "seen", label: "Tests read", align: "right" },
               { key: "new", label: "New", align: "right" },
               { key: "off", label: "Taken off", align: "right" },
             ]}
@@ -58,7 +40,7 @@ export function PriceSyncRuns() {
                 tone: "idle" as const,
                 label: run.status,
               };
-              const problem = problemText(run.errors);
+              const problem = runProblem(run.errors);
               return {
                 key: run.id,
                 cells: {
@@ -79,7 +61,6 @@ export function PriceSyncRuns() {
                     </div>
                   ),
                   seen: formatInt(run.tests_seen),
-                  updated: formatInt(run.tests_updated),
                   new: formatInt(run.tests_new),
                   off: formatInt(run.tests_deactivated),
                 },

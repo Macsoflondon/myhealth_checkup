@@ -8,10 +8,9 @@ const categories = [
   {
     tag: "Blood Testing",
     tagVariant: "pink" as const,
-    count: "1,400+ Tests",
     title: "Blood tests & panels",
     description:
-      "Individual biomarkers to comprehensive wellness panels. In-clinic or at-home phlebotomy from UKAS-accredited laboratories.",
+      "Individual biomarkers to comprehensive wellness panels, with a sample taken at a clinic or at home.",
     link: "/wellness",
     linkLabel: "Explore Tests",
     image:
@@ -20,10 +19,9 @@ const categories = [
   {
     tag: "Cancer Screening",
     tagVariant: "teal" as const,
-    count: "40 Screens",
     title: "Cancer Screening",
     description:
-      "Multi-cancer early detection tests, tumour markers, and targeted screening for bowel, prostate, ovarian, and other cancers from regulated UK clinics.",
+      "Multi-cancer tests, tumour markers, and tests for bowel, prostate, ovarian and other cancers.",
     link: "/tests/cancer",
     linkLabel: "Explore Screening",
     image:
@@ -32,7 +30,6 @@ const categories = [
   {
     tag: "Wellness",
     tagVariant: "pink" as const,
-    count: "600+ Panels",
     title: "Wellness & longevity",
     centerTitle: true,
     description:
@@ -45,10 +42,9 @@ const categories = [
   {
     tag: "At Home Test Kits",
     tagVariant: "teal" as const,
-    count: "300+ Kits",
     title: "At-home test kits",
     description:
-      "Convenient finger-prick and sample collection kits delivered to your door. UKAS-accredited lab analysis with results typically returned within days — no clinic visit needed.",
+      "Finger-prick and sample collection kits delivered to your door. No clinic visit needed.",
     link: "/at-home-tests",
     linkLabel: "Explore Kits",
     image: fingerprickAsset.url,
@@ -71,7 +67,7 @@ const TestCategoriesSection = () => {
             <div className="h-px w-8 sm:w-12 bg-brand-pink" />
           </div>
           <SectionHeading
-            title="Every test. Every provider."
+            title="Tests from UK providers, side by side."
             gradientText={"\nOne transparent platform."}
             titleClassName="text-tertiary whitespace-pre-line"
           />
@@ -86,7 +82,7 @@ const TestCategoriesSection = () => {
             <Link
               key={cat.title}
               to={cat.link}
-              className="group relative flex flex-col justify-end min-h-[285px] sm:min-h-[352px] lg:min-h-[390px] rounded-2xl overflow-hidden"
+              className="group relative flex flex-col justify-end bg-brand-navy min-h-[285px] sm:min-h-[352px] lg:min-h-[390px] rounded-2xl overflow-hidden"
             >
               {/* Background image */}
               <img
@@ -129,12 +125,12 @@ const TestCategoriesSection = () => {
                     cat.tagVariant === "teal"
                       ? {
                           background: "rgba(34,192,212,0.18)",
-                          color: "#22c0d4",
+                          color: "var(--color-brand-turquoise)",
                           border: "1px solid rgba(34,192,212,0.35)",
                         }
                       : {
                           background: "rgba(231,13,105,0.18)",
-                          color: "#e70d69",
+                          color: "var(--color-brand-pink-on-dark)",
                           border: "1px solid rgba(231,13,105,0.35)",
                         }
                   }

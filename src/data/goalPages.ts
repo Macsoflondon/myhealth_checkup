@@ -20,13 +20,14 @@ export const goalPages: GoalPageData[] = [
     name: "Longevity",
     icon: "🧬",
     colorHex: "#22c0d4",
-    shortDescription: "Optimise your health for a longer, healthier life",
+    shortDescription:
+      "Compare panels that cover heart, metabolic and organ markers",
     explanation:
-      "Longevity-focused testing goes beyond checking for illness — it tracks the biomarkers that predict long-term health outcomes. From cardiovascular risk and metabolic health to inflammation and organ function, regular monitoring lets you intervene early and make data-driven lifestyle adjustments. The goal is not just to live longer, but to extend your healthspan.",
+      "Longevity panels measure markers of cardiovascular risk, blood sugar, inflammation and organ function. Doctors use some of these to judge risk. No blood test can tell you how long you will live. Discuss a result outside the range with your GP.",
     recommendedTests: [
       {
         name: "Advanced Health Check",
-        why: "Comprehensive baseline covering heart, liver, kidney, thyroid, and metabolic markers",
+        why: "Measures heart, liver, kidney, thyroid and blood sugar markers, by test",
         keyBiomarkers: [
           "HbA1c",
           "Cholesterol",
@@ -51,13 +52,13 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Diabetes Check (HbA1c)",
-        why: "Insulin resistance is a key driver of accelerated ageing and chronic disease",
+        why: "Shows your average blood sugar over 2 to 3 months",
         keyBiomarkers: ["HbA1c", "Fasting Glucose", "Insulin"],
         searchQuery: "diabetes",
       },
       {
         name: "Vitamin & Mineral Panel",
-        why: "Micronutrient status impacts immune function, energy, and cellular repair",
+        why: "Measures vitamins and minerals, such as vitamin D, B12 and ferritin",
         keyBiomarkers: [
           "Vitamin D",
           "Vitamin B12",
@@ -69,20 +70,20 @@ export const goalPages: GoalPageData[] = [
       },
     ],
     topTip:
-      "Test annually. Track trends over time rather than single snapshots — longevity is about trajectory, not a single result.",
+      "Look at the trend over several results, not at one. Ask your GP how often to test.",
   },
   {
     slug: "performance",
     name: "Performance",
     icon: "⚡",
     colorHex: "#e70d69",
-    shortDescription: "Maximise athletic output and recovery",
+    shortDescription: "Compare panels for people who train",
     explanation:
-      "Whether you're a competitive athlete or a dedicated gym-goer, performance testing reveals what's happening beneath the surface. Hormonal balance, iron stores, inflammation, and metabolic efficiency all directly impact your training capacity, recovery speed, and injury risk. Testing removes guesswork from your programme.",
+      "Sports panels measure markers such as hormones, iron stores, inflammation and muscle enzymes. They do not predict your performance or your risk of injury. Take a result outside the range to your GP.",
     recommendedTests: [
       {
         name: "Sports Performance Panel",
-        why: "Tailored for athletes — covers hormones, iron, inflammation, and metabolic markers",
+        why: "For athletes. Covers hormones, iron, inflammation, and metabolic markers",
         keyBiomarkers: [
           "Testosterone",
           "Cortisol",
@@ -95,13 +96,13 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Iron Profile",
-        why: "Iron deficiency impairs oxygen delivery and endurance before anaemia develops",
+        why: "Ferritin shows your iron stores. Your red blood cells need iron to carry oxygen",
         keyBiomarkers: ["Ferritin", "Iron", "TIBC", "Transferrin Saturation"],
         searchQuery: "iron",
       },
       {
         name: "Male / Female Hormone Profile",
-        why: "Hormonal balance directly affects muscle synthesis, recovery, and energy",
+        why: "Measures hormones such as testosterone, cortisol and oestradiol",
         keyBiomarkers: [
           "Testosterone",
           "Cortisol",
@@ -113,64 +114,63 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Thyroid Function",
-        why: "Thyroid controls metabolic rate — dysfunction impairs performance and recovery",
+        why: "Thyroid hormones affect how fast your body uses energy",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
     ],
     topTip:
-      "Test during a training block baseline (not peak volume) for the most actionable results. Retest every 3–6 months.",
+      "Hard exercise can change some results, so ask the provider when to test around your training.",
   },
   {
     slug: "weight-loss",
     name: "Weight Loss",
     icon: "🎯",
     colorHex: "#059669",
-    shortDescription:
-      "Understand what's working against your weight loss goals",
+    shortDescription: "Compare panels for weight and blood sugar",
     explanation:
-      "If you're eating well and exercising but not losing weight, there may be a medical reason. Thyroid disorders, insulin resistance, hormonal imbalances, and chronic inflammation can all make weight loss significantly harder. Testing identifies these barriers so you can work with your body — not against it.",
+      "Many things affect your weight. An underactive thyroid can cause weight gain, and a blood test can help your GP look for it. Talk to your GP about weight you cannot explain.",
     recommendedTests: [
       {
         name: "Thyroid Function",
-        why: "An underactive thyroid is one of the most common yet underdiagnosed barriers to weight loss",
+        why: "An underactive thyroid can cause weight gain",
         keyBiomarkers: ["TSH", "Free T4", "Free T3"],
         searchQuery: "thyroid",
       },
       {
         name: "Diabetes & Insulin Resistance",
-        why: "Elevated insulin drives fat storage and makes weight loss physiologically harder",
+        why: "HbA1c shows your average blood sugar over 2 to 3 months",
         keyBiomarkers: ["HbA1c", "Fasting Glucose", "Insulin"],
         searchQuery: "diabetes",
       },
       {
         name: "Hormone Profile",
-        why: "Cortisol, testosterone, and oestrogen imbalances all influence body composition",
+        why: "Measures hormones such as testosterone, oestradiol and cortisol",
         keyBiomarkers: ["Cortisol", "Testosterone", "Oestradiol", "SHBG"],
         searchQuery: "hormone",
       },
       {
         name: "Lipid Profile",
-        why: "Cholesterol and triglycerides help assess metabolic health and cardiovascular risk",
+        why: "Measures cholesterol and triglycerides, which doctors use to judge cardiovascular risk",
         keyBiomarkers: ["Total Cholesterol", "LDL", "HDL", "Triglycerides"],
         searchQuery: "cholesterol",
       },
     ],
     topTip:
-      "Combine testing with a food diary for 2 weeks before your appointment. Context makes results far more actionable.",
+      "Keep a diary of what you eat and how active you are, and take it to your GP with your result.",
   },
   {
     slug: "preventative-health",
     name: "Preventative Health",
     icon: "🛡️",
     colorHex: "#081129",
-    shortDescription: "Catch problems early before symptoms appear",
+    shortDescription: "Compare panels for a general check",
     explanation:
-      "Preventative health testing is the cornerstone of modern wellness. Many serious conditions — diabetes, cardiovascular disease, thyroid disorders, and some cancers — develop silently over years. Regular screening catches warning signs early, when intervention is most effective and least invasive. Think of it as a health MOT for your body.",
+      "Preventative panels measure markers linked to blood sugar, cholesterol, thyroid, liver and kidney function. A result outside the range is a reason to see your GP. A result inside it does not rule out illness, so keep your NHS screening appointments and report any symptom.",
     recommendedTests: [
       {
         name: "Well Man / Well Woman Check",
-        why: "Age- and gender-appropriate screening covering the most important health markers",
+        why: "Measures several general health markers. Each test's page lists them",
         keyBiomarkers: [
           "Full Blood Count",
           "Liver Function",
@@ -182,19 +182,19 @@ export const goalPages: GoalPageData[] = [
       },
       {
         name: "Cancer Screening Panel",
-        why: "Early-detection markers for common cancers including prostate, ovarian, and bowel",
+        why: "Measures tumour markers linked to prostate, ovarian and bowel cancer. See your GP about the benefits and risks first",
         keyBiomarkers: ["PSA", "CA-125", "CEA"],
         searchQuery: "cancer",
       },
       {
         name: "Diabetes Check",
-        why: "1 in 3 UK adults has pre-diabetes — most don't know it",
+        why: "Shows your average blood sugar over 2 to 3 months",
         keyBiomarkers: ["HbA1c", "Fasting Glucose"],
         searchQuery: "diabetes",
       },
       {
         name: "Heart Health Check",
-        why: "Cardiovascular disease is the UK's biggest killer — a simple blood test assesses your risk",
+        why: "Measures cholesterol and triglycerides, which doctors use to judge cardiovascular risk",
         keyBiomarkers: [
           "Total Cholesterol",
           "LDL",
@@ -206,6 +206,6 @@ export const goalPages: GoalPageData[] = [
       },
     ],
     topTip:
-      "Start annual testing from age 30. Share results with your GP to build a longitudinal health record.",
+      "If you are 40 to 74 and live in England, ask your GP surgery about the free NHS Health Check first. It leaves out people who take statins or already have certain conditions, such as diabetes or heart disease.",
   },
 ];

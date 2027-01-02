@@ -1,14 +1,19 @@
 import { countLabel } from "@/lib/count-label";
+import { measuredLabel } from "@/lib/measured-label";
+import { ReadFailed } from "@/components/common/ReadFailed";
 import { priceHeadline } from "@/lib/collection-routes";
+import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { openAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import { canBookDirect } from "@/lib/booking-link-state";
+import { bookingWords } from "@/lib/booking-words";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
+import { SoldOutNotice } from "@/components/tests/SoldOutNotice";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCancerTests } from "@/services/cancer-tests";
 import { TestCardImage } from "@/components/tests/test-card-image";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useSearchParams, Link } from "@/lib/router-compat";
-import { Helmet } from "react-helmet-async";
 import {
   Shield,
   Activity,
@@ -36,9 +41,15 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CancerScreeningDisclaimer } from "@/components/compliance/CancerScreeningDisclaimer";
-import { CancerBiomarkerGroup } from "@/components/compare/CancerBiomarkerGroup";
+import {
+  CancerBiomarkerGroup,
+  isForCancerType,
+} from "@/components/compare/CancerBiomarkerGroup";
 import { EnhancedComparisonTable } from "@/components/compare/EnhancedComparisonTable";
 import { SaveComparisonDialog } from "@/components/compare/SaveComparisonDialog";
+import { clinicalReviewCell } from "@/lib/clinical-review";
+import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
+import { useAuth } from "@/context/AuthContext";
 import { useEnhancedComparison } from "@/hooks/useEnhancedComparison";
 import {
   CANCER_TYPES,
@@ -74,9 +85,10 @@ const PriceWithRoute = ({ test }: { test: EnhancedTestData }) => {
 
 export default function CancerComparisonPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [activeCancerType, setActiveCancerType] = useState(
-    searchParams.get("type") || "all",
-  );
+  // The address alone says which type is shown. Kept in state as well, the
+  // back button changed the address and left the page as it was.
+  const activeCancerType =
+    getCancerTypeById(searchParams.get("type") ?? "")?.id ?? "all";
   const [activeTab, setActiveTab] = useState<string>("browse");
 
   const {
@@ -88,12 +100,22 @@ export default function CancerComparisonPage() {
     saveComparison,
     transformToEnhanced,
   } = useEnhancedComparison();
+  const { user } = useAuth();
+  const { isSoldOut } = useSoldOutTests();
 
-  const { data: cancerTests = [], isLoading } = useQuery({
+  const {
+    data: cancerTests = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["cancer-comparison-tests"],
     queryFn: getCancerTests,
     select: (rows) => rows.map(transformToEnhanced),
   });
+
+  const { reviewOf } = useReviewFacts(cancerTests.map((test) => test.id));
 
   // Filter tests by cancer type
   const filteredTests = useMemo(() => {
@@ -102,16 +124,10 @@ export default function CancerComparisonPage() {
     const cancerType = getCancerTypeById(activeCancerType);
     if (!cancerType) return cancerTests;
 
-    return cancerTests.filter((test) => {
-      const searchText = `${test.testName} ${test.description}`.toLowerCase();
-      return cancerType.searchTerms.some((term) =>
-        searchText.includes(term.toLowerCase()),
-      );
-    });
+    return cancerTests.filter((test) => isForCancerType(test, cancerType));
   }, [cancerTests, activeCancerType]);
 
   const handleCancerTypeChange = (type: string) => {
-    setActiveCancerType(type);
     setSearchParams({ type });
   };
 
@@ -119,6 +135,7 @@ export default function CancerComparisonPage() {
     selectedTests.some((t) => t.id === testId);
 
   const handleBookTest = (test: EnhancedTestData) => {
+    if (isSoldOut(test.id)) return;
     if (canBookDirect(test.url, test.urlVerified)) {
       openAffiliateUrl(test.url, { placement: "comparison", testId: test.id });
     }
@@ -126,8 +143,6 @@ export default function CancerComparisonPage() {
 
   return (
     <>
-      <Helmet></Helmet>
-
       <Header />
 
       {/* Disclaimer Banner */}
@@ -136,17 +151,15 @@ export default function CancerComparisonPage() {
       <main className="min-h-screen bg-background">
         <PageBanner
           title="Compare cancer screening tests"
-          subtitle="Compare cancer screening blood tests from trusted UK providers. Find the right test for prostate, ovarian, bowel, and other cancer markers."
+          subtitle="Compare cancer screening blood tests from UK providers. Find the right test for prostate, ovarian, bowel, and other cancer markers."
         >
           <div className="flex flex-wrap gap-4 justify-center mt-6">
-            <Badge variant="outline" className="text-white border-white/30">
-              <Shield className="h-4 w-4 mr-1" />
-              UKAS accredited labs
-            </Badge>
             {filteredTests.length > 0 && (
               <Badge variant="outline" className="text-white border-white/30">
-                {[...new Set(filteredTests.map((t) => t.providerId))].length}{" "}
-                Trusted providers
+                {countLabel(
+                  new Set(filteredTests.map((t) => t.providerId)).size,
+                  "provider",
+                )}
               </Badge>
             )}
             <Link
@@ -172,6 +185,7 @@ export default function CancerComparisonPage() {
                       key={type.id}
                       variant={isActive ? "default" : "outline"}
                       size="sm"
+                      aria-pressed={isActive}
                       onClick={() => handleCancerTypeChange(type.id)}
                       className="flex items-center gap-2 whitespace-nowrap shrink-0"
                     >
@@ -221,7 +235,7 @@ export default function CancerComparisonPage() {
                             variant="secondary"
                             className="flex items-center gap-1"
                           >
-                            {test.provider}
+                            {test.provider}: {test.testName}
                             <button
                               type="button"
                               onClick={() => removeFromComparison(test.id)}
@@ -256,6 +270,9 @@ export default function CancerComparisonPage() {
                 </Card>
               )}
 
+              {/* Whether providers pay us commission, before the first Book button. */}
+              <AffiliateCommissionNote />
+
               {/* Test Grid */}
               {isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -270,6 +287,12 @@ export default function CancerComparisonPage() {
                     </Card>
                   ))}
                 </div>
+              ) : isError && cancerTests.length === 0 ? (
+                <ReadFailed
+                  message="We could not load the cancer screening tests just now."
+                  busy={isFetching}
+                  onRetry={() => void refetch()}
+                />
               ) : filteredTests.length === 0 ? (
                 <Card>
                   <CardContent className="py-12 text-center">
@@ -285,6 +308,17 @@ export default function CancerComparisonPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {filteredTests.map((test) => {
                     const selected = isTestSelected(test.id);
+                    const words = bookingWords(
+                      { is_addon: test.is_addon, provider_id: test.providerId },
+                      {
+                        providerName: test.provider,
+                        testName: test.testName,
+                        standalone: {
+                          text: "Book",
+                          name: `Book ${test.testName} on ${test.provider}'s website (opens in a new tab)`,
+                        },
+                      },
+                    );
                     return (
                       <Card
                         key={test.id}
@@ -317,16 +351,19 @@ export default function CancerComparisonPage() {
                         <CardContent>
                           <div className="flex flex-wrap gap-2 mb-4 text-xs">
                             <Badge variant="outline">
-                              {test.biomarkerCount != null
-                                ? countLabel(test.biomarkerCount, "biomarker")
-                                : "Biomarkers not stated"}
+                              {measuredLabel({
+                                count_label: test.countLabel,
+                                biomarker_count: test.biomarkerCount,
+                                biomarkers_list: test.biomarkersList,
+                              }) ?? "Biomarkers not stated"}
                             </Badge>
                             <Badge variant="outline">
                               {test.turnaround || "Turnaround not stated"}
                             </Badge>
-                            {test.gpConsultationIncluded && (
+                            {clinicalReviewCell(reviewOf(test.id))
+                              ?.included && (
                               <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300">
-                                GP included
+                                Clinical review included
                               </Badge>
                             )}
                           </div>
@@ -361,18 +398,29 @@ export default function CancerComparisonPage() {
                                 View details
                               </Link>
                             </Button>
-                            {canBookDirect(test.url, test.urlVerified) && (
-                              <Button
-                                variant="default"
-                                size="sm"
-                                aria-label={`Book ${test.testName} on ${test.provider}'s website (opens in a new tab)`}
-                                onClick={() => handleBookTest(test)}
-                              >
-                                <ExternalLink className="h-4 w-4" />
-                                <span className="sr-only sm:not-sr-only sm:ml-1">
-                                  Book
-                                </span>
-                              </Button>
+                            {isSoldOut(test.id) ? (
+                              <SoldOutNotice />
+                            ) : (
+                              canBookDirect(test.url, test.urlVerified) && (
+                                <Button
+                                  variant="default"
+                                  size="sm"
+                                  // "See this add-on at <provider>" is wider
+                                  // than the card on one line.
+                                  className={
+                                    words.isAddon
+                                      ? "h-auto min-h-9 basis-full whitespace-normal py-2"
+                                      : undefined
+                                  }
+                                  aria-label={words.name}
+                                  onClick={() => handleBookTest(test)}
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                  <span className="sr-only sm:not-sr-only sm:ml-1">
+                                    {words.text}
+                                  </span>
+                                </Button>
+                              )
                             )}
                           </div>
                         </CardContent>
@@ -391,10 +439,12 @@ export default function CancerComparisonPage() {
                     <h2 className="text-xl font-semibold">
                       Side-by-side comparison
                     </h2>
-                    <SaveComparisonDialog
-                      onSave={saveComparison}
-                      testCount={selectedTests.length}
-                    />
+                    {user && (
+                      <SaveComparisonDialog
+                        onSave={saveComparison}
+                        testCount={selectedTests.length}
+                      />
+                    )}
                   </div>
 
                   <EnhancedComparisonTable
@@ -402,6 +452,7 @@ export default function CancerComparisonPage() {
                     onRemoveTest={removeFromComparison}
                     onBookTest={handleBookTest}
                   />
+                  <AffiliateCommissionNote />
 
                   <CancerBiomarkerGroup
                     selectedTests={selectedTests}

@@ -3,13 +3,22 @@
 // page's own product record (schema.org JSON-LD).
 //
 // Nothing is guessed. What a page does not state stays null.
+import { clinicianReview } from "./clinician-review.ts";
 import {
   bloodSampleType,
   type CollectionRoutes,
   type FeeColumns,
   ownDrawFee,
 } from "./collection-routes.ts";
-import { decodeEntities, htmlToText } from "./html.ts";
+import { descriptionFromHtml } from "./description.ts";
+import {
+  decodeEntities,
+  htmlToText,
+  JSON_LD_SCRIPT,
+  scriptBodies,
+} from "./html.ts";
+import { productPicture } from "./listing-image.ts";
+import type { MeasurementType } from "./provider-markers.ts";
 import { resultTimeFromPage } from "./result-time.ts";
 import type { PublishedMarkers } from "./review-items.ts";
 
@@ -17,7 +26,6 @@ export const LML_ORIGIN = "https://www.londonmedicallaboratory.com";
 /** The shop's list of every product. The site has no sitemap. */
 export const LML_LIST_URL = `${LML_ORIGIN}/product-category/all`;
 export const LML_SECTIONS_URL = `${LML_ORIGIN}/product-category/list`;
-const DESCRIPTION_LENGTH = 4000;
 
 /** The product part of an address, lower case, or null for another page. */
 export function lmlHandle(url: string | null | undefined): string | null {
@@ -69,6 +77,8 @@ export function lmlSections(html: string): LmlSection[] {
 export interface LmlProduct {
   name: string;
   price: number | null;
+  /** Always null: the product record holds one price, and no was price. */
+  wasPrice: null;
   inStock: boolean | null;
   routes: CollectionRoutes;
   fee: FeeColumns;
@@ -76,7 +86,10 @@ export interface LmlProduct {
   turnaround: string | null;
   description: string | null;
   markers: PublishedMarkers;
-  reviewed: boolean;
+  /** "allergens" when the page itemises the allergens it tests. */
+  measures: MeasurementType;
+  /** What the page says about a clinician reviewing the results. */
+  reviewed: boolean | null;
   imageUrl: string | null;
 }
 
@@ -86,13 +99,11 @@ const isObject = (value: unknown): value is Json =>
 
 /** The page's product record. Raw line breaks inside its text are allowed. */
 function productRecord(html: string): Json | null {
-  for (const script of html.matchAll(
-    /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  )) {
+  for (const script of scriptBodies(html, JSON_LD_SCRIPT)) {
     try {
       const parsed: unknown = JSON.parse(
         // eslint-disable-next-line no-control-regex -- JSON does not allow raw line breaks
-        (script[1] ?? "").replace(/[\u0000-\u001f]+/g, " "),
+        script.replace(/[\u0000-\u001f]+/g, " "),
       );
       if (isObject(parsed) && parsed["@type"] === "Product") return parsed;
     } catch {
@@ -151,6 +162,38 @@ function lmlMarkers(html: string, text: string): PublishedMarkers {
   return { list, count, reason: "" };
 }
 
+/**
+ * The allergens an allergy panel itemises under "What allergens are tested
+ * for?": a paragraph for each group's name, then one with its allergens. The
+ * page counts more than it names ("295 allergens", 170 names), because several
+ * molecules of one source are tested. Null on every other page.
+ */
+function lmlAllergens(html: string, text: string): PublishedMarkers | null {
+  const section =
+    /<h3\b[^>]*>\s*What allergens are tested for\?\s*<\/h3>([\s\S]*?)(?=<h[1-3]\b|$)/i.exec(
+      html,
+    )?.[1];
+  if (!section) return null;
+  const list: string[] = [];
+  const seen = new Set<string>();
+  for (const group of section.matchAll(
+    /<p\b[^>]*>\s*<strong>[\s\S]*?<\/strong>\s*<\/p>\s*<p\b[^>]*>([\s\S]*?)<\/p>/gi,
+  )) {
+    // "Corn, cereal" is one name: each allergen starts with a capital.
+    for (const entry of htmlToText(group[1] ?? "").split(/,(?!\s*[a-z])\s*/)) {
+      const name = entry.trim();
+      const key = name.toLowerCase();
+      if (!name || seen.has(key)) continue;
+      seen.add(key);
+      list.push(name);
+    }
+  }
+  const stated = /\b(\d{1,4}) allergens\b/i.exec(text)?.[1];
+  return list.length > 0
+    ? { list, count: stated ? Number(stated) : null, reason: "" }
+    : null;
+}
+
 /** "Results available 30 days after receipt" beats the badge on every page. */
 function lmlTurnaround(text: string): string | null {
   const own =
@@ -164,18 +207,29 @@ function lmlTurnaround(text: string): string | null {
 
 /**
  * The sample the options take. The shop's home kit is a finger-prick kit
- * unless the page asks for saliva. A test that also needs a swab or urine is
- * left as not stated: the options alone cannot say it.
+ * unless the page asks for saliva. Two sexual health tests need "a blood sample
+ * and a self-swab" or "a blood and urine sample", and the sample says both. Any
+ * other mention of a swab or urine is left as not stated: the options alone
+ * cannot say it.
  */
+const SECOND_SAMPLE: ReadonlyArray<[RegExp, string]> = [
+  [/\bblood(?: sample)? and (?:a )?(?:self-)?swab\b/i, "a swab"],
+  [/\bblood(?: sample)? and (?:a )?urine sample\b/i, "urine"],
+];
+
 function lmlSample(
   routes: CollectionRoutes,
   description: string,
   text: string,
 ): string | null {
+  const blood = bloodSampleType(routes);
+  const second = SECOND_SAMPLE.find(([words]) => words.test(description))?.[1];
+  if (second && blood)
+    return `${blood.replace(/venous$/i, "$& blood")}, and ${second}`;
   if (/\bswab\b|\burine sample\b/i.test(description)) return null;
   if (routes.kit !== undefined && /\bsaliva sample\b/i.test(text))
     return "Saliva";
-  return bloodSampleType(routes);
+  return blood;
 }
 
 /** Reads a product page, or null when it carries no product record. */
@@ -196,6 +250,7 @@ export function readLmlProduct(html: string): LmlProduct | null {
   if (kit !== undefined) routes.kit = kit;
   if (clinic !== undefined) routes.clinic = clinic;
   if (nurse !== undefined) routes.nurse = nurse;
+  const allergens = lmlAllergens(html, text);
   const own = typeof description === "string" ? htmlToText(description) : "";
   const image =
     /<img\b[^>]*\bid="main-image"[^>]*\bsrc="(https:\/\/[^"]+)"/i.exec(
@@ -207,6 +262,7 @@ export function readLmlProduct(html: string): LmlProduct | null {
       Number.isFinite(price) && price > 0 && (currency ?? "GBP") === "GBP"
         ? price
         : null,
+    wasPrice: null,
     inStock:
       typeof availability === "string"
         ? /(?:InStock|PreOrder|BackOrder)$/i.test(availability)
@@ -215,9 +271,16 @@ export function readLmlProduct(html: string): LmlProduct | null {
     fee: ownDrawFee(routes),
     sample: lmlSample(routes, own, text),
     turnaround: lmlTurnaround(text),
-    description: own.length > 20 ? own.slice(0, DESCRIPTION_LENGTH) : null,
-    markers: lmlMarkers(html, text),
-    reviewed: /\bincludes doctors? analysis\b/i.test(text),
-    imageUrl: image ? decodeEntities(image) : null,
+    // The product record's own text. A few words are a label, not a description.
+    description:
+      own.length > 20 && typeof description === "string"
+        ? descriptionFromHtml(description)
+        : null,
+    markers: allergens ?? lmlMarkers(html, text),
+    measures: allergens ? "allergens" : "biomarkers",
+    // The page's own line, such as "Includes doctors analysis".
+    reviewed: clinicianReview(text),
+    // The product's main picture, unless its name says it is a logo.
+    imageUrl: productPicture(image ? decodeEntities(image) : null),
   };
 }

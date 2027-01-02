@@ -1,10 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { buildRouteHead } from "@/lib/seo/route-head";
-import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
-
-const ReviewScoresPolicyPage = lazy(
-  () => import("@/pages/ReviewScoresPolicyPage"),
-);
+import ReviewScoresPolicyPage from "@/pages/ReviewScoresPolicyPage";
 
 export const Route = createFileRoute("/review-scores-policy")({
   head: () =>

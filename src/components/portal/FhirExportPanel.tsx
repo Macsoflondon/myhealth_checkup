@@ -161,7 +161,7 @@ export function FhirExportPanel() {
         throw new Error(`kickoff failed (${kickoff.status})`);
       const statusUrl = kickoff.headers.get("content-location");
       if (!statusUrl) throw new Error("no Content-Location header");
-      toast.info("Export queued — polling for completion…");
+      toast.info("We are preparing your export.");
       // Poll up to 30s
       for (let i = 0; i < 30; i++) {
         await new Promise((r) => setTimeout(r, 1000));
@@ -175,6 +175,13 @@ export function FhirExportPanel() {
           const dl = await fetch(outputUrl, {
             headers: { Authorization: `Bearer ${token}` },
           });
+          // An error answer is a sentence, never the export.
+          if (!dl.ok) {
+            const body = await dl.json().catch(() => ({}));
+            throw new Error(
+              body?.message || body?.error || `status ${dl.status}`,
+            );
+          }
           const blob = await dl.blob();
           const objectUrl = URL.createObjectURL(blob);
           const a = document.createElement("a");
@@ -184,12 +191,12 @@ export function FhirExportPanel() {
           a.click();
           a.remove();
           URL.revokeObjectURL(objectUrl);
-          toast.success("Async FHIR export complete");
+          toast.success("Your export is in your downloads.");
           return;
         }
         if (s.status !== 202) {
           const body = await s.json().catch(() => ({}));
-          throw new Error(body?.error || `status ${s.status}`);
+          throw new Error(body?.message || body?.error || `status ${s.status}`);
         }
       }
       throw new Error("Timed out waiting for export");

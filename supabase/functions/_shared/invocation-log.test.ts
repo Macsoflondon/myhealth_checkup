@@ -4,6 +4,7 @@ import {
   outcome,
   safeErrorMessage,
   triggeredBy,
+  visitorRowBudget,
   withInvocationLog,
 } from "./invocation-log.ts";
 
@@ -94,7 +95,7 @@ Deno.test("rows carry no body, URL or address, and bounded error text", () => {
       durationMs: 1,
       httpStatus: 401,
     }).error_message,
-    "HTTP 401",
+    "It refused the request and gave no reason.",
   );
   const thrown = buildInvocationRow({
     functionName: "f",
@@ -241,7 +242,7 @@ Deno.test(
       );
       assertEquals(
         failed.message,
-        "HTTP 500: 2 of 764 tests are not mapped. Ask [email]",
+        "2 of 764 tests are not mapped. Ask [email]",
       );
       assertEquals(
         JSON.parse(failed.text),
@@ -252,12 +253,12 @@ Deno.test(
       // No sentence to keep: not JSON, no error field, or not text.
       assertEquals(
         (await run(cron, () => new Response("boom", { status: 502 }))).message,
-        "HTTP 502",
+        "It had a fault and gave no reason.",
       );
       assertEquals(
         (await run(cron, () => Response.json({ ok: false }, { status: 502 })))
           .message,
-        "HTTP 502",
+        "It had a fault and gave no reason.",
       );
       assertEquals(
         (
@@ -265,15 +266,108 @@ Deno.test(
             Response.json({ error: { code: 1 } }, { status: 502 }),
           )
         ).message,
-        "HTTP 502",
+        "It had a fault and gave no reason.",
       );
       // A visitor's or an admin's answer is never read.
       assertEquals(
         (await run({}, () => Response.json(answer, { status: 500 }))).message,
-        "HTTP 500",
+        "It had a fault and gave no reason.",
       );
     } finally {
       globalThis.fetch = original;
     }
   },
 );
+
+Deno.test(
+  "a refused call that only claims to be a scheduled run is not a failed run",
+  async () => {
+    Deno.env.set("SUPABASE_URL", "https://database.test");
+    Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", SERVICE);
+    const original = globalThis.fetch;
+    const rows: Array<Record<string, unknown>> = [];
+    globalThis.fetch = async (input, init) => {
+      rows.push(await new Request(input as string, init).json());
+      return new Response(null, { status: 201 });
+    };
+    const run = async (headers: Record<string, string>, status: number) => {
+      const response = await withInvocationLog("demo", () =>
+        Response.json({ error: "Unauthorized" }, { status }),
+      )(req(headers));
+      assertEquals(response.status, status);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const row = rows.at(-1);
+      return [row?.["triggered_by"], row?.["status"], row?.["http_status"]];
+    };
+    const forged = `Bearer x.${btoa(JSON.stringify({ role: "service_role" }))}.y`;
+    try {
+      const claims: Record<string, string>[] = [
+        { "user-agent": "pg_net/0.20.3" },
+        { "x-mhc-sync-secret": "wrong" },
+        { "x-cron-secret": "wrong" },
+        { authorization: forged },
+      ];
+      for (const headers of claims)
+        for (const status of [401, 403, 405])
+          assertEquals(await run(headers, status), [
+            "public",
+            "success",
+            status,
+          ]);
+      // An accepted scheduled run that fails still counts as one.
+      const pgNet = { "user-agent": "pg_net/0.20.3" };
+      assertEquals(await run(pgNet, 500), ["cron", "error", 500]);
+      assertEquals(await run(pgNet, 409), ["cron", "error", 409]);
+      // Our own key being refused is our fault, not a stranger's call.
+      assertEquals(await run({ authorization: `Bearer ${SERVICE}` }, 401), [
+        "service",
+        "error",
+        401,
+      ]);
+    } finally {
+      globalThis.fetch = original;
+    }
+  },
+);
+
+Deno.test("a function with no schedule never logs a scheduled run", () => {
+  const member = {
+    authorization: `Bearer ${jwt({ role: "authenticated" })}`,
+  };
+  const claims: Record<string, string>[] = [
+    { "user-agent": "pg_net/0.20.3" },
+    { "x-mhc-sync-secret": "anything" },
+    { "x-cron-secret": "anything" },
+    { authorization: `Bearer ${jwt({ role: "service_role" })}` },
+  ];
+  for (const audience of ["visitors", "admins"] as const) {
+    for (const headers of claims)
+      assertEquals(triggeredBy(req(headers), SERVICE, audience), "public");
+    assertEquals(
+      triggeredBy(
+        req({ authorization: `Bearer ${SERVICE}` }),
+        SERVICE,
+        audience,
+      ),
+      "service",
+    );
+    assertEquals(triggeredBy(req(), "", audience), "public");
+  }
+  // A member of the site is not an admin.
+  assertEquals(triggeredBy(req(member), SERVICE, "visitors"), "public");
+  assertEquals(triggeredBy(req(member), SERVICE, "admins"), "admin");
+});
+
+Deno.test("a flood of visitors fills one minute's budget, not the log", () => {
+  let now = 0;
+  const mayWrite = visitorRowBudget(3, () => now);
+  const wave = () => Array.from({ length: 5 }, () => mayWrite("public"));
+  assertEquals(wave(), [true, true, true, false, false]);
+  // The runs the health check judges are always written.
+  assertEquals(
+    [mayWrite("cron"), mayWrite("service"), mayWrite("admin")],
+    [true, true, true],
+  );
+  now = 60_000;
+  assertEquals(wave(), [true, true, true, false, false]);
+});

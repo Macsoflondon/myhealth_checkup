@@ -7,6 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { testAlertResult } from "@/lib/admin/alert-test.server";
 
 const list = vi.fn();
+const allowedAddresses = vi.fn();
+const create = vi.fn();
+const update = vi.fn();
+const toggle = vi.fn();
+const remove = vi.fn();
 const recent = vi.fn();
 const send = vi.fn();
 vi.mock("@tanstack/react-start", async (original) => ({
@@ -20,7 +25,14 @@ vi.mock("@/api/supabase/alertRecipients.api", async () => ({
   ...(await vi.importActual<typeof import("@/lib/admin/alert-types")>(
     "@/lib/admin/alert-types",
   )),
-  alertRecipientsApi: { list },
+  alertRecipientsApi: {
+    list,
+    allowedAddresses,
+    create,
+    update,
+    toggle,
+    remove,
+  },
 }));
 vi.mock("@/api/supabase/alertDeliveries.api", () => ({
   alertDeliveriesApi: { recent },
@@ -55,6 +67,15 @@ beforeEach(() => {
     data: [recipient([...DEFAULT_ALERT_TYPES])],
     error: null,
   });
+  allowedAddresses.mockResolvedValue({
+    data: [
+      { email: "owner@example.test", in_use: true },
+      { email: "second@example.test", in_use: false },
+    ],
+    error: null,
+  });
+  create.mockResolvedValue({ data: null, error: null });
+  update.mockResolvedValue({ data: null, error: null });
   recent.mockResolvedValue({ data: [], error: null });
 });
 afterEach(() => {
@@ -81,6 +102,55 @@ describe("AdminAlertRoutingPage", () => {
     );
   });
 
+  it("asks before it silences the only recipient, and says what that means", async () => {
+    toggle.mockResolvedValue({ data: null, error: null });
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Turn off alerts to owner@example.test",
+      }),
+    );
+    expect(toggle).not.toHaveBeenCalled();
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(
+      "No one else receives alerts, so nobody is told when something fails.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    await waitFor(() => expect(toggle).toHaveBeenCalledWith("1", false));
+  });
+
+  it("says in the edit form what saving would leave unsent", async () => {
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Edit owner@example.test" }),
+    );
+    expect(screen.queryByText(/After this, no one receives/)).toBeNull();
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: /Scheduled job failed/ }),
+    );
+    expect(screen.getByText(/After this, no one receives/)).toHaveTextContent(
+      "After this, no one receives Scheduled job failed.",
+    );
+  });
+
+  it("removes a recipient only after the question is answered", async () => {
+    remove.mockResolvedValue({ data: null, error: null });
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Remove owner@example.test" }),
+    );
+    expect(remove).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(remove).toHaveBeenCalledWith("1", "owner@example.test"),
+    );
+  });
+
+  it("names the alert types in words", async () => {
+    show();
+    expect(await screen.findByText("Scheduled job failed")).toBeTruthy();
+    expect(screen.queryByText("cron_failure")).toBeNull();
+  });
+
   it("warns about every type that reaches nobody", async () => {
     list.mockResolvedValue({
       data: [recipient(["system_down", "system_recovered"])],
@@ -103,8 +173,12 @@ describe("AdminAlertRoutingPage", () => {
     cleanup();
     list.mockResolvedValue({ data: null, error: new Error("down") });
     show();
-    await screen.findByText("The recipients could not be loaded.");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(
+      await screen.findByText(/The recipients could not be loaded\. down/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/No one receives/)).toBeNull();
+    // Not known is not none.
+    expect(screen.queryByText(/\(0\)/)).toBeNull();
   });
 
   it("shows the real outcome and reason of each alert email", async () => {
@@ -141,6 +215,119 @@ describe("AdminAlertRoutingPage", () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+// The database refuses an address that is not on its allow list (migration
+// 20270102174306), so the form offers the allowed addresses and nothing else.
+describe("AdminAlertRoutingPage: who can be a recipient", () => {
+  const openAdd = async () => {
+    show();
+    await screen.findByText("owner@example.test");
+    await userEvent.click(
+      screen.getByRole("button", { name: /Add recipient/ }),
+    );
+    return screen.getByLabelText("Email") as HTMLSelectElement;
+  };
+  const options = (select: HTMLSelectElement) =>
+    [...select.options].map((option) => option.value);
+
+  it("offers only allowed addresses that are not recipients yet", async () => {
+    const select = await openAdd();
+    expect(select.tagName).toBe("SELECT");
+    expect(options(select)).toEqual(["", "second@example.test"]);
+    expect(
+      screen.getByText(
+        "An address that is not listed here needs a database change before it can receive alerts.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("adds the chosen address", async () => {
+    const select = await openAdd();
+    await userEvent.selectOptions(select, "second@example.test");
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        email: "second@example.test",
+        label: "",
+        alert_types: [...DEFAULT_ALERT_TYPES],
+        enabled: true,
+      }),
+    );
+  });
+
+  it("does not add a recipient until an address is chosen", async () => {
+    await openAdd();
+    await userEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(
+      await screen.findByText("Choose an address from the list."),
+    ).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("says that another address needs a database change when each allowed one is in use", async () => {
+    allowedAddresses.mockResolvedValue({
+      data: [{ email: "owner@example.test", in_use: true }],
+      error: null,
+    });
+    const select = await openAdd();
+    expect(select.disabled).toBe(true);
+    expect(
+      screen.getByText(
+        "Each allowed address is a recipient already. Another address needs a database change before it can receive alerts.",
+      ),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Add" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("says so when the allowed addresses cannot be read, and adds nothing", async () => {
+    allowedAddresses.mockResolvedValue({
+      data: [],
+      error: new Error("denied"),
+    });
+    const select = await openAdd();
+    expect(select.disabled).toBe(true);
+    expect(
+      screen.getByText(
+        "The allowed addresses could not be loaded. Reload the page to try again.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("keeps a recipient's own address when it is edited, and drops a type that is no longer sent", async () => {
+    list.mockResolvedValue({
+      data: [recipient(["system_down", "price_drop"])],
+      error: null,
+    });
+    show();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Edit owner@example.test" }),
+    );
+    const select = screen.getByLabelText("Email") as HTMLSelectElement;
+    expect(options(select)).toEqual([
+      "",
+      "owner@example.test",
+      "second@example.test",
+    ]);
+    expect(select.value).toBe("owner@example.test");
+    expect(
+      screen.getByText(
+        /price_drop is no longer sent\. Saving removes it from this recipient\./,
+      ),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith("1", {
+        email: "owner@example.test",
+        label: "",
+        alert_types: ["system_down"],
+        enabled: true,
+      }),
+    );
   });
 });
 

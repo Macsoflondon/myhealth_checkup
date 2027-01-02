@@ -1,9 +1,9 @@
+import { getTestDisplayName } from "@/lib/test-display-name";
+import { serializeJsonLd } from "@/lib/seo/json-ld";
 import {
   providerPageDescription,
   providerPageTitle,
-} from "./provider-page-description";
-import { getTestDisplayName } from "@/lib/test-display-name";
-import { serializeJsonLd } from "@/lib/seo/json-ld";
+} from "@/lib/seo/provider-page-description";
 import {
   buildBreadcrumbSchema,
   buildProviderSchema,
@@ -69,6 +69,19 @@ export const withBrand = (title: string): string => {
   return `${topic} | ${BRAND}`;
 };
 
+/**
+ * The page names itself as its British English version and as the default. An
+ * alternate must be the same page in another language, and the site has one
+ * address per page. Until 31/12/2026 the root route named the homepage for
+ * every page, errors included.
+ */
+const alternateLinks = (url: string) =>
+  ["en-gb", "x-default"].map((hrefLang) => ({
+    rel: "alternate",
+    hrefLang,
+    href: url,
+  }));
+
 export const buildRouteHead = ({
   title: rawTitle,
   description,
@@ -107,7 +120,10 @@ export const buildRouteHead = ({
 
   return {
     meta,
-    links: [{ rel: "canonical", href: url }],
+    links: [
+      { rel: "canonical", href: url },
+      ...(indexable ? alternateLinks(url) : []),
+    ],
     scripts: breadcrumbScripts(title, url),
   };
 };
@@ -143,6 +159,21 @@ export const notFoundHead = () => ({
     { name: "robots", content: "noindex, follow" },
   ],
 });
+
+/**
+ * What the root head tells search engines. An address no route answers has only
+ * the root head, so it must not ask to be indexed or go without a title there.
+ * Until 30/12/2026 it answered 404 with "index, follow".
+ */
+export const rootIndexingMeta = (
+  matches: ReadonlyArray<{
+    readonly status: string;
+    readonly _notFound?: boolean;
+  }>,
+) =>
+  matches.some((match) => match._notFound || match.status === "notFound")
+    ? notFoundHead().meta
+    : [{ name: "robots", content: "index, follow" }];
 
 /**
  * Head metadata for private, non-indexable routes (auth, account dashboards).
@@ -206,6 +237,32 @@ export const buildArticleHead = ({
     ],
   };
 };
+
+/** An article's head with the FAQ data of the questions the page shows. */
+export const withFaqData = (
+  head: ReturnType<typeof buildArticleHead>,
+  faqs: readonly { readonly q: string; readonly a: string }[],
+) =>
+  faqs.length === 0
+    ? head
+    : {
+        ...head,
+        scripts: [
+          ...head.scripts,
+          {
+            type: "application/ld+json",
+            children: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "FAQPage",
+              mainEntity: faqs.map((faq) => ({
+                "@type": "Question",
+                name: faq.q,
+                acceptedAnswer: { "@type": "Answer", text: faq.a },
+              })),
+            }),
+          },
+        ],
+      };
 
 /**
  * Head metadata for test category pages: adds CollectionPage JSON-LD so search
@@ -304,6 +361,15 @@ interface TestHeadInput {
   /** The collection route that price buys, e.g. "Clinic blood draw". */
   readonly priceRoute?: string | null;
   readonly biomarkerCount?: number | null;
+  /** True on sale, false sold out, null or absent when it is not known. */
+  readonly inStock?: boolean | null;
+  /** The provider's own words for it, such as "Up to 150 biomarkers". */
+  readonly biomarkerLabel?: string | null;
+  /**
+   * An add-on cannot be bought on its own: search engines do not list its
+   * page, and its structured data holds no product and no offer.
+   */
+  readonly isAddon?: boolean;
 }
 
 /**
@@ -318,6 +384,9 @@ export const buildTestHead = ({
   priceGbp,
   priceRoute,
   biomarkerCount,
+  inStock,
+  biomarkerLabel,
+  isAddon = false,
 }: TestHeadInput) => {
   const path = `/provider/${providerId}/tests/${testId}`;
   const url = canonicalUrl(path);
@@ -336,7 +405,12 @@ export const buildTestHead = ({
     fullDescription.length < 155
       ? fullDescription
       : `${fullDescription.slice(0, 153).replace(/\s+\S*$/, "")}…`;
-  const base = buildRouteHead({ title, description, path });
+  const base = buildRouteHead({
+    title,
+    description,
+    path,
+    indexable: !isAddon,
+  });
 
   return {
     ...base,
@@ -350,6 +424,9 @@ export const buildTestHead = ({
         priceGbp,
         priceRoute,
         biomarkerCount,
+        inStock,
+        biomarkerLabel,
+        isAddon,
       }),
     ),
   };
