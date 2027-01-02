@@ -152,13 +152,17 @@ select '/provider/swept', now() - interval '20 minutes' + n * interval '5 second
 -- Nine clicks on another page inside a minute stay: a sweep starts at ten.
 insert into public.affiliate_clicks (source_page, clicked_at)
 select '/tests/thyroid', now() - interval '30 minutes' + n * interval '6 seconds' from generate_series(0, 8) n;
+-- Ten clicks over exactly 120 seconds are a sweep, and over 121 they are not.
+insert into public.affiliate_clicks (source_page, clicked_at)
+select v.page, now() - interval '40 minutes' + n * v.length / 9
+from (values ('/ten-in-120', interval '120 seconds'), ('/ten-in-121', interval '121 seconds')) v(page, length), generate_series(0, 9) n;
 -- Outside the hour.
 insert into public.affiliate_clicks (source_page, clicked_at) values ('/compare', now() - interval '61 minutes');
 do $$
 declare l jsonb := public.admin_live_metrics();
 begin
-  perform pg_temp.check_that((l ->> 'provider_clicks')::int = 10,
-    'provider clicks of the last hour leave out a page sweep and a click marked on arrival, got ' || (l ->> 'provider_clicks'));
+  perform pg_temp.check_that((l ->> 'provider_clicks')::int = 20,
+    'provider clicks of the last hour leave out a page sweep of up to 120 seconds and a click marked on arrival, got ' || (l ->> 'provider_clicks'));
   perform pg_temp.check_that((l ->> 'limited_requests')::int = 5 and (l ->> 'limited_callers')::int = 1
     and (l ->> 'function_failures')::int = 2
     and (l ->> 'function_refusals')::int = 1, 'the last hour');
@@ -264,6 +268,14 @@ select pg_temp.check_that((public.mcp_price_movements(30, 'medichecks') ->> 'mov
   and pg_temp.moves(public.mcp_price_movements(30, null, 'down')) = array['Down, then up a little 80>64 -20.00%']
   and (public.mcp_price_movements(60, null, 'up', 50) ->> 'movements_total')::int = 1
   and jsonb_array_length(public.mcp_price_movements(30, null, 'any', 0, 1) -> 'movements') = 1, 'they are filtered by provider, direction, size and number');
+-- The older log beside it keeps its own window and provider.
+insert into public.price_history (test_id, provider, old_price, new_price, changed_at) values
+  ('log-1', 'Medichecks', 10, 12, now() - interval '2 days'),
+  ('log-2', 'Randox', 10, 8, now() - interval '3 days'),
+  ('log-3', 'Medichecks', 10, 14, now() - interval '40 days');
+select pg_temp.check_that((public.mcp_price_movements(30) ->> 'price_history_total')::int = 2
+  and public.mcp_price_movements(30, 'medichecks') #>> '{price_history_log,0,test_id}' = 'log-1'
+  and (public.mcp_price_movements(30, 'medichecks') ->> 'price_history_total')::int = 1, 'the older price log is read for the same days and provider');
 do $$ begin
   perform pg_temp.as_user(false, 'aal2');
   perform public.mcp_price_movements(30);

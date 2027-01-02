@@ -1,7 +1,7 @@
 -- The tables admin_erase_person() reaches, on top of supabase-stubs.sql. Only
 -- the columns it reads, with production's types and delete rules (01/01/2027).
 -- Used by run-erase-person.sh only.
-alter table auth.users add column email text;
+alter table auth.users add column email text, add column raw_user_meta_data jsonb;
 create table auth.audit_log_entries (id uuid primary key default gen_random_uuid(), payload json, ip_address varchar not null default '');
 create table auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users (id) on delete cascade);
 create schema storage;

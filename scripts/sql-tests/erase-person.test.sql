@@ -43,6 +43,7 @@ end $$;
 insert into auth.users (id, email) values
   (:'admin', 'Boss@example.test'), (:'member', 'Kingfisher@Example.test'), (:'other', 'other@example.test');
 insert into public.user_roles values (:'admin', 'admin'), (:'member', 'user'), (:'other', 'user');
+update auth.users set raw_user_meta_data = '{"first_name": "Peregrine"}' where id = :'member';
 insert into public.security_alert_recipients (email) values ('boss@example.test');
 
 -- The same rows for the person and for somebody else, in every table.
@@ -69,7 +70,11 @@ begin
     insert into public.notification_events (user_id) values (p.id);
     insert into public.notification_channel_preferences (user_id) values (p.id);
     insert into public.user_profiles (user_id, first_name) values (p.id, p.name);
-    insert into public.audit_logs (action, table_name, new_data) values ('INSERT', 'user_profiles', jsonb_build_object('user_id', p.id, 'first_name', p.name));
+    insert into public.audit_logs (action, table_name, new_data) values ('INSERT', 'user_profiles', jsonb_build_object('user_id', p.id, 'first_name', p.name)),
+      -- Copies of a result and of a note, which other triggers of ours made.
+      ('INSERT', 'uploaded_test_results', jsonb_build_object('user_id', p.id, 'notes', p.name)),
+      ('INSERT', 'health_insights', jsonb_build_object('target_user_id', p.id, 'title', p.name));
+    insert into public.audit_logs (action, table_name, old_data) values ('UPDATE', 'user_health_data', jsonb_build_object('user_id', p.id, 'value', p.name));
     insert into auth.sessions (user_id) values (p.id);
     insert into auth.audit_log_entries (payload, ip_address) values
       (json_build_object('actor_id', p.id, 'actor_username', btrim(p.email)), '203.0.113.9'),
@@ -113,6 +118,7 @@ select check_that(
   and breaks('select public.admin_erase_person(''kingfisher@example.test'', null, ''asked by someone@else.test'')', '22023')
   and breaks('select public.admin_erase_person(''kingfisher@example.test'', null, ''asked by Kingfisher today'')', '22023')
   and breaks('select public.admin_erase_person(''kingfisher@example.test'', null, ''Mrs Hart wrote to us'')', '22023')
+  and breaks('select public.admin_erase_person(''kingfisher@example.test'', null, ''Peregrine wrote to us'')', '22023')
   and breaks(format('select public.admin_erase_person(null, %L, %L)', :'tab', 'the visit ' || :'tab'), '22023'),
   'a short reason, or one that names the person, is refused');
 reset role;
@@ -128,7 +134,7 @@ select check_that(
   (select found -> 'held' = '{"consumer_complaints": 2, "newsletter_subscribers": 1, "landing_signups": 1,
       "data_sharing_grants": 2, "funnel_events": 2, "user_events": 2, "user_sessions": 2, "ai_operation_logs": 2,
       "recommendation_history": 1, "orders": 1, "fhir_export_jobs": 1, "organisation_members": 1,
-      "notification_events": 1, "notification_channel_preferences": 1, "revenue_events": 2, "audit_logs": 1}'::jsonb
+      "notification_events": 1, "notification_channel_preferences": 1, "revenue_events": 2, "audit_logs": 4, "sign_in_log": 2}'::jsonb
       and found ->> 'account' = 'member' and found -> 'alert_recipient' = 'false' from looked),
   'looking counts every table that holds the person');
 select check_that(
@@ -150,13 +156,14 @@ from (values ('public.consumer_complaints', 2), ('public.newsletter_subscribers'
   ('public.data_sharing_grants', 1), ('public.funnel_events', 2), ('public.user_events', 2), ('public.user_sessions', 2),
   ('public.ai_operation_logs', 2), ('public.recommendation_history', 1), ('public.orders', 1), ('public.fhir_export_jobs', 1),
   ('public.organisation_members', 1), ('public.notification_events', 1), ('public.notification_channel_preferences', 1),
-  ('public.user_profiles', 1), ('public.revenue_events', 4), ('public.audit_logs', 2),
+  ('public.user_profiles', 1), ('public.revenue_events', 4), ('public.audit_logs', 8),
   ('auth.users', 2), ('auth.sessions', 1), ('auth.audit_log_entries', 2)) t (store, stay);
 select check_that((select sum(amount) = 24 and count(*) filter (where user_id is null and session_id is null) = 2 from public.revenue_events),
   'a commission keeps its amount and loses the ids');
 select check_that((select new_data is null from public.audit_logs order by new_data nulls first limit 1)
-  and (select count(*) = 1 from public.audit_logs where new_data ->> 'first_name' = 'Ann Other'),
-  'the audit trail keeps that a profile was made, without the copy');
+  and (select count(*) = 4 from public.audit_logs where new_data is null and old_data is null)
+  and (select count(*) = 4 from public.audit_logs where coalesce(new_data, old_data)::text like '%Ann Other%'),
+  'the audit trail keeps that a row was made, without its copy, whatever table it came from');
 select check_that(
   (select array_agg(storage_path order by storage_path) = array[:'member' || '/report.pdf', :'member' || '/second.pdf']
      and bool_and(storage_bucket = 'test-results' and reason = 'erasure_request') from private.record_purge_queue),
@@ -197,4 +204,45 @@ reset role;
 select check_that(exists (select 1 from auth.users where id = :'admin')
   and exists (select 1 from public.funnel_events where user_id = :'admin')
   and exists (select 1 from public.security_alert_recipients), 'the administrator can still sign in and be alerted');
+
+-- ── An account that is gone already ────────────────────────────────────────
+\set gone '00000000-0000-4000-8000-00000000eeee'
+insert into public.audit_logs (action, table_name, new_data) values ('INSERT', 'user_profiles', jsonb_build_object('user_id', :'gone', 'first_name', 'Wren'));
+-- Twice: one account's line names it as who acted, the other's as who was acted on.
+\set gonetoo '00000000-0000-4000-8000-00000000ffff'
+insert into public.orders (user_id) values (:'gone'), (:'gonetoo');
+insert into storage.objects (bucket_id, name) values ('test-results', :'gone' || '/left.pdf');
+insert into auth.audit_log_entries (payload) values
+  (json_build_object('actor_id', :'gone', 'actor_username', 'Wren@example.test')),
+  (json_build_object('actor_id', '00000000-0000-0000-0000-000000000000', 'actor_username', 'service_role',
+                     'traits', json_build_object('user_id', :'gonetoo', 'user_email', 'wren@example.test'))),
+  -- An administrator who once used the address: the line and the account stay.
+  (json_build_object('actor_id', :'admin', 'actor_username', 'wren@example.test'));
+set role authenticated;
+select check_that(
+  public.admin_erase_person('wren@example.test', null, :'why') - 'files_waiting'
+    = '{"held": {"orders": 2, "audit_logs": 1, "sign_in_log": 2}, "account": "none", "alert_recipient": false}'::jsonb,
+  'what an account that is gone left behind is found by its address in the sign-in log');
+reset role;
+select check_that(rows_naming('public.audit_logs', 'wren|00000000eeee') = 0 and rows_naming('public.orders', '00000000(eeee|ffff)') = 0
+  and rows_naming('auth.audit_log_entries', 'wren') = 1
+  and exists (select 1 from private.record_purge_queue where storage_path = :'gone' || '/left.pdf')
+  and exists (select 1 from auth.users where id = :'admin')
+  and exists (select 1 from public.funnel_events where user_id = :'admin'),
+  'it goes, its file is queued, and an administrator''s line and rows stay');
+
+-- ── All or nothing ─────────────────────────────────────────────────────────
+insert into auth.users (id, email) values (:'gone', 'heron@example.test');
+insert into public.landing_signups (first_name, email) values ('Heron', 'heron@example.test');
+insert into public.funnel_events (session_id, user_id) values ('left', :'gone');
+create table public.blocks (user_id uuid references auth.users (id));
+insert into public.blocks values (:'gone');
+set role authenticated;
+select check_that(breaks('select public.admin_erase_person(''heron@example.test'', null, ''The person asked for this in writing.'')', '23503'),
+  'a row that refuses to let the account go stops the erasure');
+reset role;
+select check_that(exists (select 1 from public.landing_signups where email = 'heron@example.test')
+  and exists (select 1 from public.funnel_events where user_id = :'gone')
+  and exists (select 1 from auth.users where id = :'gone'), 'and then nothing at all was erased');
+drop table public.blocks;
 do $$ begin raise notice 'ALL PASSED'; end $$;

@@ -118,6 +118,12 @@ export function ErasePersonPanel() {
           emails to stop, ask them to use the unsubscribe link: erasing also
           deletes the record that they opted out.
         </p>
+        <p className="text-sm text-muted-foreground">
+          Only the address you type is searched. Capital letters make no
+          difference. An address with an extra dot or a plus sign counts as a
+          different one, so ask the person which addresses they used and look up
+          each.
+        </p>
         <form onSubmit={look} className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor={`${id}-email`} className="text-xs font-medium">

@@ -133,6 +133,12 @@ fi
 grep -q "Crux Control's figures still open" "${TMP}/out" || { echo "FAIL: the checks for the real schema did not run"; exit 1; }
 echo "ok: the security records hold on the full schema ($(grep -c 'NOTICE:  ok' "${TMP}/out") checks)"
 
+# Erasing a person, with a row in every table that names an account.
+PGOPTIONS="-c client_min_messages=notice" psql -U supabase_admin -qAtX -v ON_ERROR_STOP=1 -f "${HERE}/erase-person-whole.test.sql" >"${TMP}/out" 2>&1 || true
+grep -q "ERASE ON THE WHOLE SCHEMA: ALL PASSED" "${TMP}/out" \
+  || { echo "FAIL: erasing a person on the full schema"; grep -E "FAIL|ERROR|DETAIL" "${TMP}/out"; exit 1; }
+echo "ok: a person is erased from every table on the full schema ($(grep -c 'NOTICE:  ok' "${TMP}/out") checks)"
+
 # The code guards trust src/integrations/supabase/types.ts, written by hand for a
 # change that is not live yet. Here the change is in the database. The one known
 # difference: six backup tables of 27/11/2026 that production dropped outside a

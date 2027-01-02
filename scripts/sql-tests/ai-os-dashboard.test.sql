@@ -121,6 +121,10 @@ union all
 select gen_random_uuid(), '2026-08-03 09:00Z'::timestamptz + n * (interval '120 seconds' / 9), 'medichecks', '/ten', 'card', 'medichecks.com'
 from generate_series(0, 9) n
 union all
+-- Ten over 121 seconds: too slow for one.
+select gen_random_uuid(), '2026-08-04 09:00Z'::timestamptz + n * (interval '121 seconds' / 9), 'medichecks', '/slow', 'card', 'medichecks.com'
+from generate_series(0, 9) n
+union all
 -- One click on another page in the middle of it.
 select gen_random_uuid(), '2026-08-03 09:01Z', 'medichecks', '/aside', 'card', 'medichecks.com';
 set role authenticated;
@@ -135,6 +139,7 @@ insert into spans (label, f, t, want) values
   ('a span that holds the last three clicks of the sweep', '2026-10-04 02:04:57Z', '2026-10-04 03:00Z', 0),
   ('two pages at once', '2026-08-02 08:00Z', '2026-08-02 10:00Z', 12),
   ('ten clicks in 120 seconds, and one elsewhere', '2026-08-03 08:00Z', '2026-08-03 10:00Z', 1),
+  ('ten clicks in 121 seconds', '2026-08-04 08:00Z', '2026-08-04 10:00Z', 10),
   ('nine quick clicks, under the threshold', '2026-10-07 08:59Z', '2026-10-07 09:02Z', 9),
   ('an hour with a click marked on arrival', '2026-10-06 11:30Z', '2026-10-06 12:30Z', 0),
   ('an hour with no click', '2026-10-03 00:00Z', '2026-10-03 01:00Z', 0);
