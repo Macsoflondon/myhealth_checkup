@@ -52,10 +52,11 @@ const PartnersPage = () => {
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-3xl font-bold mb-4 text-[#081129]">
-                The registers we check
+                Our partnership standards
               </h2>
               <p className="text-[#081129] font-medium text-base">
-                We record what each public register shows for a provider. Its
+                Each provider meets the standards that apply to its service. We
+                record what each public register shows for a provider, and its
                 page shows what we hold a reference for.
               </p>
             </div>
@@ -201,7 +202,9 @@ const PartnersPage = () => {
               </p>
               <div className="grid md:grid-cols-2 gap-6 mb-8">
                 <Card className="p-6">
-                  <h3 className="font-semibold mb-2">What we ask for</h3>
+                  <h3 className="font-semibold mb-2">
+                    Partnership requirements
+                  </h3>
                   <ul className="text-sm text-muted-foreground space-y-1">
                     <li>
                       • The laboratory that analyses your samples, with its UKAS

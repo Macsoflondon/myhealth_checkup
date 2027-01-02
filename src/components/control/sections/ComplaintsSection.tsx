@@ -1,4 +1,4 @@
-import { COMPLAINT_TIMES } from "../../../../supabase/functions/_shared/complaint-times";
+import { REPLY_TIME } from "../../../../supabase/functions/_shared/reply-time";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -235,7 +235,7 @@ export default function ComplaintsSection() {
                 label="No acknowledgement sent"
                 value={formatInt(list.not_acknowledged)}
                 tone={list.not_acknowledged > 0 ? "warn" : "good"}
-                hint={`Acknowledge these by hand within ${COMPLAINT_TIMES.acknowledge}`}
+                hint={`Acknowledge these by hand. We promise a reply ${REPLY_TIME}`}
               />
             </div>
 

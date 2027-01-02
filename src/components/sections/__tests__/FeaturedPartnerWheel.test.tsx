@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { readFileSync } from "node:fs";
 import {
   cleanup,
   fireEvent,
@@ -84,8 +85,17 @@ describe("the strip of kits", () => {
     const { container } = show();
     container.querySelector("style")?.remove();
     expect(container.textContent).not.toMatch(
-      /featured|partner|of the month|sponsored|high-quality|affordable|convenient|know more|live better|\d%/i,
+      /of the month|sponsored|high-quality|affordable|convenient|know more|live better|\d%/i,
     );
+    // The owner kept the section's name on 02/01/2027, and /how-we-rank says
+    // what it is: chosen by hand, not paid for, no part in any order.
+    expect(screen.getByText("Featured Partner")).toBeInTheDocument();
+    const ranking = readFileSync(
+      "src/components/compliance/HowWeRank.tsx",
+      "utf8",
+    );
+    expect(ranking).toContain("Featured Partner section");
+    expect(ranking).toContain("it does not pay for the section");
     expect(
       screen.getByRole("heading", { name: "Tests from Goodbody Clinic" }),
     ).toBeInTheDocument();

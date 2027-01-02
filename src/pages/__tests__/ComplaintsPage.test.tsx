@@ -2,6 +2,10 @@
 // is stored, "emailed" only when the email was accepted.
 import type { ReactNode } from "react";
 import {
+  DATA_REQUEST_LIMIT,
+  REPLY_TIME,
+} from "../../../supabase/functions/_shared/reply-time";
+import {
   act,
   cleanup,
   fireEvent,
@@ -139,18 +143,18 @@ describe("ComplaintsPage", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("states one set of response times, the set the emails state", () => {
+  it("states one reply time, the one the emails state, and the legal limit", () => {
     render(<ComplaintsPage />);
     const page = document.body.textContent ?? "";
-    // Each time appears once. A second block used to say 1, 5 and 20 days.
+    // The owner's commitment of 02/01/2027: every reply within 14 working
+    // days. The page used to give three times, and before that six.
     const times = [
       ...page.matchAll(/\d+ (?:business|working|calendar) days?/g),
     ].map((found) => found[0]);
-    expect(times.sort()).toEqual([
-      "10 business days",
-      "2 business days",
-      "30 calendar days",
-    ]);
-    // The emails read the same three: src/lib/ci/__tests__/complaint-times.test.ts.
+    expect([...new Set(times)]).toEqual(["14 working days"]);
+    expect(page).toContain(`Every reply from us: ${REPLY_TIME}.`);
+    // The law sets the limit for a data protection request.
+    expect(page).toContain(DATA_REQUEST_LIMIT);
+    // The emails read the same constants: src/lib/ci/__tests__/reply-time.test.tsx.
   });
 });

@@ -63,10 +63,13 @@ describe("the legal pages as a visitor reads them", () => {
       expect(text).toContain(sentence);
   });
 
-  it("the about page counts the providers we list", async () => {
-    const { providers } = await import("@/constants/providers");
-    expect(await wordsOf(() => import("@/pages/AboutUsPage"))).toContain(
-      `We list ${providers.length} UK providers, including Medichecks, Randox Health, London Medical Laboratory, and Goodbody Clinic`,
+  it("the about page no longer says what we are building towards", async () => {
+    // The owner removed the section on 02/01/2027. It counted the providers
+    // we list and spoke of a launch date, grant funding and the NHS.
+    const about = await wordsOf(() => import("@/pages/AboutUsPage"));
+    expect(about).not.toMatch(
+      /building towards|UK providers, including|launched in 2025|grant funding|NHS integration/i,
     );
+    expect(about).toContain("We are not a marketplace.");
   });
 });

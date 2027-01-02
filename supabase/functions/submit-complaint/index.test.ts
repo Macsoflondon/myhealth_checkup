@@ -9,6 +9,7 @@ import {
 } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
 import { withFakeSupabase } from "../_shared/testing/admin-scenarios.ts";
+import { DATA_REQUEST_LIMIT, REPLY_TIME } from "../_shared/reply-time.ts";
 
 const handler = await captureHandler(() => import("./index.ts"));
 
@@ -268,7 +269,7 @@ Deno.test(
     );
     assertStringIncludes(
       String(result.emails.at(-1)!.body["html"]),
-      "The person was NOT emailed an acknowledgement. Acknowledge by hand within 2 business days.",
+      "The person was NOT emailed an acknowledgement. Acknowledge by hand.",
     );
   },
 );
@@ -548,6 +549,33 @@ Deno.test(
         "203.0.113.9",
       ])
         assertEquals(result.said.includes(typed), false, typed);
+    }
+  },
+);
+
+Deno.test(
+  "both emails give our one reply time and the legal limit",
+  async () => {
+    const result = await submit(complaint);
+    assertEquals(REPLY_TIME, "within 14 working days");
+    assertEquals(
+      result.order.filter((what) => what.startsWith("email")),
+      ["email person", "email support"],
+    );
+    // What each email says, in its HTML and in its plain text where it has one.
+    const said = result.emails.flatMap((email) =>
+      [email.body["html"], email.body["text"]]
+        .filter((part): part is string => typeof part === "string")
+        .map((part) => part.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")),
+    );
+    assertEquals(said.length, 3);
+    for (const text of said) {
+      assertStringIncludes(text, REPLY_TIME);
+      assertStringIncludes(text, DATA_REQUEST_LIMIT);
+      assertEquals(
+        text.match(/\d+ (?:working|business|calendar) (?:days?|hours?)/g),
+        ["14 working days"],
+      );
     }
   },
 );

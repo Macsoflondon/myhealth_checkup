@@ -429,8 +429,10 @@ describe("the law the site names", () => {
 
 describe("what the about page says of us and the market", () => {
   const about = words(read("src/pages/AboutUsPage.tsx"));
-  it("counts providers from the list and types no market or NHS figure", () => {
-    expect(about).toContain("{providers.length} UK providers");
+  it("types no count of providers and no market or NHS figure", () => {
+    // The section that counted the providers we list went on 02/01/2027, on
+    // the owner's instruction, with its launch date and funding claims.
+    expect(about).not.toMatch(/providers\.length|building towards/);
     expect(about).not.toMatch(
       /\d[\d.,]* ?(?:million|billion|per cent|%)|\d+ weeks|\b(?:six|seven|eight|nine|ten|\d+) (?:trusted )?(?:UK )?provider/i,
     );

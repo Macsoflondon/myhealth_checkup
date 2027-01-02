@@ -18,7 +18,6 @@ import {
   sendEmail,
   SUPPORT_ADDRESS,
 } from "../_shared/email.ts";
-import { COMPLAINT_TIMES } from "../_shared/complaint-times.ts";
 import { isEmailAddress } from "../_shared/email-address.ts";
 import { withInvocationLog } from "../_shared/invocation-log.ts";
 import {
@@ -27,6 +26,7 @@ import {
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
 import { invalidJsonResponse, readJsonBody } from "../_shared/request-body.ts";
+import { DATA_REQUEST_LIMIT, REPLY_TIME } from "../_shared/reply-time.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 
 const RATE_LIMIT_MAX = 5; // max submissions per IP
@@ -267,7 +267,8 @@ Deno.serve(
                 text: [
                   "Hello,",
                   `We have your message. Your reference is ${reference}.`,
-                  `We aim to answer within ${COMPLAINT_TIMES.answer} and to give our final response within ${COMPLAINT_TIMES.final}. The same limit covers a data protection request (UK GDPR, Article 12).`,
+                  `We reply to every submission ${REPLY_TIME}.`,
+                  `If you have made a data protection request, by law we must answer it ${DATA_REQUEST_LIMIT}.`,
                   "If our reply does not settle the matter, you can take it to the Competition and Markets Authority, the Advertising Standards Authority or the Information Commission (formerly the Information Commissioner's Office).",
                   "To add anything, reply to this email and quote your reference.",
                   "Compliance Team, YOURHEALTH CHECKUP LTD (Company No. 16589056)",
@@ -275,10 +276,9 @@ Deno.serve(
                 html: `
         <p>Hello,</p>
         <p>We have your message. Your reference is <strong>${reference}</strong>.</p>
-        <p>We aim to answer within <strong>${COMPLAINT_TIMES.answer}</strong> and
-           to give our final response within
-           <strong>${COMPLAINT_TIMES.final}</strong>. The same limit covers a
-           data protection request (UK GDPR, Article 12).</p>
+        <p>We reply to every submission <strong>${REPLY_TIME}</strong>.</p>
+        <p>If you have made a data protection request, by law we must answer it
+           <strong>${DATA_REQUEST_LIMIT}</strong>.</p>
         <p>If our reply does not settle the matter, you can take it to the
            Competition and Markets Authority, the Advertising Standards
            Authority or the Information Commission (formerly the Information
@@ -336,10 +336,11 @@ Deno.serve(
         ${
           acknowledged
             ? "The person was emailed their reference."
-            : `The person was NOT emailed an acknowledgement. Acknowledge by hand within ${COMPLAINT_TIMES.acknowledge}.`
+            : "The person was NOT emailed an acknowledgement. Acknowledge by hand."
         }
-        Answer within ${COMPLAINT_TIMES.answer}. The complaint is also in Crux
-        Control, Complaints.
+        Reply ${REPLY_TIME}. By law, answer a data protection request
+        ${DATA_REQUEST_LIMIT}. The complaint is also in Crux Control,
+        Complaints.
       </p>
     `,
           };

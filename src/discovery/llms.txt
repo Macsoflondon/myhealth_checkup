@@ -54,7 +54,7 @@ How to read the data:
 - [Medical review](/about/medical-review): Who reviews our clinical content.
 - [FAQs](/faqs): Frequently asked questions.
 - [Contact](/contact): Get in touch with the YourHealth Checkup team.
-- [Feedback and complaints](/complaints): Submit feedback or a formal complaint, with published response times.
+- [Feedback and complaints](/complaints): Submit feedback or a formal complaint. We reply within 14 working days.
 
 ## Categories
 

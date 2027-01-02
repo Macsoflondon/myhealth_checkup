@@ -7,9 +7,6 @@ export const CONTACT_NOT_SENT = `We could not send your message, so please email
 export const CONTACT_LIMITED = `You have sent several messages in the last hour, so please email ${SUPPORT_INBOX} or try again later.`;
 export const CONTACT_REFUSED = `We could not accept this form, so please check each field or email ${SUPPORT_INBOX}.`;
 
-/** How soon we aim to reply: the page and the acknowledgement both say it. */
-export const CONTACT_REPLY_TIME = "2 business days";
-
 /**
  * A name as people write it, in any script: letters, combining marks, spaces,
  * straight and curly apostrophes, hyphens and full stops, with at least one

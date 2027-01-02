@@ -1,4 +1,5 @@
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
+import { DATA_REQUEST_LIMIT } from "../../../supabase/functions/_shared/reply-time";
 import { Mail, FileText } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -420,7 +421,8 @@ const PrivacyPolicy = () => {
           </div>
         </div>
         <p className="text-brand-navy mt-4">
-          Contact: support@myhealthcheckup.co.uk to exercise these rights.
+          Contact: support@myhealthcheckup.co.uk to exercise these rights. By
+          law, we must answer your request {DATA_REQUEST_LIMIT}.
         </p>
       </Card>
 

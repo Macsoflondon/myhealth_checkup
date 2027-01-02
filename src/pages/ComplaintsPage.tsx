@@ -1,4 +1,3 @@
-import { COMPLAINT_TIMES } from "../../supabase/functions/_shared/complaint-times";
 import React, { useState } from "react";
 import { Helmet } from "react-helmet-async";
 import { z } from "zod";
@@ -6,7 +5,6 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Clock,
   Shield,
   Scale,
 } from "lucide-react";
@@ -28,6 +26,8 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
 import { refusalSentence } from "@/lib/function-refusal";
+import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
+import SupportSLA from "@/components/compliance/SupportSLA";
 import { logger } from "@/lib/logger";
 import { RETENTION } from "../../supabase/functions/_shared/retention-periods";
 
@@ -151,7 +151,7 @@ const ComplaintsPage: React.FC = () => {
       <main className="flex-grow bg-white">
         <PageBanner
           title="Feedback & complaints"
-          subtitle="Tell us what we got wrong, what we got right, or raise a formal dispute. Every submission is logged, acknowledged, and answered within our published SLA."
+          subtitle={`Tell us what we got wrong, what we got right, or raise a formal dispute. Every submission is logged, and we reply ${REPLY_TIME}.`}
         />
 
         <div className="container mx-auto px-4 py-12">
@@ -183,7 +183,7 @@ const ComplaintsPage: React.FC = () => {
                       {acknowledged
                         ? "We have emailed it to you."
                         : "We could not email it to you, so please note it down."}{" "}
-                      We reply within the times shown on this page.
+                      We reply {REPLY_TIME}.
                     </p>
                     <Button variant="outline" onClick={() => setStatus("idle")}>
                       Send another message
@@ -374,37 +374,9 @@ const ComplaintsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            {/* ============ SLA sidebar ============ */}
+            {/* ============ Sidebar ============ */}
             <div className="space-y-4">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Clock className="w-4 h-4 text-primary" />
-                    Our response SLA
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm space-y-3">
-                  <div>
-                    <p className="font-semibold">Acknowledgement</p>
-                    <p className="text-muted-foreground">
-                      Within <strong>{COMPLAINT_TIMES.acknowledge}</strong>.
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-semibold">Answer</p>
-                    <p className="text-muted-foreground">
-                      Within <strong>{COMPLAINT_TIMES.answer}</strong>.
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-semibold">Final response</p>
-                    <p className="text-muted-foreground">
-                      Within <strong>{COMPLAINT_TIMES.final}</strong>. This also
-                      covers a data protection request (UK GDPR Art. 12).
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              <SupportSLA />
 
               <Card>
                 <CardHeader className="pb-3">

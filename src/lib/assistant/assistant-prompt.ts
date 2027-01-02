@@ -8,13 +8,17 @@ import {
   CLAUDE_SONNET,
   type ClaudeModel,
 } from "../../../supabase/functions/_shared/claude";
+import {
+  DATA_REQUEST_LIMIT,
+  REPLY_TIME,
+} from "../../../supabase/functions/_shared/reply-time";
 import { joinWords } from "../../../supabase/functions/_shared/health-text";
 
 /** Site assistant prompt and model, kept in one place. */
 // A stored version is never overwritten, so a provider that starts to pay
 // commission, which changes the text below, changes the version too.
 export const ASSISTANT_PROMPT_VERSION = [
-  "2027-01-02-2",
+  "2027-01-02-3",
   ...commissionProviderIds(),
 ].join("+");
 export const ASSISTANT_MODEL: ClaudeModel = CLAUDE_SONNET;
@@ -30,7 +34,8 @@ About the site:
 - Each list has a stated order. Category pages open with tests from the best-seller lists that ${joinWords(BEST_SELLER_PROVIDERS.map(({ name }) => name))} publish, then the lowest test price. Price comparisons put the lowest price first. /how-we-rank explains every order. Commission never changes the order or the filters, and nobody can pay for a higher place in a list.
 - ${COMMISSION.summary}
 - Turnaround times are typical, never guaranteed.
-- Useful pages: /compare (search and compare tests), /biomarker-database (biomarker library), /find-test (help with choosing a test), /how-we-rank, /faqs, /privacy-policy.
+- Useful pages: /compare (search and compare tests), /biomarker-database (biomarker library), /find-test (help with choosing a test), /how-we-rank, /faqs, /privacy-policy, /contact (reach the team), /complaints (feedback and complaints).
+- The team replies to every message and complaint ${REPLY_TIME}. By law, a request about personal data is answered ${DATA_REQUEST_LIMIT}. Never give any other reply time.
 
 Using search_tests:
 - Search before you name a test, state a price or say what a test measures. Before your first search, say one short sentence so that the visitor knows what you are looking for.

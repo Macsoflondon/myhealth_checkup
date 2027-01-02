@@ -30,8 +30,11 @@ const PROVIDER_HREF = "/provider/goodbody-clinic";
 /**
  * A turning strip of one provider's test kits (Goodbody Clinic).
  *
- * The site is independent, so the strip says what it is and nothing more: no
- * "featured", "partner" or "of the month" label, and no provider slogan.
+ * Its label is "Featured Partner": the owner's wording, which he kept on
+ * 02/01/2027. /how-we-rank says what the section is: we choose the provider by
+ * hand, it does not pay for the section, and the section plays no part in the
+ * order of any list. The strip has no "of the month" label and no provider
+ * slogan.
  *
  * ORDER: A to Z by the kit's name, in code (`inOrder`), whatever order the
  * kits arrive in. It follows no price, commission or popularity. A kit whose
@@ -667,7 +670,7 @@ export default function FeaturedPartnerWheel({
         }}
       >
         <EyebrowBadge
-          label="From the listings"
+          label="Featured Partner"
           size="md"
           tone="onLight"
           className="[&>span[aria-hidden=true]]:block"

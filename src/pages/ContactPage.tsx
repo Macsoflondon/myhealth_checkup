@@ -22,7 +22,6 @@ import { useServerFn } from "@tanstack/react-start";
 import { submitContactMessage } from "@/lib/contact/contact.functions";
 import {
   CONTACT_NOT_SENT,
-  CONTACT_REPLY_TIME,
   contactFormSchema,
   type ContactFormData,
 } from "@/lib/contact/contact.shared";
@@ -34,6 +33,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { isUuid } from "@/lib/is-uuid";
 import { getProviderContact } from "@/constants/providerContacts";
+import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -113,7 +113,7 @@ const ContactPage = () => {
       });
       toast({
         title: "Message sent",
-        description: `Your reference is ${result.reference}. ${result.acknowledged ? "We have emailed it to you. " : ""}We aim to reply within two business days.`,
+        description: `Your reference is ${result.reference}. ${result.acknowledged ? "We have emailed it to you. " : ""}We reply ${REPLY_TIME}.`,
       });
       form.reset();
     } catch (error) {
@@ -415,7 +415,7 @@ const ContactPage = () => {
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground mt-4">
-                    We aim to reply within {CONTACT_REPLY_TIME}.
+                    Response time: {REPLY_TIME}
                   </p>
                 </CardContent>
               </Card>
@@ -442,7 +442,7 @@ const ContactPage = () => {
             </div>
 
             <div className="mt-6">
-              <SupportSLA variant="default" />
+              <SupportSLA />
             </div>
 
             {/* Row 3: Emergency */}

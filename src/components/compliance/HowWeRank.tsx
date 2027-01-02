@@ -3,7 +3,6 @@ import { Link } from "@/lib/router-compat";
 import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { providers } from "@/constants/providers";
 import { MAX_RATING_AGE_DAYS } from "@/services/provider-ratings-service";
-import { COMPLAINT_TIMES } from "../../../supabase/functions/_shared/complaint-times";
 import {
   BEST_SELLER_PROVIDERS,
   BEST_SELLERS_PER_PROVIDER,
@@ -18,6 +17,7 @@ import {
   SEARCH_SORTS,
   TABLE_SORTS,
 } from "@/lib/listing-order";
+import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 import {
   ListOrdered,
   RefreshCw,
@@ -533,15 +533,14 @@ const HowWeRank = () => {
             >
               support@myhealthcheckup.co.uk
             </a>{" "}
-            or use our{" "}
+            or raise it through our{" "}
             <Link
               to="/complaints"
               className="font-semibold text-[#0e7490] underline underline-offset-2"
             >
               feedback and complaints process
             </Link>
-            . We acknowledge within {COMPLAINT_TIMES.acknowledge} and answer
-            within {COMPLAINT_TIMES.answer}.
+            . We will investigate and reply {REPLY_TIME}.
           </p>
         </section>
       </div>
