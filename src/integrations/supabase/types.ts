@@ -5331,38 +5331,41 @@ export type Database = {
       provider_ratings: {
         Row: {
           checked_at: string | null
+          is_provider_stated: boolean
           last_attempt_at: string | null
           last_error: string | null
           last_status: string | null
           provider_id: string
           rating: number | null
           review_count: number | null
-          source: string
+          source: string | null
           source_url: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           checked_at?: string | null
+          is_provider_stated?: boolean
           last_attempt_at?: string | null
           last_error?: string | null
           last_status?: string | null
           provider_id: string
           rating?: number | null
           review_count?: number | null
-          source?: string
+          source?: string | null
           source_url?: string | null
           updated_at?: string
         }
         Update: {
           checked_at?: string | null
+          is_provider_stated?: boolean
           last_attempt_at?: string | null
           last_error?: string | null
           last_status?: string | null
           provider_id?: string
           rating?: number | null
           review_count?: number | null
-          source?: string
+          source?: string | null
           source_url?: string | null
           updated_at?: string
         }
