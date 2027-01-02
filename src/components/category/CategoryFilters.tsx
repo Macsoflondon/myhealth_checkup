@@ -1,3 +1,5 @@
+import { CATEGORY_SORTS } from "@/lib/listing-order";
+
 interface CategoryFiltersProps {
   sort: string;
   onSortChange: (sort: string) => void;
@@ -24,11 +26,11 @@ export function CategoryFilters({
           onChange={(e) => onSortChange(e.target.value)}
           className="min-h-11 max-w-full rounded-lg px-3 py-2 text-base sm:text-sm font-semibold cursor-pointer outline-hidden border-2 border-brand-turquoise bg-background text-brand-turquoise-text"
         >
-          <option value="popular">Most popular</option>
-          <option value="price-asc">Price: Low → High</option>
-          <option value="price-desc">Price: High → Low</option>
-          <option value="biomarkers">Most biomarkers</option>
-          <option value="turnaround">Fastest results</option>
+          {CATEGORY_SORTS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
       </div>
     </div>

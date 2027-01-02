@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Link } from "@/lib/router-compat";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
+import { DEFAULT_CATEGORY_SORT } from "@/lib/listing-order";
 import type { RouteOffer } from "@/lib/collection-routes";
 import { categoryLabel } from "@/lib/category-label";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
@@ -142,7 +143,7 @@ export function CategoryPageLayout({
   subsectionNav,
 }: CategoryPageLayoutProps) {
   const { isSoldOut } = useSoldOutTests();
-  const [sort, setSort] = useState("popular");
+  const [sort, setSort] = useState<string>(DEFAULT_CATEGORY_SORT);
   const gridId = useId();
   const { shown, showMore } = useShownTests(`${canonicalUrl} ${headline}`);
   // First-screen details arrive with the page (same key as the route's

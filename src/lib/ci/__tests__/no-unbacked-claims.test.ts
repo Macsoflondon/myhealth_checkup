@@ -164,6 +164,40 @@ describe("claims no record backs", () => {
     expect(RANKED_PROVIDER.test(text)).toBe(ranked);
   });
 
+  it("says nothing about order, popularity or reviews that the site does not do", () => {
+    // Until 02/01/2027: "Nearest clinic" and "Accreditation strength" sorts
+    // that never existed, "sponsored placements are labelled" with no
+    // sponsored place anywhere, "most-booked tests" and "popular searches"
+    // that nothing counts, a partner "of the month" that never changed,
+    // prices "refreshed daily", and provider pages titled "reviews and tests".
+    const claim =
+      /nearest clinic|accreditation strength|sponsored placements?|most[- ]booked|popular (?:searches|destinations)\b|of the month|refreshed (?:daily|regularly)|reviews and tests|reviewed and compared|reviews and endorsements|value="relevance"|(?:loading )?live prices (?:are|")|\b(?:top|best|highly)[- ]rated\b/i;
+    const files = [
+      // "home.popularSearches" in the locale files is not shown anywhere.
+      ...lines.filter(({ file }) => !file.startsWith("src/locales/")),
+      // The guide for AI readers is src/discovery/llms.txt, read above.
+      ...["public/manifest.json"].flatMap((file) =>
+        readFileSync(join(ROOT, file), "utf8")
+          .split("\n")
+          .map((text, index) => ({ file, line: index + 1, text })),
+      ),
+    ];
+    const found = files
+      .filter(({ text }) => claim.test(text))
+      .filter(({ text }) => !/^\s*(?:\/\/|\*|\/\*)/.test(text))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
+  it("dates no page with today's date", () => {
+    // The terms said "Last updated" and then the day of the visit.
+    const found = lines
+      .filter(({ file }) => /^src\/(pages|components)\//.test(file))
+      .filter(({ text }) => /new Date\(\)\.toLocaleDateString/.test(text))
+      .map(({ file, line }) => `${file}:${line}`);
+    expect(found).toEqual([]);
+  });
+
   it("does not call prices real-time or live", () => {
     // Prices are read from each provider every six hours. Two FAQ answers
     // and the web manifest said "real-time" until 30/12/2026.

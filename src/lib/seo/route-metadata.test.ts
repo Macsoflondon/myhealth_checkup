@@ -8,6 +8,7 @@ import {
   canonicalUrl,
   notFoundHead,
 } from "@/lib/seo/route-head";
+import { providers } from "@/constants/providers";
 import { validateJsonLd } from "@/lib/seo/structured-data";
 
 const SITE = "https://myhealthcheckup.co.uk";
@@ -96,6 +97,36 @@ describe("provider page metadata", () => {
     expect(
       validateJsonLd(node, { expectedUrl: `${SITE}/provider/medichecks` }),
     ).toEqual([]);
+  });
+});
+
+describe("provider pages claim no reviews or ratings", () => {
+  // Titles said "{Provider} reviews and tests" until 02/01/2027. The site
+  // holds no reviews, and five providers state no score.
+  const CLAIM = /\breviews?\b|\breviewed\b|\brat(?:ed|ings?)\b|\bstars?\b/i;
+
+  it.each(providers.map(({ id, name }) => [id, name]))(
+    "%s: title, description, social tags and structured data",
+    (providerId, providerName) => {
+      const head = buildProviderHead({ providerId, providerName });
+      expect(titleOf(head)).toBe(
+        `${providerName} tests and prices | YourHealth Checkup`,
+      );
+      assertCoreTags(head, `${SITE}/provider/${providerId}`);
+      for (const entry of head.meta) {
+        expect(JSON.stringify(entry)).not.toMatch(CLAIM);
+        expect(JSON.stringify(entry)).not.toMatch(/trustpilot|feefo|google/i);
+      }
+      for (const { children } of head.scripts)
+        expect(children).not.toMatch(
+          /review|rating|trustpilot|feefo|"bestRating"/i,
+        );
+    },
+  );
+
+  it("the page adds no title or tag of its own beside the route's", () => {
+    const page = readFileSync("src/pages/ProviderProfilePage.tsx", "utf8");
+    expect(page).not.toMatch(/Helmet|<title|<meta|ld\+json/);
   });
 });
 

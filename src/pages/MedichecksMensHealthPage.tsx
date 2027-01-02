@@ -4,6 +4,7 @@ import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { priceHeadline } from "@/lib/collection-routes";
+import { DEFAULT_MEDICHECKS_SORT } from "@/lib/listing-order";
 import { priceRows } from "@/lib/viewPricing";
 import { UniversalTestCard } from "@/components/cards/UniversalTestCard";
 import { PROVIDER_CARD_COLUMNS } from "@/services/provider-grid-tests";
@@ -25,7 +26,9 @@ const shownPrice = (test: Parameters<typeof priceHeadline>[0]): number =>
   priceHeadline(test).amount ?? Infinity;
 
 const MedichecksMensHealthPage = () => {
-  const [sortBy, setSortBy] = useState<MedichecksSortOption>("most-biomarkers");
+  const [sortBy, setSortBy] = useState<MedichecksSortOption>(
+    DEFAULT_MEDICHECKS_SORT,
+  );
   const [currentPage, setCurrentPage] = useState(1);
 
   const {

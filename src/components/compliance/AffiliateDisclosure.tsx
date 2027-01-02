@@ -6,6 +6,7 @@ const AffiliateDisclosure = () => {
     <div className="max-w-4xl mx-auto p-6 space-y-8">
       <div className="text-center mb-12">
         <p className="text-brand-navy mt-4">Effective Date: 01/08/2025</p>
+        <p className="text-sm text-brand-navy">Text updated 02/01/2027</p>
       </div>
 
       <div className="bg-blue-50 p-4 rounded-lg mb-6">
@@ -55,7 +56,8 @@ const AffiliateDisclosure = () => {
           <div className="flex items-start gap-3">
             <CheckCircle className="h-5 w-5 text-green-600 mt-1" />
             <p className="text-brand-navy">
-              For transparency, any affiliate links are clearly marked.
+              Pages that list tests with booking links carry a note that we may
+              earn a commission.
             </p>
           </div>
         </div>

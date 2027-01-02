@@ -21,8 +21,13 @@ const NEAR = 200;
  */
 const NOT_A_COMPLAINT_TIME = /^(?:24 months|24 hours(?= a day))/;
 
-/** The plan for an accessibility request, typed beside the complaint times. */
+/**
+ * The plan for an accessibility request, typed beside the complaint times, and
+ * how often we read prices, which the legal page says in the paragraph that
+ * links to the complaints page.
+ */
 const OTHER_TIMES = new Set([
+  "src/pages/LegalPage.tsx: 6 hours",
   "src/components/compliance/SupportSLA.tsx: 1 business day",
   "src/components/compliance/SupportSLA.tsx: 2 business days",
   "src/components/compliance/SupportSLA.tsx: 15 business days",

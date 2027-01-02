@@ -4,6 +4,9 @@ import Footer from "@/components/layout/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PageBanner from "@/components/sections/PageBanner";
 
+/** The day the wording last changed. Until 02/01/2027 this showed today's date. */
+const TEXT_UPDATED = "2 January 2027";
+
 const TermsConditionsPage = () => {
   return (
     <div className="min-h-screen flex flex-col">
@@ -20,8 +23,7 @@ const TermsConditionsPage = () => {
         <div className="container mx-auto px-4 py-12">
           <div className="max-w-4xl mx-auto">
             <p className="text-sm text-muted-foreground text-center mb-8">
-              {/* The day the words last changed. It once printed today's date. */}
-              Last updated: 1 January 2027
+              Last updated: {TEXT_UPDATED}
             </p>
 
             <Card className="mb-8">

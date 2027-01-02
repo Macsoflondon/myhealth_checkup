@@ -58,7 +58,7 @@ const legalPages = [
     title: "How we rank",
     path: "/how-we-rank",
     icon: Award,
-    description: "Our methodology for ranking and comparing providers.",
+    description: "How we order tests and what our prices include.",
   },
   {
     title: "Accessibility statement",
@@ -127,15 +127,15 @@ const LegalPage = () => {
             <p className="text-sm sm:text-base leading-relaxed text-white/85">
               YourHealth Checkup operates in full compliance with the UK
               Competition and Markets Authority (CMA) and the Digital Markets,
-              Competition and Consumers Act 2024. Prices include mandatory fees
-              where known, sponsored placements are clearly labelled, ranking
-              criteria are disclosed, and listings are refreshed regularly for
-              accuracy. Read our{" "}
+              Competition and Consumers Act 2024. Each price includes the
+              mandatory fees we know of, or says what it leaves out. No list has
+              a sponsored place, we explain how each list is ordered, and we
+              read provider prices about every 6 hours. Read our{" "}
               <Link
                 to="/how-we-rank"
                 className="underline hover:text-brand-turquoise transition-colors"
               >
-                ranking methodology
+                page on how we order tests
               </Link>{" "}
               and{" "}
               <Link

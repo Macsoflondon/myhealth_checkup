@@ -14,6 +14,11 @@ import {
   routeSummary,
 } from "@/lib/collection-routes";
 import {
+  DEFAULT_TABLE_SORT,
+  TABLE_SORTS,
+  type TableSort,
+} from "@/lib/listing-order";
+import {
   describeBiomarkers,
   parseCollection,
   turnaroundInDays,
@@ -56,18 +61,12 @@ interface ProviderComparisonTableProps {
   tests: CompareTestData[];
 }
 
-type SortKey = "cost" | "biomarkers" | "speed" | "sample";
-
-const SORT_OPTIONS: ReadonlyArray<{
-  key: SortKey;
-  label: string;
-  phrase: string;
-}> = [
-  { key: "cost", label: "Lowest price", phrase: "lowest price" },
-  { key: "biomarkers", label: "Biomarkers", phrase: "biomarker count" },
-  { key: "speed", label: "Fastest results", phrase: "fastest results" },
-  { key: "sample", label: "Sample method", phrase: "sample method" },
-];
+const SORT_PHRASES: Record<TableSort, string> = {
+  cost: "lowest price",
+  biomarkers: "biomarker count",
+  speed: "fastest results",
+  sample: "sample method",
+};
 
 const Dash = () => (
   <span className="text-[#64748b]">
@@ -116,7 +115,7 @@ const missingLast = (
 };
 
 const compareBy = (
-  key: SortKey,
+  key: TableSort,
   a: CompareTestData,
   b: CompareTestData,
 ): number => {
@@ -321,7 +320,7 @@ const ProviderCell = ({ test }: { test: CompareTestData }) => {
 export const ProviderComparisonTable = ({
   tests,
 }: ProviderComparisonTableProps) => {
-  const [sortKey, setSortKey] = useState<SortKey>("cost");
+  const [sortKey, setSortKey] = useState<TableSort>(DEFAULT_TABLE_SORT);
   const { isSoldOut } = useSoldOutTests();
 
   const { reviewOf } = useReviewFacts(tests.map((test) => test.id));
@@ -339,9 +338,6 @@ export const ProviderComparisonTable = ({
     [tests, sortKey, isSoldOut],
   );
 
-  const activePhrase =
-    SORT_OPTIONS.find((o) => o.key === sortKey)?.phrase ?? "lowest price";
-
   const cell = (test: CompareTestData, content: ReactNode, extra?: string) => (
     <td className={cn(BODY_CELL, extra)}>
       {test.available === false ? <Dash /> : content}
@@ -352,23 +348,23 @@ export const ProviderComparisonTable = ({
     <div className="w-full">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <p aria-live="polite" className="font-lato text-base text-[#475569]">
-          Sorted by {activePhrase}. No provider can pay for placement on
-          YourHealth Checkup.
+          Sorted by {SORT_PHRASES[sortKey]}. No provider can pay for a higher
+          place in this list.
         </p>
         <div
           role="group"
           aria-label="Sort tests"
           className="flex flex-wrap gap-2"
         >
-          {SORT_OPTIONS.map((option) => (
+          {TABLE_SORTS.map((option) => (
             <button
-              key={option.key}
+              key={option.value}
               type="button"
-              aria-pressed={sortKey === option.key}
-              onClick={() => setSortKey(option.key)}
+              aria-pressed={sortKey === option.value}
+              onClick={() => setSortKey(option.value)}
               className={cn(
                 "h-11 rounded-full border-2 border-brand-turquoise px-5 font-heading text-sm font-semibold text-brand-navy transition-colors",
-                sortKey === option.key ? "bg-brand-turquoise" : "bg-white",
+                sortKey === option.value ? "bg-brand-turquoise" : "bg-white",
               )}
             >
               {option.label}

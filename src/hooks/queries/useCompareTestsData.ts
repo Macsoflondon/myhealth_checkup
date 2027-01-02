@@ -14,6 +14,8 @@ import {
   priceHeadline,
   type CollectionRouteKey,
 } from "@/lib/collection-routes";
+import { clinicalReviewFact } from "@/lib/clinical-review";
+import { COMPARE_SORT } from "@/lib/listing-order";
 import { describeSampleType } from "@/lib/sampleType";
 import { inMatchOrder } from "@/lib/search-match";
 import { soldOutLast } from "@/lib/stock";
@@ -32,6 +34,7 @@ export interface CompareFilters {
   selectedCategory: string;
   sampleMethod: string;
   fastingRequired: string;
+  gpReview: boolean;
   sortBy: string;
 }
 
@@ -42,7 +45,8 @@ export const defaultFilters: CompareFilters = {
   selectedCategory: "",
   sampleMethod: "all",
   fastingRequired: "any",
-  sortBy: "relevance",
+  gpReview: false,
+  sortBy: COMPARE_SORT,
 };
 
 /** The price each card shows, so filters and order agree with what you see. */
@@ -53,7 +57,7 @@ const sells = (test: CompareTestData, route: CollectionRouteKey): boolean =>
   test.collection_routes?.some((offer) => offer.route === route) ?? false;
 
 // Filter application logic
-function applyLocalFilters(
+export function applyLocalFilters(
   tests: CompareTestData[],
   filters: CompareFilters,
 ): CompareTestData[] {
@@ -96,6 +100,18 @@ function applyLocalFilters(
     });
   }
 
+  // A review comes with a test when that test's own listing says so. It is
+  // not a property of the provider: most of a provider's tests have none.
+  if (filters.gpReview) {
+    filtered = filtered.filter(
+      (test) =>
+        clinicalReviewFact({
+          clinical_review_type: test.clinicalReviewType,
+          clinical_review_fee: test.clinicalReviewFee,
+        })?.included === true,
+    );
+  }
+
   return filtered;
 }
 
@@ -107,8 +123,6 @@ function sortTests(
   const sorted = [...tests];
 
   switch (sortBy) {
-    case "price-asc":
-      return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
     case "price-desc":
       return sorted.sort((a, b) => shownPrice(b) - shownPrice(a));
     case "turnaround":
@@ -116,8 +130,8 @@ function sortTests(
         (a, b) => (a.turnaroundDays ?? 999) - (b.turnaroundDays ?? 999),
       );
     default:
-      // "relevance": a search answers best match first. A list nobody searched
-      // has no match to order by, so it goes by price.
+      // COMPARE_SORT, the page's one order: the lowest price first. A search
+      // answers best match first (search-match.ts) and keeps that order.
       return sorted.some((test) => test.searchMatch)
         ? sorted
         : sorted.sort((a, b) => shownPrice(a) - shownPrice(b));
@@ -164,7 +178,7 @@ export function useCompareTestsData(filters: CompareFilters) {
     const ordered = soldOutLast(sortTests(filtered, filters.sortBy), (test) =>
       isSoldOut(test.id),
     );
-    return filters.sortBy === "relevance"
+    return filters.sortBy === COMPARE_SORT
       ? inMatchOrder(ordered, (test) => test.searchMatch)
       : ordered;
   }, [testsQuery.data, filters, isSoldOut]);

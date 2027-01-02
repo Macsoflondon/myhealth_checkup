@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { ReadFailed } from "@/components/common/ReadFailed";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
-import { Search, TrendingUp, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,13 @@ import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { soldOutLast } from "@/lib/stock";
 import { fromSearchRow } from "@/lib/universalTestAdapter";
 import { priceHeadline } from "@/lib/collection-routes";
+import {
+  DEFAULT_SEARCH_SORT,
+  SEARCH_SORTS,
+  type SearchSort,
+} from "@/lib/listing-order";
 
-const POPULAR_SEARCHES = [
+const EXAMPLE_SEARCHES = [
   "Thyroid function",
   "Vitamin D",
   "Full blood count",
@@ -30,14 +35,12 @@ const POPULAR_SEARCHES = [
   "Liver function",
 ];
 
-type SortKey = "relevance" | "price-low" | "price-high";
-
 const IntelligentSearch = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQ = searchParams.get("q") ?? "";
   const [searchTerm, setSearchTerm] = useState(initialQ);
   const [activeQuery, setActiveQuery] = useState(initialQ);
-  const [sortBy, setSortBy] = useState<SortKey>("relevance");
+  const [sortBy, setSortBy] = useState<SearchSort>(DEFAULT_SEARCH_SORT);
   const activeTestCount = useActiveTestCount();
   // Rounded down to the ten, or null while the live count is not known.
   const roundedTestCount = useMemo(
@@ -159,13 +162,13 @@ const IntelligentSearch = () => {
       {!hasQuery && (
         <div className="mb-8 border-2 border-[hsl(var(--navy))] rounded-lg p-4">
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp className="h-5 w-5 text-health-600" />
+            <Search className="h-5 w-5 text-health-600" />
             <h2 className="text-lg font-semibold text-[#081129]">
-              Popular searches
+              Example searches
             </h2>
           </div>
           <div className="flex flex-wrap gap-2">
-            {POPULAR_SEARCHES.map((s) => (
+            {EXAMPLE_SEARCHES.map((s) => (
               <button
                 key={s}
                 type="button"
@@ -202,13 +205,16 @@ const IntelligentSearch = () => {
             <div className="flex items-center gap-2">
               <span className="text-sm text-brand-navy">Sort by:</span>
               <select
+                aria-label="Sort results"
                 className="border rounded px-3 py-1 text-sm"
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                onChange={(e) => setSortBy(e.target.value as SearchSort)}
               >
-                <option value="relevance">Best match</option>
-                <option value="price-low">Price: low to high</option>
-                <option value="price-high">Price: high to low</option>
+                {SEARCH_SORTS.map(({ value, label }) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -243,10 +249,10 @@ const IntelligentSearch = () => {
             No matches found
           </h3>
           <p className="text-navy mb-4">
-            Try a related term or one of these popular searches:
+            Try a related term or one of these searches:
           </p>
           <div className="flex flex-wrap gap-2 justify-center">
-            {POPULAR_SEARCHES.slice(0, 4).map((s) => (
+            {EXAMPLE_SEARCHES.slice(0, 4).map((s) => (
               <Button
                 key={s}
                 size="sm"

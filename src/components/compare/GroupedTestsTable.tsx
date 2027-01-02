@@ -40,6 +40,12 @@ import { SOLD_OUT_LABEL } from "@/lib/stock";
 import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 import { ProviderTestRow } from "@/hooks/queries/useProvidersByTestType";
 import { getProviderLogo, getProviderName } from "@/constants/providers";
+import {
+  DEFAULT_GROUPED_SORT,
+  GROUPED_SORTS,
+  labelOf,
+  type GroupedSort,
+} from "@/lib/listing-order";
 import { priceHeadline, wholePrice } from "@/lib/collection-routes";
 import { clinicalReviewCell } from "@/lib/clinical-review";
 import { useReviewFacts } from "@/hooks/queries/useReviewFacts";
@@ -52,7 +58,6 @@ interface GroupedTestsTableProps {
   favoriteIds?: string[];
 }
 
-type SortField = "name" | "lowestPrice" | "providers" | "biomarkers";
 type SortDirection = "asc" | "desc";
 
 interface TestGroup {
@@ -107,7 +112,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
   onFavorite,
   favoriteIds = [],
 }) => {
-  const [sortField, setSortField] = useState<SortField>("providers");
+  const [sortField, setSortField] = useState<GroupedSort>(DEFAULT_GROUPED_SORT);
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const { isSoldOut } = useSoldOutTests();
@@ -205,7 +210,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
     return groupArray;
   }, [tests, sortField, sortDirection, isSoldOut]);
 
-  const toggleSort = (field: SortField) => {
+  const toggleSort = (field: GroupedSort) => {
     if (sortField === field) {
       setSortDirection((prev) => (prev === "asc" ? "desc" : "asc"));
     } else {
@@ -234,14 +239,14 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
     setExpandedGroups(new Set());
   };
 
-  const ariaSort = (field: SortField) =>
+  const ariaSort = (field: GroupedSort) =>
     sortField !== field
       ? "none"
       : sortDirection === "asc"
         ? "ascending"
         : "descending";
 
-  const SortIcon = ({ field }: { field: SortField }) => {
+  const SortIcon = ({ field }: { field: GroupedSort }) => {
     if (sortField !== field)
       return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
     return (
@@ -302,7 +307,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     onClick={() => toggleSort("name")}
                     className="flex items-center font-semibold min-h-11 cursor-pointer"
                   >
-                    Test Type
+                    {labelOf(GROUPED_SORTS, "name")}
                     <SortIcon field="name" />
                   </button>
                 </TableHead>
@@ -313,7 +318,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     className="flex items-center min-h-11 cursor-pointer"
                   >
                     <Users className="h-4 w-4 mr-1" />
-                    Providers
+                    {labelOf(GROUPED_SORTS, "providers")}
                     <SortIcon field="providers" />
                   </button>
                 </TableHead>
@@ -323,7 +328,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     onClick={() => toggleSort("lowestPrice")}
                     className="flex items-center min-h-11 cursor-pointer"
                   >
-                    Price Range
+                    {labelOf(GROUPED_SORTS, "lowestPrice")}
                     <SortIcon field="lowestPrice" />
                   </button>
                 </TableHead>
@@ -334,7 +339,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                     className="flex items-center min-h-11 cursor-pointer"
                   >
                     <Beaker className="h-4 w-4 mr-1" />
-                    Biomarkers
+                    {labelOf(GROUPED_SORTS, "biomarkers")}
                     <SortIcon field="biomarkers" />
                   </button>
                 </TableHead>

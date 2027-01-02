@@ -104,8 +104,8 @@ const ResolvedRecommendationList = ({
                 {rec.reason}
               </p>
               <p className="text-xs text-[#081129]/70 mt-2">
-                We could not load the live price and details for this test.
-                Please find it in the full list of tests before you decide.
+                We could not load the price and details for this test. Please
+                find it in the full list of tests before you decide.
               </p>
             </Card>
           );

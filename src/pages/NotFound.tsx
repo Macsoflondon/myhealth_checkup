@@ -9,7 +9,7 @@ import Footer from "@/components/layout/Footer";
 import { useNotFoundLog } from "@/hooks/use-not-found-log";
 import PageHeading from "@/components/ui/page-heading";
 
-const POPULAR_DESTINATIONS = [
+const DESTINATIONS = [
   { label: "Compare blood tests", href: "/compare", icon: FlaskConical },
 
   { label: "Compare by symptom", href: "/compare/symptoms", icon: Search },
@@ -18,7 +18,7 @@ const POPULAR_DESTINATIONS = [
   { label: "Contact us", href: "/contact", icon: MessageCircle },
 ];
 
-const POPULAR_CATEGORIES = [
+const CATEGORIES = [
   { label: "General health", href: "/tests/general-health" },
   { label: "Heart health", href: "/tests/heart" },
   { label: "Hormones", href: "/tests/hormones" },
@@ -50,7 +50,7 @@ const NotFound = () => {
         <meta name="prerender-status-code" content="404" />
         <meta
           name="description"
-          content="The page you were looking for could not be found. Search our health test catalogue or browse popular categories."
+          content="The page you were looking for could not be found. Search our health test catalogue or browse by category."
         />
       </Helmet>
       <Header />
@@ -63,8 +63,8 @@ const NotFound = () => {
             <PageHeading title="We can't find" accent="that page" />
             <p className="text-base sm:text-lg text-muted-foreground mt-6 max-w-xl mx-auto">
               The link may be broken, the page may have moved, or the URL might
-              be mistyped. Use the search below or pick a popular destination to
-              keep exploring.
+              be mistyped. Use the search below or pick a page below to keep
+              exploring.
             </p>
 
             <form
@@ -90,10 +90,10 @@ const NotFound = () => {
 
           <div className="mt-14 max-w-4xl mx-auto">
             <h2 className="text-sm font-semibold uppercase tracking-[0.15em] text-muted-foreground text-center mb-5">
-              Popular destinations
+              Where to go next
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-              {POPULAR_DESTINATIONS.map(({ label, href, icon: Icon }) => (
+              {DESTINATIONS.map(({ label, href, icon: Icon }) => (
                 <Link
                   key={href}
                   to={href}
@@ -113,7 +113,7 @@ const NotFound = () => {
               Browse by category
             </h2>
             <div className="flex flex-wrap justify-center gap-2">
-              {POPULAR_CATEGORIES.map(({ label, href }) => (
+              {CATEGORIES.map(({ label, href }) => (
                 <Link
                   key={href}
                   to={href}
