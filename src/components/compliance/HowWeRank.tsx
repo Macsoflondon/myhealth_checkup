@@ -16,6 +16,7 @@ import {
   SEARCH_SORTS,
   TABLE_SORTS,
 } from "@/lib/listing-order";
+import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 import {
   ListOrdered,
   RefreshCw,
@@ -517,16 +518,14 @@ const HowWeRank = () => {
             >
               support@myhealthcheckup.co.uk
             </a>{" "}
-            and we will investigate within five working days, or raise it
-            through our{" "}
+            or raise it through our{" "}
             <Link
               to="/complaints"
               className="font-semibold text-[#0e7490] underline underline-offset-2"
             >
               feedback and complaints process
             </Link>
-            . We acknowledge within two business days and respond fully within
-            ten.
+            . We will investigate and reply {REPLY_TIME}.
           </p>
         </section>
       </div>

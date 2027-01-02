@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Eye, Ear, MousePointer, Keyboard } from "lucide-react";
 import PageBanner from "@/components/sections/PageBanner";
 import SupportSLA from "@/components/compliance/SupportSLA";
+import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 
 const AccessibilityPage = () => {
   return (
@@ -122,14 +123,13 @@ const AccessibilityPage = () => {
                     <strong>Email:</strong> support@myhealthcheckup.co.uk
                   </p>
                   <p>
-                    <strong>Response time:</strong> We aim to respond within 2
-                    business days
+                    <strong>Response time:</strong> We reply {REPLY_TIME}
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <SupportSLA variant="accessibility" className="mt-8" />
+            <SupportSLA className="mt-8" />
           </div>
         </div>
       </main>

@@ -3,6 +3,7 @@
 import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
 import { withFakeSupabase } from "../_shared/testing/admin-scenarios.ts";
+import { DATA_REQUEST_LIMIT, REPLY_TIME } from "../_shared/reply-time.ts";
 
 Deno.env.set("RESEND_API_KEY", "key-for-tests");
 const handler = await captureHandler(() => import("./index.ts"));
@@ -90,3 +91,47 @@ Deno.test("a missing name is refused before any email", async () => {
   assertEquals(status, 400);
   assertEquals(mails, 0);
 });
+
+Deno.test(
+  "both emails give our one reply time and the legal limit",
+  async () => {
+    const realFetch = globalThis.fetch;
+    const emails: string[] = [];
+    // Resend posts the message as JSON; keep what each email says.
+    globalThis.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (!url.startsWith("https://api.resend.com/"))
+        return Promise.resolve(
+          new Response("true", {
+            headers: { "content-type": "application/json" },
+          }),
+        );
+      emails.push(
+        JSON.parse(String(init?.body)).html.replace(/<[^>]+>|\s+/g, " "),
+      );
+      return Promise.resolve(sent());
+    };
+    try {
+      await handler(
+        new Request("https://test.local/submit-complaint", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(complaint),
+        }),
+      );
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    assertEquals(REPLY_TIME, "within 14 working days");
+    assertEquals(emails.length, 2);
+    for (const email of emails) {
+      const text = email.replace(/\s+/g, " ");
+      assertStringIncludes(text, REPLY_TIME);
+      assertStringIncludes(text, DATA_REQUEST_LIMIT);
+      assertEquals(
+        text.match(/\d+ (?:working|business|calendar) (?:days?|hours?)/g),
+        ["14 working days"],
+      );
+    }
+  },
+);

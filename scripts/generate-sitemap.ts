@@ -9,6 +9,7 @@ import { biomarkerGuides } from "../src/data/biomarkerGuides";
 import { goalPages } from "../src/data/goalPages";
 import { symptomPages } from "../src/data/symptomPages";
 import { withCommissionLine } from "../src/lib/affiliate/commission-disclosure";
+import { withReplyTimeLine } from "../supabase/functions/_shared/reply-time";
 
 // Hosted builds (e.g. Lovable publish) run this via `npx tsx`, which does not
 // read .env, so the publishable key was missing and every provider/test page
@@ -665,6 +666,9 @@ console.log(
 );
 
 // llms.txt states whether providers pay us commission, from the settings the
-// booking links use.
+// booking links use, and our reply time.
 const llmsPath = resolve("public/llms.txt");
-writeFileSync(llmsPath, withCommissionLine(readFileSync(llmsPath, "utf8")));
+writeFileSync(
+  llmsPath,
+  withReplyTimeLine(withCommissionLine(readFileSync(llmsPath, "utf8"))),
+);

@@ -4,6 +4,7 @@ import {
   outboundEmailAllowed,
   rateLimitHit,
 } from "../_shared/rate-limit.ts";
+import { DATA_REQUEST_LIMIT, REPLY_TIME } from "../_shared/reply-time.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "https://esm.sh/resend@2.0.0";
 
@@ -160,8 +161,8 @@ Deno.serve(
       <p style="white-space:pre-wrap">${esc(message)}</p>
       <hr/>
       <p style="font-size:12px;color:#666">
-        SLA: acknowledge within 2 business days; full response within 10 business
-        days; escalation rights to CMA / ASA / ICO disclosed to the consumer.
+        Reply ${REPLY_TIME}. By law, answer a data protection request
+        ${DATA_REQUEST_LIMIT}. Escalation rights to CMA / ASA / ICO disclosed to the consumer.
       </p>
     `;
 
@@ -206,13 +207,9 @@ Deno.serve(
         <p>Hello,</p>
         <p>Thank you for contacting YourHealth Checkup. Your reference is
            <strong>${reference}</strong>.</p>
-        <p>Under our published service level:</p>
-        <ul>
-          <li>We acknowledge every submission within <strong>2 business days</strong>.</li>
-          <li>We aim to provide a full response within <strong>10 business days</strong>.</li>
-          <li>Complex data protection or regulatory matters may take up to
-              <strong>30 calendar days</strong> (UK GDPR Art. 12).</li>
-        </ul>
+        <p>We reply to every submission <strong>${REPLY_TIME}</strong>.</p>
+        <p>If you have made a data protection request, by law we must answer it
+           <strong>${DATA_REQUEST_LIMIT}</strong>.</p>
         <p>If you are unhappy with our response you can escalate to the
            Competition and Markets Authority (CMA), the Advertising Standards
            Authority (ASA), or the Information Commissioner's Office (ICO)

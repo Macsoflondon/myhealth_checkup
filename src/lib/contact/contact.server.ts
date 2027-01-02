@@ -4,6 +4,7 @@ import {
   escapeHtml,
   type ContactInput,
 } from "./contact.shared";
+import { REPLY_TIME } from "../../../supabase/functions/_shared/reply-time";
 
 async function sendEmail(
   apiKey: string,
@@ -67,7 +68,7 @@ export async function deliverContactMessage(
       <p>Hello,</p>
       <p>Thank you for contacting YourHealth Checkup. Your reference is
          <strong>${reference}</strong>.</p>
-      <p>We aim to respond within two business days. YourHealth Checkup is an
+      <p>We reply ${REPLY_TIME}. YourHealth Checkup is an
          independent comparison platform and does not provide medical care or
          clinical advice.</p>
       <p>— YOURHEALTH CHECKUP LTD</p>

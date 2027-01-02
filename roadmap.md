@@ -503,3 +503,9 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 - [x] Registered company name changed to YOURHEALTH CHECKUP LTD in the code and documents.
 - [x] Owner confirmed the exact registered spelling.
 - [ ] Owner publishes once Companies House shows the new name.
+
+## One reply time (02/01/2027)
+
+- [x] Every reply time on the site and in emails is "within 14 working days", from one shared constant with a guard test.
+- [x] Out-of-date About section (funding, partner count, launch date) removed.
+- [ ] Owner publishes the pages; merging redeploys `submit-complaint`, so its email changes first.

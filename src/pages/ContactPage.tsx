@@ -28,6 +28,7 @@ import { logger } from "@/lib/logger";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import { useServerFn } from "@tanstack/react-start";
 import { submitContactMessage } from "@/lib/contact/contact.functions";
+import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -135,7 +136,7 @@ const ContactPage = () => {
       const result = await sendContact({ data: { ...data, hp: "" } });
       toast({
         title: "Message sent",
-        description: `Thank you — your reference is ${result.reference}. We respond within two business days.`,
+        description: `Thank you — your reference is ${result.reference}. We reply ${REPLY_TIME}.`,
       });
       form.reset();
     } catch (error) {
@@ -423,7 +424,7 @@ const ContactPage = () => {
                     </div>
                   </div>
                   <p className="text-sm text-muted-foreground mt-4">
-                    Response time: Within 24 hours
+                    Response time: {REPLY_TIME}
                   </p>
                 </CardContent>
               </Card>
@@ -450,7 +451,7 @@ const ContactPage = () => {
             </div>
 
             <div className="mt-6">
-              <SupportSLA variant="default" />
+              <SupportSLA />
             </div>
 
             {/* Row 3: Emergency */}

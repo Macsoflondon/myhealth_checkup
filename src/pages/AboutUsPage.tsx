@@ -150,43 +150,6 @@ const AboutUsPage = () => {
               </p>
             </div>
           </section>
-
-          {/* What we are building towards */}
-          <section className="mb-16">
-            <h3 className="font-montserrat font-bold text-2xl md:text-3xl text-[#081129] mb-4">
-              What we are building towards
-            </h3>
-            <div className="h-0.5 w-16 bg-[#e70d69] mb-6 rounded-full" />
-            <div className="font-['DM_Sans'] text-[#081129]/85 text-base md:text-lg leading-relaxed space-y-4">
-              <p>
-                YourHealth Checkup launched in 2025 and is currently in
-                late-stage platform development, with public launch targeted for
-                July 2026. We have onboarded six trusted UK provider partners
-                including Medichecks, Randox Health, London Medical Laboratory,
-                and Goodbody Clinic, with further integrations in progress.
-              </p>
-              <p>
-                YourHealth Checkup currently helps you compare private tests and
-                save your preferences. Your account does not store test results,
-                biomarker readings or health scores yet. Any future personal
-                health-record features would require explicit consent and the
-                necessary governance before they become available.
-              </p>
-              <p>
-                We are backed by a team combining clinical expertise, technology
-                development, and consumer healthcare experience, and we are
-                currently seeking grant funding to complete platform
-                development, scale our marketing acquisition, and build the
-                regulatory compliance infrastructure our NHS integration roadmap
-                requires.
-              </p>
-              <p>
-                The private diagnostics market in the UK is worth over £500
-                million and growing at 10 to 15 per cent annually. No
-                independent aggregator has owned it yet. We intend to.
-              </p>
-            </div>
-          </section>
         </article>
       </main>
 

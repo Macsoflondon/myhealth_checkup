@@ -5,7 +5,6 @@ import {
   Loader2,
   CheckCircle2,
   AlertCircle,
-  Clock,
   Shield,
   Scale,
 } from "lucide-react";
@@ -27,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { supabase } from "@/integrations/supabase/client";
+import { REPLY_TIME } from "../../supabase/functions/_shared/reply-time";
 import { logger } from "@/lib/logger";
 import { FunctionsHttpError } from "@supabase/supabase-js";
 
@@ -167,7 +167,7 @@ const ComplaintsPage: React.FC = () => {
       <main className="flex-grow bg-white">
         <PageBanner
           title="Feedback & complaints"
-          subtitle="Tell us what we got wrong, what we got right, or raise a formal dispute. Every submission is logged, acknowledged, and answered within our published SLA."
+          subtitle={`Tell us what we got wrong, what we got right, or raise a formal dispute. Every submission is logged, and we reply ${REPLY_TIME}.`}
         />
 
         <div className="container mx-auto px-4 py-12">
@@ -190,7 +190,7 @@ const ComplaintsPage: React.FC = () => {
                         {reference}
                       </span>
                       . We've sent an acknowledgement to your email and will
-                      respond within our published SLA.
+                      reply {REPLY_TIME}.
                     </p>
                     <Button variant="outline" onClick={() => setStatus("idle")}>
                       Submit another
@@ -374,37 +374,9 @@ const ComplaintsPage: React.FC = () => {
               </CardContent>
             </Card>
 
-            {/* ============ SLA sidebar ============ */}
+            {/* ============ Sidebar ============ */}
             <div className="space-y-4">
-              <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Clock className="w-4 h-4 text-primary" />
-                    Our response SLA
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="text-sm space-y-3">
-                  <div>
-                    <p className="font-semibold">Acknowledgement</p>
-                    <p className="text-muted-foreground">
-                      Within <strong>2 business days</strong>.
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-semibold">Full response</p>
-                    <p className="text-muted-foreground">
-                      Within <strong>10 business days</strong> for standard
-                      matters.
-                    </p>
-                  </div>
-                  <div>
-                    <p className="font-semibold">Data protection requests</p>
-                    <p className="text-muted-foreground">
-                      Up to <strong>30 calendar days</strong> (UK GDPR Art. 12).
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
+              <SupportSLA />
 
               <Card>
                 <CardHeader className="pb-3">
@@ -482,8 +454,6 @@ const ComplaintsPage: React.FC = () => {
                   </p>
                 </CardContent>
               </Card>
-
-              <SupportSLA variant="complaints" />
             </div>
           </div>
         </div>
