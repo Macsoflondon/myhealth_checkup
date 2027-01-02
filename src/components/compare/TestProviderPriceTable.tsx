@@ -1,3 +1,4 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { countLabel } from "@/lib/count-label";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
@@ -176,6 +177,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                             testName,
                           )}
                           {...externalLinkProps}
+                          rel={providerLinkRel(provider.providerId)}
                           data-affiliate-placement="comparison"
                         >
                           Book Now
@@ -275,6 +277,7 @@ export const TestProviderPriceTable: React.FC<TestProviderPriceTableProps> = ({
                         testName,
                       )}
                       {...externalLinkProps}
+                      rel={providerLinkRel(provider.providerId)}
                       data-affiliate-placement="comparison"
                     >
                       Book

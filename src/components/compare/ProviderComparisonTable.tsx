@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { useMemo, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import type { CompareTestData } from "@/types";
@@ -238,7 +239,7 @@ const BookCell = ({ test }: { test: CompareTestData }) =>
     <a
       href={test.url}
       target="_blank"
-      rel="noopener noreferrer"
+      rel={providerUrlRel(test.url)}
       className="inline-block whitespace-nowrap rounded-full bg-brand-pink px-4 py-2.5 text-center font-heading text-[13px] font-bold text-white transition-colors hover:bg-[#c40a5a]"
     >
       Book now

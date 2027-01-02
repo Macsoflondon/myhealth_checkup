@@ -1,3 +1,7 @@
+import {
+  providerLinkRel,
+  providerUrlRel,
+} from "@/lib/affiliate/commission-disclosure";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { priceRows } from "@/lib/viewPricing";
 import type { CollectionFeeType } from "@/lib/comparisonFormat";
@@ -243,7 +247,7 @@ const BookingButton = ({
             <a
               href={fallbackUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel={providerUrlRel(fallbackUrl)}
               className="flex items-center justify-center"
             >
               Visit the {providerConfig.name} website
@@ -261,6 +265,7 @@ const BookingButton = ({
         <a
           href={buildProviderBookingUrl(testUrl, providerConfig.id)}
           {...externalLinkProps}
+          rel={providerLinkRel(providerConfig.id)}
           data-affiliate-placement="detail"
           className="flex items-center justify-center"
         >
@@ -289,7 +294,7 @@ const BookingButton = ({
             <a
               href={fallbackUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel={providerUrlRel(fallbackUrl)}
               className="flex items-center justify-center text-xs"
             >
               Visit the {providerConfig.name} website
@@ -1025,7 +1030,7 @@ export default function ProviderTestDetailTemplate({
                   <a
                     href={test.url}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel={providerUrlRel(test.url)}
                     data-affiliate-placement="detail"
                   >
                     Book your test now
@@ -1036,7 +1041,7 @@ export default function ProviderTestDetailTemplate({
                   <a
                     href={providerWebsite}
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel={providerUrlRel(providerWebsite)}
                   >
                     Visit the {providerConfig.name} website
                     <span className="sr-only"> (opens in a new tab)</span>

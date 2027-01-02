@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { useState, useEffect, useRef } from "react";
 import { Helmet } from "react-helmet-async";
 import { useSearchParams } from "@/lib/router-compat";
@@ -376,7 +377,7 @@ const ContactPage = () => {
                           <a
                             href={provider.liveChat}
                             target="_blank"
-                            rel="noopener noreferrer"
+                            rel={providerUrlRel(provider.liveChat)}
                             className="inline-flex min-h-11 min-w-6 items-center text-sm text-brand-turquoise-text hover:text-[#e70d69] font-medium transition-colors flex items-center gap-1"
                           >
                             <MessageCircle className="h-3 w-3" />

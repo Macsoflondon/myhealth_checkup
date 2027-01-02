@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { cn } from "@/lib/utils";
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
 import {
@@ -36,7 +37,7 @@ export function ProviderRatingBadge({
       <a
         href={r.sourceUrl}
         target="_blank"
-        rel="noopener noreferrer nofollow"
+        rel={providerUrlRel(r.sourceUrl, "noopener noreferrer nofollow")}
         className="underline underline-offset-2 hover:text-brand-pink"
         onClick={(e) => e.stopPropagation()}
       >

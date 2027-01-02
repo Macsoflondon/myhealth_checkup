@@ -1,3 +1,4 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export function ProviderComparisonSidebar({
               <a
                 href={provider.bookingUrl}
                 target="_blank"
-                rel="noopener sponsored"
+                rel={providerLinkRel(provider.providerId, "noopener")}
               >
                 Book
                 <ExternalLink className="ml-2 h-4 w-4" />

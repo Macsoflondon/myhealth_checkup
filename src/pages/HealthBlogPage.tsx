@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
@@ -95,7 +96,7 @@ const FeaturedCard: React.FC<FeaturedCardProps> = ({
         <a
           href={article.url}
           target="_blank"
-          rel="noopener noreferrer"
+          rel={providerUrlRel(article.url)}
           className="inline-flex min-h-6 items-center py-1 hover:underline"
           style={{
             fontFamily: "Montserrat, sans-serif",

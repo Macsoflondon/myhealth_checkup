@@ -48,6 +48,7 @@ const PANELS: readonly EducationalPanel[] = [
 
 export interface EducationalProvider {
   id: string;
+  providerId: string;
   name: string;
   testName: string;
   /** The cheapest collection route with its whole price. */
@@ -165,6 +166,7 @@ export function selectEducationalProviders(
       return [
         {
           id: row.id,
+          providerId: row.provider_id,
           name: getProviderDisplayName(row.provider_id),
           testName: row.test_name,
           headline: priceHeadline(row),

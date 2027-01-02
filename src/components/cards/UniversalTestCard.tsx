@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { measuredLabel, measurementNoun } from "@/lib/measured-label";
 import { normaliseMedicalAcronyms } from "@/lib/medical-acronyms";
 import { isExcludedListing } from "@/lib/excluded-listings";
@@ -606,7 +607,7 @@ export const UniversalTestDetailModal: React.FC<{
               <a
                 href={test.url}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel={providerUrlRel(test.url)}
                 aria-label={`Book ${test.test_name} on the provider's website (opens in a new tab)`}
                 data-affiliate-test-id={test.id}
                 onClick={() => {

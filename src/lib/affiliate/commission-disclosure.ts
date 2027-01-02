@@ -1,6 +1,7 @@
 import { PROVIDER_NAMES } from "../../constants/provider-names";
 import {
   AFFILIATE_PROVIDERS,
+  providerForHost,
   type AffiliateProviderConfig,
 } from "./affiliate-config";
 
@@ -20,6 +21,36 @@ export function commissionProviderIds(
   return Object.entries(providers)
     .filter(([, { referral, subIdParam }]) => referral || subIdParam)
     .map(([id]) => id);
+}
+
+/** Keep existing security/SEO tokens; paid-link labelling follows the same codes as the wording. */
+export function providerLinkRel(
+  providerId: string | null | undefined,
+  base = "noopener noreferrer",
+  providers: Providers = AFFILIATE_PROVIDERS,
+): string {
+  const tokens = base
+    .split(/\s+/)
+    .filter((token) => token && token !== "sponsored");
+  if (providerId && commissionProviderIds(providers).includes(providerId))
+    tokens.push("sponsored");
+  return [...new Set(tokens)].join(" ");
+}
+
+/** For direct provider URLs; internal redirects must pass the catalogue provider ID instead. */
+export function providerUrlRel(
+  href: string | null | undefined,
+  base = "noopener noreferrer",
+): string {
+  try {
+    const url = new URL(href ?? "");
+    const providerId = /^https?:$/.test(url.protocol)
+      ? providerForHost(url.hostname)
+      : null;
+    return providerLinkRel(providerId, base);
+  } catch {
+    return providerLinkRel(null, base);
+  }
 }
 
 export interface CommissionCopy {

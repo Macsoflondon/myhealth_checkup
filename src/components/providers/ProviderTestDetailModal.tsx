@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { isTestAddon } from "@/lib/test-addon-status";
 import { sanitiseProviderProse } from "../../../supabase/functions/_shared/scrape/prose";
@@ -419,7 +420,7 @@ export default function ProviderTestDetailModal({
                 <a
                   href={test.url}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel={providerUrlRel(test.url)}
                   data-affiliate-placement="detail"
                   data-affiliate-test-id={test.id}
                 >

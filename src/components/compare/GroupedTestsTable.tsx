@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { TURNAROUND_NOT_STATED } from "@/lib/resolve-test-fields";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
@@ -514,7 +515,7 @@ export const GroupedTestsTable: React.FC<GroupedTestsTableProps> = ({
                                     <a
                                       href={test.url}
                                       target="_blank"
-                                      rel="noopener noreferrer"
+                                      rel={providerUrlRel(test.url)}
                                       data-affiliate-placement="comparison"
                                       data-affiliate-test-id={test.id}
                                     >

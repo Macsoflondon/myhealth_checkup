@@ -1,3 +1,4 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Award, ExternalLink } from "lucide-react";
@@ -59,7 +60,7 @@ export function ProviderPriceComparison({
                   <a
                     href={provider.bookingUrl}
                     target="_blank"
-                    rel="noopener sponsored"
+                    rel={providerLinkRel(provider.providerId, "noopener")}
                   >
                     Book
                     <ExternalLink className="ml-1 h-3 w-3" />

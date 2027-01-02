@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@/lib/router-compat";
@@ -78,7 +79,10 @@ const CategoryGuides: React.FC<CategoryGuidesProps> = ({
                 <a
                   href={article.url}
                   target="_blank"
-                  rel="noopener noreferrer nofollow"
+                  rel={providerUrlRel(
+                    article.url,
+                    "noopener noreferrer nofollow",
+                  )}
                   className="inline-flex min-h-11 items-center text-sm font-semibold text-[#e70d69] hover:text-brand-turquoise-text transition-colors"
                 >
                   Read article →

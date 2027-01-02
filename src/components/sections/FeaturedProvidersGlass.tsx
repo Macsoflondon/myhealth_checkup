@@ -1,3 +1,4 @@
+import { providerLinkRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { Link } from "@/lib/router-compat";
 import { ProviderLogo } from "@/components/providers/ProviderLogo";
@@ -249,6 +250,7 @@ const FeaturedProvidersGlass = () => {
                         p.id,
                       )}
                       {...externalLinkProps}
+                      rel={providerLinkRel(p.id)}
                       className="block w-full py-3 px-4 rounded-xl border border-brand-navy text-brand-navy text-xs font-semibold text-center hover:bg-brand-navy hover:text-on-dark transition-all"
                     >
                       Visit site

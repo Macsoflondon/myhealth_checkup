@@ -14,6 +14,7 @@ import { buildAffiliateUrl } from "@/lib/affiliate/affiliate-tracking";
 import {
   commissionCopy,
   commissionProviderIds,
+  providerLinkRel,
   withCommissionLine,
 } from "@/lib/affiliate/commission-disclosure";
 
@@ -133,6 +134,67 @@ describe("commission statements", () => {
     expect(after).not.toContain("No provider pays us");
   });
 
+  it("labels only coded providers as sponsored, preserving other rel tokens", () => {
+    for (const config of [
+      AFFILIATE_PROVIDERS,
+      WITH_CODE,
+      {
+        ...AFFILIATE_PROVIDERS,
+        medichecks: { hosts: ["medichecks.com"], subIdParam: "clickref" },
+      },
+    ]) {
+      for (const id of [...Object.keys(config), "unknown-provider"]) {
+        const tokens = providerLinkRel(
+          id,
+          "noopener noreferrer nofollow sponsored",
+          config,
+        ).split(" ");
+        expect(tokens).toContain("noopener");
+        expect(tokens).toContain("noreferrer");
+        expect(tokens).toContain("nofollow");
+        expect(tokens.includes("sponsored")).toBe(
+          commissionProviderIds(config).includes(id),
+        );
+      }
+    }
+  });
+
+  it("no surface hardcodes a sponsored rel or bypasses the shared rule for provider links", () => {
+    const hardcoded = files("src")
+      .filter((file) => file !== "src/lib/affiliate/commission-disclosure.ts")
+      .filter((file) =>
+        /rel\s*[:=]\s*["'][^"']*\bsponsored\b/.test(
+          readFileSync(join(ROOT, file), "utf8"),
+        ),
+      );
+    expect(hardcoded).toEqual([]);
+    const surfaces = [
+      "src/components/compare/ProviderComparisonSidebar.tsx",
+      "src/components/compare/ProviderPriceComparison.tsx",
+      "src/components/compare/ProviderComparisonTable.tsx",
+      "src/components/compare/GroupedTestsTable.tsx",
+      "src/components/compare/TestProviderPriceTable.tsx",
+      "src/components/cards/UniversalTestCard.tsx",
+      "src/components/providers/ProviderTestDetailModal.tsx",
+      "src/components/templates/ProviderTestDetailTemplate.tsx",
+      "src/pages/ProviderProfilePage.tsx",
+      "src/pages/ContactPage.tsx",
+      "src/components/sections/FeaturedProvidersGlass.tsx",
+      "src/components/providers/ProviderRatingBadge.tsx",
+      "src/components/sections/CategoryGuides.tsx",
+      "src/pages/HealthBlogPage.tsx",
+    ];
+    for (const file of surfaces) {
+      const anchors =
+        readFileSync(join(ROOT, file), "utf8").match(/<a\s[\s\S]*?>/g) ?? [];
+      expect(anchors.length, file).toBeGreaterThan(0);
+      for (const anchor of anchors) {
+        if (!/target="_blank"|externalLinkProps/.test(anchor)) continue;
+        expect(anchor, file).toMatch(/rel=\{provider(?:Link|Url)Rel\(/);
+      }
+    }
+  });
+
   it("keeps llms.txt on the same wording", () => {
     const llms = readFileSync(join(ROOT, "public/llms.txt"), "utf8");
     expect(llms).toBe(withCommissionLine(llms));
@@ -180,6 +242,67 @@ describe("the pages follow the link settings", () => {
       ASSISTANT_PROMPT_VERSION,
     };
   }
+
+  it("both Book boxes follow provider codes, including internal tracked redirects", async () => {
+    for (const config of [AFFILIATE_PROVIDERS, WITH_CODE]) {
+      vi.resetModules();
+      vi.doMock("@/lib/affiliate/affiliate-config", async (original) => ({
+        ...(await original<object>()),
+        AFFILIATE_PROVIDERS: config,
+      }));
+      const { ProviderComparisonSidebar } =
+        await import("@/components/compare/ProviderComparisonSidebar");
+      const { ProviderPriceComparison } =
+        await import("@/components/compare/ProviderPriceComparison");
+      const providers = ["lola-health", "medichecks"].map((providerId) => ({
+        id: `test-${providerId}`,
+        providerId,
+        name: providerId,
+        testName: "Source test",
+        headline: {
+          amount: 45,
+          text: "£45.00",
+          label: "Clinic",
+          shortLabel: "Clinic",
+          note: null,
+        },
+        otherRoutes: [],
+        testPrice: 45,
+        turnaround: "Not stated",
+        biomarkers: 0,
+        biomarkerNames: [],
+        collection: "Not stated",
+        checkedAt: null,
+        reviewFee: "Not stated",
+        bookingUrl: `/api/public/affiliate-click?test=test-${providerId}`,
+      }));
+      for (const Box of [ProviderComparisonSidebar, ProviderPriceComparison]) {
+        const { getAllByRole, unmount } = render(
+          <Box providers={providers} testName="Source test" />,
+        );
+        const links = getAllByRole("link", { name: /^Book$/ });
+        for (const [index, link] of links.entries()) {
+          const provider = providers[index]!;
+          expect(link.getAttribute("href")).toBe(provider.bookingUrl);
+          expect(link.getAttribute("target")).toBe("_blank");
+          expect(
+            (link.getAttribute("rel") ?? "").split(" ").includes("sponsored"),
+          ).toBe(commissionProviderIds(config).includes(provider.providerId));
+        }
+        unmount();
+      }
+      const { providerUrlRel } =
+        await import("@/lib/affiliate/commission-disclosure");
+      expect(
+        providerUrlRel("https://www.lolahealth.com/products/test").includes(
+          "sponsored",
+        ),
+      ).toBe(commissionProviderIds(config).includes("lola-health"));
+      expect(providerUrlRel("https://unrelated.test/")).toBe(
+        "noopener noreferrer",
+      );
+    }
+  });
 
   it("says nobody pays us while no provider has a code, and names the provider once one has", async () => {
     const without = await texts({

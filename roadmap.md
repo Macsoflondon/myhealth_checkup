@@ -1,5 +1,9 @@
 # Roadmap
 
+## 2 January: provider link labels
+
+- [x] Sponsored rel tokens follow the same referral settings as commission wording on both educational Book boxes and all provider-link surfaces. Preserve URLs, tracking parameters and security tokens. Extended guard tests, 2,568 unit tests, type check, production build and preview checks pass; no publication or database change.
+
 ## 2 January: statements match the product
 
 - [x] How we rank, provider titles, policies, llms.txt and the assistant say only what the lists, ratings and syncs do. Sort options and defaults come from `src/lib/listing-order.ts`; guard tests cover the page, the controls and the provider tags.

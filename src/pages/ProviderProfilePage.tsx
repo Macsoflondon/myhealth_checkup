@@ -1,3 +1,4 @@
+import { providerUrlRel } from "@/lib/affiliate/commission-disclosure";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
 import MainLayout from "@/layouts/MainLayout";
@@ -230,6 +231,7 @@ const ProviderProfilePage = () => {
                     <a
                       href={websiteUrl || provider.website}
                       {...externalLinkProps}
+                      rel={providerUrlRel(websiteUrl || provider.website)}
                       data-affiliate-placement="provider_page"
                       className="inline-flex min-h-11 items-center hover:underline text-sm md:text-base break-all touch-manipulation text-green-800"
                     >
