@@ -272,7 +272,7 @@ const routeMetadata: Record<string, RouteMeta> = {
   "/affiliate-disclosure": {
     title: "Affiliate Disclosure | YourHealth Checkup",
     description:
-      "Full transparency on how YourHealth Checkup earns revenue. Our affiliate relationships and editorial independence policy.",
+      "Whether any provider pays YourHealth Checkup commission, and how we disclose it.",
     url: `${BASE_URL}/affiliate-disclosure`,
   },
   "/fair-trading": {

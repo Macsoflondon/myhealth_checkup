@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { Shield, CheckCircle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
@@ -23,8 +24,7 @@ const AffiliateDisclosure = () => {
           Transparency Statement
         </h2>
         <p className="text-brand-navy leading-relaxed">
-          YOURHEALTH CHECKUP LTD may earn a commission when you purchase
-          services via links on our Website.
+          {COMMISSION.statement}
         </p>
       </Card>
 
@@ -40,24 +40,17 @@ const AffiliateDisclosure = () => {
           </div>
           <div className="flex items-start gap-3">
             <CheckCircle className="h-5 w-5 text-green-600 mt-1" />
-            <p className="text-brand-navy">
-              Commission does not affect the price you pay or compromise the
-              independence of our comparisons.
-            </p>
+            <p className="text-brand-navy">{COMMISSION.future}</p>
           </div>
+
           <div className="flex items-start gap-3">
             <CheckCircle className="h-5 w-5 text-green-600 mt-1" />
-            <p className="text-brand-navy">
-              This arrangement helps support the operation of our platform at no
-              additional cost to you.
-            </p>
-          </div>
-          <div className="flex items-start gap-3">
-            <CheckCircle className="h-5 w-5 text-green-600 mt-1" />
-            <p className="text-brand-navy">
-              Pages that list tests with booking links carry a note that we may
-              earn a commission.
-            </p>
+            <div className="text-brand-navy">
+              <p>Pages that list tests with booking links carry this note:</p>
+              <blockquote className="mt-2 border-l-2 border-brand-turquoise pl-4">
+                {COMMISSION.note}
+              </blockquote>
+            </div>
           </div>
         </div>
       </Card>

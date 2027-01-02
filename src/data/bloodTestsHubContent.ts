@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { formatFeeAmount } from "@/lib/comparisonFormat";
 import type { BloodTestsHub } from "@/services/blood-tests-hub";
 
@@ -106,7 +107,7 @@ export const HUB_SECTIONS: readonly HubSection[] = [
     id: "method",
     heading: "How we compare tests",
     paragraphs: [
-      "We read each provider's prices, biomarker lists and fees from its own website every six hours. We order every table by all-in price alone, and no provider pays for a place. Some booking links on our site earn us a commission, which never changes the order.",
+      `We read each provider's prices, biomarker lists and fees from its own website every six hours. We order every table by all-in price alone, and no provider pays for a place. ${COMMISSION.statement}`,
       "We list a provider only when it meets the accreditation standards for its service. Read [how we rank tests](/how-we-rank) and our [affiliate disclosure](/affiliate-disclosure).",
     ],
   },

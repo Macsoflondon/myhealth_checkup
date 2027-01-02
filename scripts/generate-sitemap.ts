@@ -3,11 +3,12 @@
 // Anything matching PRIVATE_PREFIXES is filtered out — keep auth,
 // dashboards, account, admin, and internal tools OUT of the sitemap.
 
-import { writeFileSync } from "fs";
+import { readFileSync, writeFileSync } from "fs";
 import { resolve } from "path";
 import { biomarkerGuides } from "../src/data/biomarkerGuides";
 import { goalPages } from "../src/data/goalPages";
 import { symptomPages } from "../src/data/symptomPages";
+import { withCommissionLine } from "../src/lib/affiliate/commission-disclosure";
 
 // Hosted builds (e.g. Lovable publish) run this via `npx tsx`, which does not
 // read .env, so the publishable key was missing and every provider/test page
@@ -662,3 +663,8 @@ console.log(
   `sitemap.xml written (${entries.length} public entries, ${dynamicEntries.length} dynamic` +
     `${dropped ? `, ${dropped} private/duplicate filtered out` : ""})`,
 );
+
+// llms.txt states whether providers pay us commission, from the settings the
+// booking links use.
+const llmsPath = resolve("public/llms.txt");
+writeFileSync(llmsPath, withCommissionLine(readFileSync(llmsPath, "utf8")));

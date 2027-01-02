@@ -11,7 +11,7 @@ const HowWeRankPage = () => {
       <main className="flex-grow bg-white">
         <PageBanner
           title="How we rank"
-          subtitle="The order each list uses, what our prices include and how we are paid."
+          subtitle="The order each list uses, what our prices include and whether providers pay us."
         />
         <HowWeRank />
       </main>

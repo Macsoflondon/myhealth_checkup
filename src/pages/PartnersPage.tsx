@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { Helmet } from "react-helmet-async";
 import { Link } from "@/lib/router-compat";
@@ -16,7 +17,7 @@ const PartnersPage = () => {
   const partnerTiers = [
     {
       name: "Providers we list",
-      description: "In alphabetical order. The order is not a ranking.",
+      description: `In alphabetical order. The order is not a ranking. ${COMMISSION.statement}`,
       partners: [
         {
           name: "Clinilabs",

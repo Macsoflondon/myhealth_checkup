@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "@/lib/router-compat";
-import { AFFILIATE_COMMISSION_TEXT } from "@/components/compliance/AffiliateCommissionNote";
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { providers } from "@/constants/providers";
 import {
   BEST_SELLER_PROVIDERS,
@@ -196,12 +196,12 @@ const INDEPENDENCE: readonly Item[] = [
   {
     icon: Scale,
     title: "The same rules for every provider",
-    body: "A provider is listed by the same rules whether or not it pays us commission. In price order the lower price comes first. In the Most popular order a best seller comes first, even when another provider’s test costs less.",
+    body: "Every provider is listed by the same rules. In price order the lower price comes first. In the Most popular order a best seller comes first, even when another provider’s test costs less.",
   },
   {
     icon: FileSearch,
     title: "No sponsored places",
-    body: "No list on this site has a sponsored or promoted entry. The homepage also has a Featured Partner section, which shows one provider’s tests. We choose that provider by hand, and the section plays no part in the order of any list.",
+    body: "No list on this site has a sponsored or promoted entry. The homepage also has a Featured Partner section, which shows one provider’s tests. We choose that provider by hand, it does not pay for the section, and the section plays no part in the order of any list.",
   },
 ];
 
@@ -259,8 +259,7 @@ const HowWeRank = () => {
         <p className="text-base sm:text-lg leading-relaxed text-muted-foreground">
           YourHealth Checkup is an independent UK comparison platform for
           private diagnostic tests. This page explains how we choose providers,
-          how we order results, and how our commercial relationships are kept
-          separate from editorial decisions.
+          how we order results, and whether any provider pays us.
         </p>
         <div className="mt-5 inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-xs text-muted-foreground">
           <ShieldCheck
@@ -421,12 +420,10 @@ const HowWeRank = () => {
               Independence
             </p>
             <h2 className="mt-2 type-section-title text-white">
-              Commercial relationships, kept separate
+              Payment never changes the order
             </h2>
             <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/75">
-              We operate affiliate and referral relationships with some listed
-              providers. That is how a free comparison service is funded. It
-              never changes the order of results.
+              {COMMISSION.summary}
             </p>
           </header>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -451,12 +448,11 @@ const HowWeRank = () => {
               Pages that list tests with booking links carry this note:
             </p>
             <blockquote className="mt-3 border-l-2 border-[#22c0d4] pl-4 text-sm leading-relaxed text-white">
-              {AFFILIATE_COMMISSION_TEXT}
+              {COMMISSION.note}
             </blockquote>
             <p className="mt-5 text-sm leading-relaxed text-white/75">
               We comply in full with the Competition and Markets Authority and
-              the Digital Markets, Competition and Consumers Act 2024. Our
-              relationships are documented in our{" "}
+              the Digital Markets, Competition and Consumers Act 2024. Read our{" "}
               <Link
                 to="/affiliate-disclosure"
                 className="font-semibold text-[#22c0d4] underline underline-offset-2"

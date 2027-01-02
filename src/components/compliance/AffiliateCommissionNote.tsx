@@ -1,7 +1,5 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { cn } from "@/lib/utils";
-
-export const AFFILIATE_COMMISSION_TEXT =
-  "We may earn a commission if you book through this link. This does not change the price you pay or how we rank results.";
 
 export function AffiliateCommissionNote({ className }: { className?: string }) {
   return (
@@ -11,7 +9,7 @@ export function AffiliateCommissionNote({ className }: { className?: string }) {
         className,
       )}
     >
-      {AFFILIATE_COMMISSION_TEXT}
+      {COMMISSION.note}
     </p>
   );
 }

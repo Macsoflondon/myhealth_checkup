@@ -12,7 +12,7 @@ const AffiliateDisclosurePage = () => {
       <main className="flex-grow bg-white">
         <PageBanner
           title="Affiliate disclosure"
-          subtitle="Full transparency about our commercial relationships and how we fund our platform."
+          subtitle="Whether any provider pays us commission, and what that means for the order of results."
         />
         <AffiliateDisclosure />
       </main>

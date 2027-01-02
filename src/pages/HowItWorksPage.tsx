@@ -35,8 +35,8 @@ const HowItWorksPage = () => {
                     How accurate are the tests?
                   </h3>
                   <p className="text-brand-navy">
-                    All our partner labs are UKAS-accredited and use the same
-                    equipment and standards as NHS laboratories, ensuring
+                    All the laboratories we list are UKAS-accredited and use the
+                    same equipment and standards as NHS laboratories, ensuring
                     hospital-grade accuracy.
                   </p>
                 </div>

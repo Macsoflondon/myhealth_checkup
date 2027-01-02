@@ -18,7 +18,7 @@ const Enhanced3StepProcess = () => {
       ),
       title: "Book with provider",
       description:
-        "Connect directly with your chosen provider to book your appointment. Our partners offer flexible scheduling including home visits and clinic appointments.",
+        "Connect directly with your chosen provider to book your appointment. Providers offer flexible scheduling including home visits and clinic appointments.",
     },
     {
       number: "03",

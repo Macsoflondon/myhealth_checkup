@@ -1,3 +1,4 @@
+import { COMMISSION } from "@/lib/affiliate/commission-disclosure";
 import { Check } from "lucide-react";
 import { Link } from "@/lib/router-compat";
 import clinicBloodDraw from "@/assets/clinic-blood-draw.jpg.asset.json";
@@ -6,7 +7,7 @@ import clinicBloodDraw640 from "@/assets/card-variants/clinic-blood-draw-640.web
 
 const POINTS: readonly string[] = [
   "No pay-to-rank. Providers cannot pay for a higher place in a list.",
-  "We say when a booking link may earn us a commission.",
+  "We say beside booking links whether providers pay us commission.",
   "We only list providers that meet our full compliance criteria.",
   "Prices come from provider websites and are checked about every 6 hours.",
   "UK GDPR compliant. We collect only what we need.",
@@ -52,9 +53,8 @@ export const DecisionInfrastructureSection = () => (
         </h2>
 
         <p className="mt-5 max-w-2xl text-sm sm:text-base leading-relaxed text-white/80">
-          Some providers pay us a commission when you book through our links. It
-          never changes the price you pay or the order of results. You get the
-          full picture before you spend a pound on your health.
+          {COMMISSION.summary} You get the full picture before you spend a pound
+          on your health.
         </p>
 
         <ul className="mt-7 space-y-3">

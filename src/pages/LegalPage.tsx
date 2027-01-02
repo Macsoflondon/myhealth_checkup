@@ -46,7 +46,8 @@ const legalPages = [
     title: "Affiliate disclosure",
     path: "/affiliate-disclosure",
     icon: Handshake,
-    description: "How we earn revenue and maintain editorial independence.",
+    description:
+      "Whether any provider pays us commission, and how we disclose it.",
   },
   {
     title: "Fair trading policy",

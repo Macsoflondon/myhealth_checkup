@@ -39,7 +39,7 @@ const faqCategories = [
       },
       {
         q: "Are the test providers regulated?",
-        a: "Yes, all our partner providers are UKAS-accredited and regulated by relevant UK authorities including CQC and MHRA where applicable.",
+        a: "Yes, all the providers we list are UKAS-accredited and regulated by relevant UK authorities including CQC and MHRA where applicable.",
       },
       {
         q: "How do I choose the right test for me?",
@@ -103,7 +103,7 @@ const faqCategories = [
       },
       {
         q: "What accreditations do your labs hold?",
-        a: "All partner laboratories are UKAS-accredited to ISO 15189 standards - the same accreditation held by NHS laboratories, ensuring the highest quality and accuracy.",
+        a: "All the laboratories providers use are UKAS-accredited to ISO 15189 standards - the same accreditation held by NHS laboratories, ensuring the highest quality and accuracy.",
       },
       {
         q: "How do your tests compare to NHS tests?",
@@ -352,7 +352,7 @@ const faqCategories = [
       },
       {
         q: "Are all providers UKAS-accredited?",
-        a: "Yes, 100% of our partner providers use UKAS-accredited laboratories to ISO 15189 standards, ensuring the highest quality and accuracy.",
+        a: "Yes, 100% of the providers we list use UKAS-accredited laboratories to ISO 15189 standards, ensuring the highest quality and accuracy.",
       },
       {
         q: "What's the difference between providers?",
