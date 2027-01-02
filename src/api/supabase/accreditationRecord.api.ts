@@ -1,6 +1,6 @@
 /**
  * The accreditation record as Crux Control reads it (migration
- * 20261231224500): one row for every provider and scheme, with what backs it.
+ * 20270102120500): one row for every provider and scheme, with what backs it.
  * The function checks the admin role and the two-step sign-in itself. The
  * record changes only through a migration, so there is nothing to write here.
  */

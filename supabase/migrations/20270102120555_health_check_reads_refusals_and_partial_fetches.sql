@@ -11,7 +11,7 @@
 --    that part because they kept none.
 --  - A sentence for the owner held a status code ("answered: HTTP 502: ...").
 --    It now says what happened, in the words of private.answer_in_words()
---    (20261231224531), and gives the function's own reason.
+--    (20270102120531), and gives the function's own reason.
 --  - A run of an old price function could stand in for a live sync's record.
 --
 -- What it adds:

@@ -1,4 +1,4 @@
--- Assertions for the growth migrations 20261231224526 onwards: click limits,
+-- Assertions for the growth migrations 20270102120526 onwards: click limits,
 -- the affiliate rate, audit rows and sync bookkeeping. Everything runs in one
 -- transaction that is rolled back, so now() stands still and nothing is left.
 -- Run with scripts/sql-tests/run-ai-os.sh.

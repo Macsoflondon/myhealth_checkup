@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Checks the provider record migrations on a throwaway database:
-#   20261231224500_provider_accreditations.sql
-#   20261231224501_stored_total_follows_the_listing.sql
-#   20261231224502_listing_record_total_routes_and_stock.sql
-#   20261231224503_accreditation_register_check.sql (accreditation-register.test.sql)
+#   20270102120500_provider_accreditations.sql
+#   20270102120501_stored_total_follows_the_listing.sql
+#   20270102120502_listing_record_total_routes_and_stock.sql
+#   20270102120503_accreditation_register_check.sql (accreditation-register.test.sql)
 # It builds the listing as production has it (the real tests of
 # src/lib/__tests__/fixtures/collection-routes.json, through migration
 # 20261229130000), keeps a copy, runs the three migrations twice, and then:
@@ -134,7 +134,7 @@ echo "ok: run again without the fault, the same correction puts the total and th
 
 # A later migration that changes the record can keep the dates still too: it
 # switches the record's own trigger off for its change, then runs the same
-# block as section 5 of 20261231224500 (taken from that file here).
+# block as section 5 of 20270102120500 (taken from that file here).
 sql -c "create table public.quiet_before as select id, updated_at from public.provider_tests"
 {
   cat <<'SQL'

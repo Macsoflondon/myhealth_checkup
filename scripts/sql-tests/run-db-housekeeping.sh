@@ -2,7 +2,7 @@
 # Retention rules, clean-up jobs, housekeeping indexes, the list of providers
 # the catalogue takes, and the audit row of a deleted profile.
 #
-# Replays migrations 20261231224515 to 20261231224519 (twice, to prove they
+# Replays migrations 20270102120515 to 20270102120519 (twice, to prove they
 # re-run cleanly) on a throwaway database, then runs db-housekeeping.test.sql.
 #
 # Needs a disposable PostgreSQL 14+ server you can create databases on, e.g.

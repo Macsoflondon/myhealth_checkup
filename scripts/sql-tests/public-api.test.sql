@@ -1,5 +1,5 @@
 -- What the public API views show of a provider's accreditation and a test's
--- stock (migration 20261231224553). Run by run-provider-record.sh after its own
+-- stock (migration 20270102120553). Run by run-provider-record.sh after its own
 -- checks, on the same database. Raises on the first wrong answer.
 create function public.api_check(p_ok boolean, p_label text) returns void
 language plpgsql as $$

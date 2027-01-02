@@ -1,7 +1,7 @@
 -- The public listing says how a count is worded, and stops guessing how blood
 -- is taken and what a blood draw costs.
 --
--- The text is 20261231224502, sections 2 and 3, with these changes and no other:
+-- The text is 20270102120502, sections 2 and 3, with these changes and no other:
 --   sample_type
 --     a stored "Blood" was turned into "venous" whatever the test is sold with.
 --     66 Medichecks tests sell a finger-prick kit. Now a clinic or nurse draw
@@ -29,15 +29,15 @@
 -- Every other column keeps its place, name, type and value. No total moves: a
 -- sample of blood is charged the same whether it is venous, multiple or empty.
 --
--- How it takes effect is described in 20261231224502: the copy is built beside
+-- How it takes effect is described in 20270102120502: the copy is built beside
 -- the old one under the refresh job's lock and swapped in one step. The public
 -- view is replaced, not dropped, so everything that reads it stays.
 --
--- Safe to run twice. Needs 20261231224540.
+-- Safe to run twice. Needs 20270102120540.
 --
--- Undo: as in 20261231224502: drop view public.unified_provider_tests cascade,
+-- Undo: as in 20270102120502: drop view public.unified_provider_tests cascade,
 -- run that file again, and create the views that read it again
--- (catalogue_freshness and the api_v1 views of 20261231224553).
+-- (catalogue_freshness and the api_v1 views of 20270102120553).
 
 -- 0. The words for a list that names a panel ---------------------------------
 -- Four small functions, kept beside the listing that uses them. They read no

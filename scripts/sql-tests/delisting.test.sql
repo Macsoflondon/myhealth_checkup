@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP 1
--- Which tests the delisting job may hide (20261231224522), which products stay
--- out of the catalogue (20261231224523) and what taking out a junk label does to
--- the count (20261231224524). Run by run-price-sync.sh on a throwaway database.
+-- Which tests the delisting job may hide (20270102120522), which products stay
+-- out of the catalogue (20270102120523) and what taking out a junk label does to
+-- the count (20270102120524). Run by run-price-sync.sh on a throwaway database.
 
 create function pg_temp.check(cond boolean, what text) returns void language plpgsql as $$
 begin

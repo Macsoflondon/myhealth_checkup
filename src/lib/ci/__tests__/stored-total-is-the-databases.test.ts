@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * The database works out provider_tests.total_expected_cost (migration
- * 20261231224501) and replaces whatever a writer sends, so a price sync that
+ * 20270102120501) and replaces whatever a writer sends, so a price sync that
  * works the total out too is a second rule waiting to disagree. No live sync
  * file writes the column, apart from the ones named below.
  */

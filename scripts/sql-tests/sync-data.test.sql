@@ -1,4 +1,4 @@
--- Scenarios for 20261231224537_clinician_review_only_when_stated.sql, run by
+-- Scenarios for 20270102120537_clinician_review_only_when_stated.sql, run by
 -- run-sync-data.sh after the migration has run twice on the rows it set up.
 \set ON_ERROR_STOP on
 

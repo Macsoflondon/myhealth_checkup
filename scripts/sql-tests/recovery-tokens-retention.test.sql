@@ -1,4 +1,4 @@
--- Admin recovery tokens (migration 20261231224600), deleted by the real daily
+-- Admin recovery tokens (migration 20270102120600), deleted by the real daily
 -- job. Run by run-db-housekeeping.sh after its own checks.
 \set ON_ERROR_STOP 1
 select t.ok(

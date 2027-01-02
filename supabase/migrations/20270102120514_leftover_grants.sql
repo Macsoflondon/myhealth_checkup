@@ -18,7 +18,7 @@
 --    - Four are trigger functions. Postgres refuses a direct call to one, and
 --      a trigger fires without the writer holding EXECUTE, so the grant did
 --      nothing. It goes, as on protect_account_status().
---    - log_data_access_with_reason() lost it in 20261231224507.
+--    - log_data_access_with_reason() lost it in 20270102120507.
 --    - mcp_find_tests_by_biomarker, mcp_get_provider, mcp_list_categories and
 --      mcp_list_providers stay as they are: they are the public MCP read
 --      tools, and each also carries an explicit grant to anon.

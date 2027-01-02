@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks the listing migrations of the price syncs on a throwaway database:
-#   20261231224540_counts_as_the_provider_words_them.sql
-#   20261231224541_listing_count_wording_and_no_guessed_sample.sql
-#   20261231224542_medical_diagnosis_fee_as_each_page_states.sql
+#   20270102120540_counts_as_the_provider_words_them.sql
+#   20270102120541_listing_count_wording_and_no_guessed_sample.sql
+#   20270102120542_medical_diagnosis_fee_as_each_page_states.sql
 # It builds the listing as run-provider-record.sh does, keeps a copy, runs the
 # three files twice, compares every row with the copy, and runs the scenarios
 # in sync-listing.test.sql.
