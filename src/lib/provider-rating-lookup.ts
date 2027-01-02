@@ -1,4 +1,4 @@
-import type { LiveProviderRating } from "@/services/provider-ratings-service";
+import type { ProviderStatedRating } from "@/services/provider-ratings-service";
 
 /** Aliases that map alternative IDs to canonical provider IDs. */
 const PROVIDER_ALIASES: Record<string, string> = {
@@ -22,11 +22,11 @@ const PROVIDER_NAME_MAP: Record<string, string> = {
 
 export type ProviderRatingLookup = (
   idOrName: string | null | undefined,
-) => LiveProviderRating | null;
+) => ProviderStatedRating | null;
 
 /** Builds an ID/alias/display-name lookup. Unknown providers return null. */
 export function createProviderRatingLookup(
-  ratings: readonly LiveProviderRating[],
+  ratings: readonly ProviderStatedRating[],
 ): ProviderRatingLookup {
   const byId = new Map(ratings.map((r) => [r.providerId, r]));
   return (idOrName) => {

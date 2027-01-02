@@ -1,4 +1,3 @@
-import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
 import {
@@ -13,8 +12,10 @@ interface ProviderRatingBadgeProps {
 }
 
 /**
- * Trustpilot rating with a source link and the date it was checked. Renders
- * nothing while loading, or when there is no rating recent enough to show.
+ * The review score a provider states on its own website, in one sentence: the
+ * platform it names, a link to the page that states it and the date we checked.
+ * Renders nothing while loading, or when there is no rating recent enough to
+ * show.
  */
 export function ProviderRatingBadge({
   provider,
@@ -23,38 +24,25 @@ export function ProviderRatingBadge({
   const { getRating } = useProviderRatings();
   const r = getRating(provider);
   if (!r) return null;
-  const checked = formatCheckedDate(r.checkedAt);
-  const stars = r.rating.toFixed(1);
-  const count = formatReviewCount(r.reviewCount);
-  const link = r.sourceUrl ? (
-    <a
-      href={r.sourceUrl}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      className="inline-flex min-h-6 min-w-6 items-center py-1 underline underline-offset-2 hover:text-brand-pink"
-      onClick={(e) => e.stopPropagation()}
-    >
-      Trustpilot
-    </a>
-  ) : (
-    <span>Trustpilot</span>
-  );
+  const reviews =
+    r.reviewCount === null
+      ? ""
+      : ` from ${formatReviewCount(r.reviewCount)} ${r.reviewCount === 1 ? "review" : "reviews"}`;
   return (
-    <span
-      className={cn(
-        "inline-flex flex-wrap items-center text-xs gap-x-1 gap-y-0.5",
-        className,
-      )}
-      aria-label={`Rated ${stars} out of 5 from ${count} reviews on Trustpilot, checked ${checked}`}
-    >
-      <Star
-        className="h-3 w-3 shrink-0 fill-[#D4A843] text-[#D4A843]"
-        aria-hidden="true"
-      />
-      <span className="font-semibold">{stars}</span>
-      <span>· {count} reviews ·</span>
-      {link}
-      <span className="text-xs">· checked {checked}</span>
+    <span className={cn("text-xs leading-relaxed", className)}>
+      <span className="font-semibold">{r.rating.toFixed(1)} out of 5</span> on{" "}
+      {r.platform}
+      {reviews}, as stated on{" "}
+      <a
+        href={r.sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="underline underline-offset-2 hover:text-brand-pink"
+        onClick={(e) => e.stopPropagation()}
+      >
+        the provider’s website
+      </a>
+      . Checked {formatCheckedDate(r.checkedAt)}
     </span>
   );
 }

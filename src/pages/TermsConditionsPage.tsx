@@ -53,7 +53,7 @@ const TermsConditionsPage = () => {
                 </p>
                 <ul className="list-disc pl-6 space-y-2">
                   <li>Test comparison and price monitoring</li>
-                  <li>Provider reviews and ratings</li>
+                  <li>Review scores as stated on providers’ own websites</li>
                   <li>Educational health content</li>
                   <li>AI-powered test recommendations</li>
                   <li>Booking facilitation with accredited providers</li>

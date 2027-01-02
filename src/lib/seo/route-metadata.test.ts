@@ -64,8 +64,6 @@ describe("provider page metadata", () => {
   const head = buildProviderHead({
     providerId: "medichecks",
     providerName: "Medichecks",
-    rating: 4.6,
-    reviewCount: 12000,
   });
   const url = `${SITE}/provider/medichecks`;
 
@@ -84,7 +82,7 @@ describe("provider page metadata", () => {
     expect(validateJsonLd(graph[1])).toEqual([]);
   });
 
-  it("omits aggregateRating when no ratings exist", () => {
+  it("never publishes a rating", () => {
     const bare = buildProviderHead({
       providerId: "medichecks",
       providerName: "Medichecks",

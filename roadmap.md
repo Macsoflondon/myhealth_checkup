@@ -7,7 +7,8 @@
 - [x] `20261231171300` is on live: both policies checked in the database and as a signed-out visitor; the two Security findings are marked fixed.
 - [x] Owner confirmed publish of `cf4a580b6` and approved `docs/access-rules-review-2026-12-31-scores.sql` as one new migration; prepared `20270102114100` for the GitHub integration with executable SQL and rollback unchanged and `scripts/sql-tests/run-public-score-columns.sh` pointed at the final file.
 - [ ] After `20270102114100` reaches live: verify column permissions on `provider_tests` and policies on `provider_biomarker_products` as a signed-out visitor.
-- [ ] Provider ratings refresh: waits for `TRUSTPILOT_API_KEY` in the edge function secrets (the 02:50 run on 31/12/2026 answered 503 for that reason). Stored scores stop showing on 08/01/2027.
+- [x] Provider ratings: owner decided on 02/01/2027 that there will be no Trustpilot key. Replaced with the score each provider states on its own website.
+- [ ] Provider-stated ratings go live: owner publishes, `refresh-trustpilot-ratings` is deployed, then the owner approves `docs/access-rules-review-2027-01-02-provider-stated-ratings.sql` as one new migration, then the function runs once. Until then no new score is stored.
 
 ## 31 December category toolbar
 

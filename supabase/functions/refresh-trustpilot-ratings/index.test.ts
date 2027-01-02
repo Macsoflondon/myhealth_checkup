@@ -1,4 +1,4 @@
-import { assertEquals } from "jsr:@std/assert@1.0.19";
+import { assertEquals, assertStringIncludes } from "jsr:@std/assert@1.0.19";
 import { captureHandler } from "../_shared/testing/capture-handler.ts";
 import {
   type Caller,
@@ -6,28 +6,47 @@ import {
   userToken,
   withFakeSupabase,
 } from "../_shared/testing/admin-scenarios.ts";
-import { PROVIDER_DOMAINS, readBusinessUnit } from "./trustpilot-api.ts";
+import { PROVIDER_PAGES } from "./provider-pages.ts";
 
 const handler = await captureHandler(() => import("./index.ts"));
-const unit = (domain: string, trustScore = 4.5, total = 2819) => ({
-  id: "46d6a890000064000500e0c3",
-  displayName: "A business",
-  name: { identifying: domain, referring: [domain] },
-  numberOfReviews: { total, usedForTrustScoreCalculation: total },
-  score: { trustScore, stars: 4.5 },
-  status: "active",
-});
+const IDS = Object.keys(PROVIDER_PAGES);
+
+const saved = Object.fromEntries(
+  await Promise.all(
+    IDS.map(async (id) => {
+      const file = await Deno.open(
+        new URL(`./fixtures/${id}-2027-01-02.html.gz`, import.meta.url),
+      );
+      const text = await new Response(
+        file.readable.pipeThrough(new DecompressionStream("gzip")),
+      ).text();
+      return [new URL(PROVIDER_PAGES[id]!.url).hostname, text] as const;
+    }),
+  ),
+);
+
+interface Write {
+  id: string;
+  row: Record<string, unknown>;
+}
 
 async function refresh(
   options: {
-    key?: string | null;
     token?: string;
     caller?: Caller;
-    answer?: (domain: string, call: number) => Response;
+    /** Providers whose one visit of today was already made. */
+    visited?: Record<
+      string,
+      { last_status: string; last_error: string | null }
+    >;
+    columnMissing?: boolean;
+    answer?: (url: URL) => Response | null;
   } = {},
 ) {
-  const asked: Array<{ host: string; domain: string; key: string | null }> = [];
-  const writes: Array<Record<string, unknown>> = [];
+  const asked: Array<{ url: string; agent: string | null; redirect: string }> =
+    [];
+  const results: Write[] = [];
+  const claims: string[] = [];
   let result: { status: number; body: Record<string, unknown> } | undefined;
   await withFakeSupabase(
     options.caller ?? {},
@@ -36,16 +55,50 @@ async function refresh(
       globalThis.fetch = async (input, init) => {
         const request = new Request(input, init);
         const url = new URL(request.url);
-        if (url.pathname.endsWith("/provider_ratings"))
-          writes.push(
-            (await request.clone().json()) as Record<string, unknown>,
-          );
-        if (!url.hostname.endsWith(".test"))
+        if (url.pathname.endsWith("/provider_ratings")) {
+          if (request.method === "GET")
+            return options.columnMissing
+              ? Response.json(
+                  { code: "42703", message: "column does not exist" },
+                  { status: 400 },
+                )
+              : Response.json(
+                  IDS.map((provider_id) => ({
+                    provider_id,
+                    is_provider_stated: false,
+                    last_status: "not_checked",
+                    last_error: null,
+                    ...options.visited?.[provider_id],
+                  })),
+                );
+          const id = url.searchParams.get("provider_id")!.replace("eq.", "");
+          const row = (await request.json()) as Record<string, unknown>;
+          if (url.searchParams.has("or")) {
+            assertStringIncludes(
+              url.searchParams.get("or")!,
+              `last_attempt_at.lt.${new Date().toISOString().slice(0, 10)}T00:00:00Z`,
+            );
+            claims.push(id);
+            return Response.json(
+              options.visited?.[id] ? [] : [{ provider_id: id }],
+            );
+          }
+          results.push({ id, row });
+          return new Response(null, { status: 204 });
+        }
+        if (!url.hostname.endsWith(".test")) {
           asked.push({
-            host: url.hostname,
-            domain: url.searchParams.get("name") ?? "",
-            key: request.headers.get("apikey"),
+            url: url.href,
+            agent: request.headers.get("user-agent"),
+            redirect: request.redirect,
           });
+          return (
+            options.answer?.(url) ??
+            (url.pathname === "/robots.txt"
+              ? new Response("User-agent: *\nDisallow: /cart")
+              : new Response(saved[url.hostname]))
+          );
+        }
         return await fake(input, init);
       };
       const response = await handler(
@@ -56,144 +109,212 @@ async function refresh(
       );
       result = { status: response.status, body: await response.json() };
     },
-    { TRUSTPILOT_API_KEY: options.key === undefined ? "key" : options.key },
-    (url) => {
-      if (url.pathname.endsWith("/auth/v1/admin/users"))
-        return Response.json({}, { status: 401 });
-      if (url.pathname.endsWith("/provider_ratings"))
-        return new Response(null, { status: 201 });
-      if (url.hostname === "api.trustpilot.com") {
-        const domain = url.searchParams.get("name") ?? "";
-        return (
-          options.answer?.(domain, asked.length) ?? Response.json(unit(domain))
-        );
-      }
-      return null;
-    },
+    {},
+    (url) =>
+      url.pathname.endsWith("/auth/v1/admin/users")
+        ? Response.json({}, { status: 401 })
+        : null,
   );
-  return { ...result!, asked, writes };
+  return { ...result!, asked, results, claims };
 }
 
-Deno.test("without a key it asks nobody and answers an error", async () => {
-  const { status, body, asked, writes } = await refresh({ key: null });
-  assertEquals(
-    [status, body["ok"], body["configured"], body["checked"]],
-    [503, undefined, false, 0],
-  );
-  assertEquals(
-    String(body["error"]).startsWith("No Trustpilot API key is set"),
-    true,
-  );
-  assertEquals(asked, []);
-  assertEquals(
-    writes.map((row) => row["last_status"]),
-    ["no_key"],
-  );
-  assertEquals("rating" in writes[0]! || "checked_at" in writes[0]!, false);
-});
+const rowOf = (results: Write[], id: string) =>
+  results.find((write) => write.id === id)?.row ?? {};
 
 Deno.test(
-  "with a key all nine providers are read from the official API, and only from there",
+  "each provider's own page is asked for once, with an honest name, and no review platform",
   async () => {
-    const { status, body, asked, writes } = await refresh();
-    assertEquals([status, body["checked"]], [200, 9]);
+    const { status, body, asked } = await refresh();
+    assertEquals([status, body["checked"]], [200, 4]);
     assertEquals(
-      new Set(asked.map((call) => call.host)),
-      new Set(["api.trustpilot.com"]),
+      asked.map((call) => call.url),
+      IDS.flatMap((id) => {
+        const { url } = PROVIDER_PAGES[id]!;
+        return [new URL("/robots.txt", url).href, url];
+      }),
     );
-    assertEquals(
-      asked.map((call) => call.domain),
-      Object.values(PROVIDER_DOMAINS),
-    );
-    assertEquals(
-      asked.every((call) => call.key === "key"),
-      true,
-    );
-    const edge = writes.find(
-      (row) => row["provider_id"] === "sports-blood-tests",
-    );
-    assertEquals(
+    for (const { url, agent, redirect } of asked) {
+      assertEquals(/trustpilot\.com|feefo\.com|google\.com/.test(url), false);
+      assertStringIncludes(agent ?? "", "YourHealthCheckupBot/1.0");
+      assertEquals(redirect, "manual");
+    }
+  },
+);
+
+Deno.test("a score is stored as the provider's own statement", async () => {
+  const { results } = await refresh();
+  assertEquals(
+    results.map(({ id, row }) => [
+      id,
+      row["source"],
+      row["rating"],
+      row["review_count"],
+      row["source_url"],
+      row["is_provider_stated"],
+      row["last_status"],
+    ]),
+    [
       [
-        edge?.["rating"],
-        edge?.["review_count"],
-        edge?.["last_status"],
-        edge?.["source_url"],
-      ],
-      [
+        "lola-health",
+        "trustpilot",
         4.5,
-        2819,
+        null,
+        "https://lolahealth.com/",
+        true,
         "ok",
-        "https://uk.trustpilot.com/review/www.sportsbloodtests.co.uk",
       ],
+      [
+        "goodbody-clinic",
+        "trustpilot",
+        4.8,
+        null,
+        "https://goodbodyclinic.com/",
+        true,
+        "ok",
+      ],
+      [
+        "medichecks",
+        "feefo",
+        4.7,
+        null,
+        "https://www.medichecks.com/",
+        true,
+        "ok",
+      ],
+      [
+        "clinilabs",
+        "google",
+        4.9,
+        383,
+        "https://www.clinilabs.co.uk/",
+        true,
+        "ok",
+      ],
+    ],
+  );
+  for (const { row } of results)
+    assertEquals(
+      new Date(String(row["checked_at"])).toISOString().slice(0, 10),
+      new Date().toISOString().slice(0, 10),
     );
-    assertEquals(edge?.["checked_at"], edge?.["last_attempt_at"]);
-  },
-);
+});
 
 Deno.test(
-  "a provider that is not listed keeps no invented score and is not a failure",
+  "a provider that cannot be read keeps its score and check date, and is named",
   async () => {
-    const { status, body, writes } = await refresh({
-      answer: (domain) =>
-        domain === "clinilabs.co.uk"
-          ? Response.json({ message: "Not found" }, { status: 404 })
-          : domain === "lolahealth.com"
-            ? Response.json(unit(domain, 0, 0))
-            : Response.json(unit(domain)),
-    });
-    assertEquals(
-      [status, body["checked"], body["unrated"]],
-      [200, 7, ["lola-health", "clinilabs"]],
-    );
-    const row = writes.find((write) => write["provider_id"] === "clinilabs");
-    assertEquals(
-      [row?.["last_status"], "rating" in row!, "checked_at" in row!],
-      ["not_listed", false, false],
-    );
+    const cases: Array<
+      [string, (url: URL) => Response | null, string, string]
+    > = [
+      [
+        "changed page",
+        (url) =>
+          url.pathname === "/" ? new Response("<p>New look</p>") : null,
+        "score_not_found",
+        "the page no longer states a score with the name Feefo where it did",
+      ],
+      [
+        "server error",
+        (url) =>
+          url.pathname === "/" ? new Response("", { status: 503 }) : null,
+        "page_unavailable",
+        "its page answered HTTP 503",
+      ],
+      [
+        "moved page",
+        (url) =>
+          url.pathname === "/"
+            ? new Response(null, {
+                status: 301,
+                headers: { Location: "https://www.feefo.com/" },
+              })
+            : null,
+        "page_unavailable",
+        "its page answered HTTP 301",
+      ],
+      [
+        "robots.txt refuses",
+        (url) =>
+          url.pathname === "/robots.txt"
+            ? new Response("User-agent: *\nDisallow: /")
+            : null,
+        "robots_refused",
+        "its robots.txt does not allow the page to be read",
+      ],
+      [
+        "robots.txt unreadable",
+        (url) =>
+          url.pathname === "/robots.txt"
+            ? new Response("", { status: 500 })
+            : null,
+        "page_unavailable",
+        "its robots.txt could not be read (HTTP 500)",
+      ],
+    ];
+    for (const [name, answer, lastStatus, reason] of cases) {
+      const { status, body, results, asked } = await refresh({
+        answer: (url) =>
+          url.hostname === "www.medichecks.com" ? answer(url) : null,
+      });
+      assertEquals([name, status], [name, 502]);
+      assertEquals(
+        body["error"],
+        `Ratings were not fully refreshed. medichecks: ${reason}.`,
+      );
+      assertEquals(body["rated"], [
+        "lola-health",
+        "goodbody-clinic",
+        "clinilabs",
+      ]);
+      const { updated_at: _when, ...row } = rowOf(results, "medichecks");
+      assertEquals(row, { last_status: lastStatus, last_error: reason });
+      const visits = asked.filter(
+        (c) => c.url === "https://www.medichecks.com/",
+      );
+      assertEquals(visits.length, name.startsWith("robots") ? 0 : 1);
+    }
   },
 );
 
-Deno.test("a refused key stops at once and is an error", async () => {
-  const { status, body, asked } = await refresh({
-    answer: () => Response.json({}, { status: 401 }),
-  });
-  assertEquals([status, asked.length], [502, 1]);
+Deno.test("a second run on the same day asks no provider again", async () => {
+  const ok = { last_status: "ok", last_error: null };
+  const visited = Object.fromEntries(IDS.map((id) => [id, ok]));
+  const again = await refresh({ visited });
   assertEquals(
-    body["error"],
-    "Ratings were not fully refreshed. Trustpilot refused the API key (HTTP 401).",
+    [again.status, again.asked, again.results, again.body["skipped"]],
+    [200, [], [], IDS],
+  );
+  // A failure earlier today is still a failure, not a healthy second run.
+  const failed = await refresh({
+    visited: {
+      ...visited,
+      medichecks: {
+        last_status: "page_unavailable",
+        last_error: "its page did not answer",
+      },
+    },
+  });
+  assertEquals([failed.status, failed.asked], [502, []]);
+  assertStringIncludes(
+    String(failed.body["error"]),
+    "medichecks: already checked today, and its page did not answer",
   );
 });
 
 Deno.test(
-  "a provider that cannot be read is tried again, then named; its old score stays",
+  "before the database change it asks nobody and stores nothing",
   async () => {
-    const { status, body, writes, asked } = await refresh({
-      answer: (domain) =>
-        domain === "randoxhealth.com"
-          ? new Response("busy", { status: 503 })
-          : Response.json(unit(domain)),
+    const { status, body, asked, results, claims } = await refresh({
+      columnMissing: true,
     });
-    assertEquals([status, asked.length], [502, 10]);
-    assertEquals(
-      body["error"],
-      "Ratings were not fully refreshed. randox: Trustpilot answered HTTP 503.",
-    );
-    const row = writes.find((write) => write["provider_id"] === "randox");
-    assertEquals(
-      [row?.["last_status"], "rating" in row!],
-      ["unreadable", false],
-    );
+    assertEquals([status, asked, results, claims], [503, [], [], []]);
+    assertStringIncludes(String(body["error"]), "has not been applied");
   },
 );
 
 Deno.test(
   "only the scheduled call and an admin with two-step sign-in may run it",
   async () => {
-    // An allowed caller gets as far as the missing key, which is a 503.
-    assertEquals(
-      (await refresh({ key: null, token: userToken("aal2") })).status,
-      503,
-    );
+    assertEquals((await refresh({ token: userToken("aal2") })).status, 200);
     const cases: Array<[string, Caller, number]> = [
       ["", {}, 401],
       [userToken("aal1"), {}, 403],
@@ -202,29 +323,9 @@ Deno.test(
     for (const [token, caller, status] of cases) {
       const result = await refresh({ token, caller });
       assertEquals(
-        [result.status, result.asked, result.writes],
-        [status, [], []],
+        [result.status, result.asked, result.claims, result.results],
+        [status, [], [], []],
       );
     }
-  },
-);
-
-Deno.test(
-  "a score is taken only for the business asked about, and only in range",
-  () => {
-    assertEquals(
-      readBusinessUnit(unit("medichecks.com"), "www.medichecks.com").state,
-      "rated",
-    );
-    for (const body of [
-      unit("other.com"),
-      { ...unit("a.com"), score: null },
-      { ...unit("a.com"), numberOfReviews: {} },
-      unit("a.com", 7),
-      unit("a.com", 4.5, 1.5),
-      null,
-      "x",
-    ])
-      assertEquals(readBusinessUnit(body, "a.com").state, "unreadable");
   },
 );

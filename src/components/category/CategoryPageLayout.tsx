@@ -1,4 +1,3 @@
-import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useState, useMemo } from "react";
 import { Helmet } from "react-helmet-async";
@@ -110,7 +109,6 @@ export function CategoryPageLayout({
   breadcrumbs,
   subsectionNav,
 }: CategoryPageLayoutProps) {
-  const { getRating } = useProviderRatings();
   const [sort, setSort] = useState("popular");
   // First-screen details arrive with the page (same key as the route's
   // prefetch); the remaining cards fetch theirs once the page is interactive.
@@ -159,20 +157,13 @@ export function CategoryPageLayout({
       case "turnaround":
         sorted.sort((a, b) => a.turnaroundDays - b.turnaroundDays);
         break;
-      case "rating":
-        sorted.sort(
-          (a, b) =>
-            (getRating(b.providerId ?? b.provider)?.rating ?? 0) -
-            (getRating(a.providerId ?? a.provider)?.rating ?? 0),
-        );
-        break;
       case "popular":
       default:
         sorted.sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0));
         break;
     }
     return sorted;
-  }, [hydratedTests, sort, getRating]);
+  }, [hydratedTests, sort]);
 
   return (
     <>

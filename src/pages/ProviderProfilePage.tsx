@@ -23,14 +23,12 @@ import {
 import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
-import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
 import { providerPageDescription } from "@/lib/seo/provider-page-description";
 import { ProviderTestsGrid } from "@/components/providers/ProviderTestsGrid";
 import { normalizeProviderId } from "@/constants/providers";
 
 const ProviderProfilePage = () => {
   const { providerId } = useParams();
-  const { getRating } = useProviderRatings();
 
   const canonicalProviderId = normalizeProviderId(providerId ?? "");
   const provider = detailedProviders.find((p) => p.id === canonicalProviderId);
@@ -55,7 +53,6 @@ const ProviderProfilePage = () => {
 
   const brand = getBranding(provider.name);
 
-  const providerRatingData = getRating(provider.id) ?? getRating(provider.name);
   const websiteUrl = provider.website
     ? buildProviderWebsiteUrl(provider.website, provider.id)
     : null;
@@ -66,7 +63,7 @@ const ProviderProfilePage = () => {
         <title>{`${provider.name} reviews and tests | YourHealth Checkup`}</title>
         <meta
           name="description"
-          content={providerPageDescription(provider.name, providerRatingData)}
+          content={providerPageDescription(provider.name)}
         />
         <link
           rel="canonical"
@@ -217,14 +214,6 @@ const ProviderProfilePage = () => {
                 </p>
               </div>
             </div>
-            {providerRatingData && (
-              <div className="flex items-center gap-3 p-3 bg-card rounded-lg">
-                <ProviderRatingBadge
-                  provider={provider.id}
-                  className="text-sm"
-                />
-              </div>
-            )}
             <div className="flex items-center gap-3 p-3 bg-card rounded-lg">
               <Clock
                 className="w-5 h-5 flex-shrink-0"

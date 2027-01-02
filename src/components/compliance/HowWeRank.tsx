@@ -67,6 +67,11 @@ const CADENCE: readonly Item[] = [
   },
   {
     icon: FileSearch,
+    title: "Review scores",
+    body: "The overall score a provider states on its own website, with the review platform it names there. Checked once a day and hidden after 60 days without a successful check. We do not verify the score, and it never affects how results are ordered: scores from different platforms are not comparable. Providers that state no score show none.",
+  },
+  {
+    icon: FileSearch,
     title: "Provider profiles",
     body: "Accreditation, contact details and services re-checked at least quarterly, and on any detected change.",
   },

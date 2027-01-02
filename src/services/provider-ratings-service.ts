@@ -2,25 +2,40 @@ import { supabase } from "@/integrations/supabase/client";
 
 /**
  * How long a stored rating is shown. Ratings are refreshed daily, so one that is
- * two months old has failed about sixty checks in a row. The score of a provider
- * with thousands of reviews moves slowly, but past this point we can no longer
- * vouch for it. Every place that shows a rating reads it through this file.
+ * two months old has failed about sixty checks in a row, and past this point we
+ * can no longer say the provider still states it. Every place that shows a
+ * rating reads it through this file.
  */
 export const MAX_RATING_AGE_DAYS = 60;
 
-/** A provider star rating from public.provider_ratings, recent enough to show. */
-export interface LiveProviderRating {
+/** The review platforms a provider can name, and how each is written. */
+const PLATFORM_NAMES: Readonly<Record<string, string>> = {
+  trustpilot: "Trustpilot",
+  feefo: "Feefo",
+  google: "Google",
+};
+
+/**
+ * The overall review score a provider states on its own website, recent enough
+ * to show. Scores from different platforms are not comparable: never sort,
+ * rank, filter or badge by them.
+ */
+export interface ProviderStatedRating {
   providerId: string;
-  source: string | null;
-  sourceUrl: string | null;
+  /** The review platform the provider names beside its score. */
+  platform: string;
+  /** The page of the provider's own website that states it. */
+  sourceUrl: string;
   rating: number;
-  reviewCount: number;
-  /** When the source last gave this rating. Shown wherever the rating is. */
+  /** Null when the provider does not state how many reviews it has. */
+  reviewCount: number | null;
+  /** When the provider's page last stated this score. Shown with the rating. */
   checkedAt: string;
 }
 
 interface ProviderRatingRow {
   provider_id: string;
+  is_provider_stated: boolean;
   source: string | null;
   source_url: string | null;
   rating: number | null;
@@ -29,46 +44,48 @@ interface ProviderRatingRow {
 }
 
 /**
- * Rows with no rating, no reviews, no check date or a check that is too old are
- * dropped, never estimated.
+ * Rows that are not a provider's own statement, name no known platform or page,
+ * hold no score, or have no recent check are dropped, never estimated.
  */
 export function toLiveRatings(
-  rows: ProviderRatingRow[],
+  rows: readonly ProviderRatingRow[],
   now: number = Date.now(),
-): LiveProviderRating[] {
+): ProviderStatedRating[] {
   return rows.flatMap((r) => {
     const age = r.checked_at === null ? NaN : now - Date.parse(r.checked_at);
-    if (r.checked_at === null || !(age <= MAX_RATING_AGE_DAYS * 86_400_000)) {
-      return [];
-    }
     const rating = r.rating === null ? NaN : Number(r.rating);
-    const reviewCount = r.review_count === null ? NaN : Number(r.review_count);
+    const platform = PLATFORM_NAMES[r.source ?? ""];
     if (
-      !Number.isFinite(rating) ||
-      !Number.isFinite(reviewCount) ||
-      reviewCount <= 0
+      r.is_provider_stated !== true ||
+      !platform ||
+      !r.source_url ||
+      r.checked_at === null ||
+      !(age <= MAX_RATING_AGE_DAYS * 86_400_000) ||
+      !(rating >= 1 && rating <= 5)
     ) {
       return [];
     }
     return [
       {
         providerId: r.provider_id,
-        source: r.source,
+        platform,
         sourceUrl: r.source_url,
         rating,
-        reviewCount,
+        reviewCount: r.review_count || null,
         checkedAt: r.checked_at,
       },
     ];
   });
 }
 
-export async function fetchProviderRatings(): Promise<LiveProviderRating[]> {
+export async function fetchProviderRatings(): Promise<ProviderStatedRating[]> {
   const { data, error } = await supabase
     .from("provider_ratings")
-    .select(
-      "provider_id, source, source_url, rating, review_count, checked_at",
+    // Typed here: the generated types gain is_provider_stated only once the
+    // database change is live.
+    .select<string, ProviderRatingRow>(
+      "provider_id, is_provider_stated, source, source_url, rating, review_count, checked_at",
     );
   if (error) throw error;
-  return toLiveRatings(data ?? []);
+  return toLiveRatings(data);
 }
