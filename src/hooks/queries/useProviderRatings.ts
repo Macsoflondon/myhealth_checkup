@@ -9,9 +9,9 @@ import {
 const providerRatingsQueryKey = ["provider-ratings"] as const;
 
 /**
- * Live provider star ratings from public.provider_ratings. The lookup returns
- * null while loading or when a provider has no verified row; callers render
- * nothing in that case.
+ * Provider-stated ratings from public.provider_ratings. The lookup returns null
+ * while loading or when a provider states no score; callers render nothing in
+ * that case.
  */
 export function useProviderRatings(): {
   getRating: ProviderRatingLookup;

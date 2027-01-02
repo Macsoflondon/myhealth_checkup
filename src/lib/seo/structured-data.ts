@@ -133,8 +133,6 @@ interface ProviderSchemaInput {
   readonly providerName: string;
   readonly url: string;
   readonly description: string;
-  readonly rating?: number | null;
-  readonly reviewCount?: number | null;
 }
 
 /** MedicalBusiness + BreadcrumbList graph for a provider profile page. */
@@ -142,8 +140,6 @@ export const buildProviderSchema = ({
   providerName,
   url,
   description,
-  rating,
-  reviewCount,
 }: ProviderSchemaInput): readonly JsonLdNode[] => {
   const provider: JsonLdNode = {
     "@context": "https://schema.org",
@@ -154,16 +150,6 @@ export const buildProviderSchema = ({
     areaServed: "GB",
     isPartOf: { "@type": "WebSite", name: "YourHealth Checkup", url: SITE_URL },
   };
-
-  if (rating != null && reviewCount != null && reviewCount > 0) {
-    provider.aggregateRating = {
-      "@type": "AggregateRating",
-      ratingValue: rating,
-      reviewCount,
-      bestRating: 5,
-      worstRating: 1,
-    };
-  }
 
   return [
     provider,

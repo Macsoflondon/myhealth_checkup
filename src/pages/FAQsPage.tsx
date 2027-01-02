@@ -347,7 +347,7 @@ const faqCategories = [
     faqs: [
       {
         q: "How do you select providers?",
-        a: "We list UK providers that sell tests to the public and publish their prices. For each one we record what the UKAS and CQC public registers show, and its page shows what we hold a reference for.",
+        a: "We list UK providers that sell tests to the public and publish their prices. For each one we record what the UKAS and CQC public registers show, and its page shows what we hold a reference for. Review scores are not part of that: where a provider states a score on its own website, we show it with the review platform it names and the date we checked.",
         popular: true,
       },
       {

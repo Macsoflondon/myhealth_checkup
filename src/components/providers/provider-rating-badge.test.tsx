@@ -1,0 +1,48 @@
+import { render } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProviderStatedRating } from "@/services/provider-ratings-service";
+import { ProviderRatingBadge } from "./ProviderRatingBadge";
+
+const state = vi.hoisted(() => ({ rating: null as unknown }));
+vi.mock("@/hooks/queries/useProviderRatings", () => ({
+  useProviderRatings: () => ({ getRating: () => state.rating }),
+}));
+
+const RATING: ProviderStatedRating = {
+  providerId: "medichecks",
+  platform: "Feefo",
+  sourceUrl: "https://www.medichecks.com/",
+  rating: 4.7,
+  reviewCount: null,
+  checkedAt: "2027-01-02T02:50:04Z",
+};
+
+describe("ProviderRatingBadge", () => {
+  beforeEach(() => {
+    state.rating = RATING;
+  });
+
+  it("says where the score comes from, links to the page and gives the date", () => {
+    const { container, getByRole } = render(
+      <ProviderRatingBadge provider="medichecks" />,
+    );
+    expect(container.textContent).toBe(
+      "4.7 out of 5 on Feefo, as stated on the provider’s website. Checked 02/01/2027",
+    );
+    expect(getByRole("link").getAttribute("href")).toBe(RATING.sourceUrl);
+  });
+
+  it("gives a number of reviews only when one is stored", () => {
+    state.rating = { ...RATING, platform: "Google", reviewCount: 1383 };
+    const { container } = render(<ProviderRatingBadge provider="clinilabs" />);
+    expect(container.textContent).toContain(
+      "4.7 out of 5 on Google from 1,383 reviews, as stated on",
+    );
+  });
+
+  it("shows nothing for a provider with no stated score", () => {
+    state.rating = null;
+    const { container } = render(<ProviderRatingBadge provider="randox" />);
+    expect(container.innerHTML).toBe("");
+  });
+});

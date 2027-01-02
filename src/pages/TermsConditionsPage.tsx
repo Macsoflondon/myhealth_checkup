@@ -49,9 +49,7 @@ const TermsConditionsPage = () => {
                 </p>
                 <ul className="list-disc pl-6 space-y-2">
                   <li>Test comparison and price monitoring</li>
-                  <li>
-                    Trustpilot ratings of providers, where we hold a recent one
-                  </li>
+                  <li>Review scores as stated on providers’ own websites</li>
                   <li>Educational health content</li>
                   <li>AI-powered test recommendations</li>
                   <li>Links to book on each provider's own website</li>

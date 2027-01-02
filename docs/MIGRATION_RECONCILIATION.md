@@ -397,6 +397,23 @@ Before this commit the repository and production held the same 536 versions (md5
 - **Test input:** `scripts/sql-tests/public-score-columns.test.sql` now loads the final migration,
   through `scripts/sql-tests/run-public-score-columns.sh`, on a throwaway database.
 
+## Update, 2 January 2027: approved provider-stated ratings schema and public read rule
+
+- **New migration `20270102125200` provider_stated_ratings.** Promotes
+  `docs/access-rules-review-2027-01-02-provider-stated-ratings.sql`, explicitly approved by the
+  owner after publishing the provider-stated ratings pages, with its executable SQL and rollback
+  unchanged. Adds `is_provider_stated`, allows nullable `source`, clears the three older
+  Trustpilot-scraped scores from 09/11/2026, constrains stored scores to provider-stated values
+  between 1 and 5 from `trustpilot`, `feefo` or `google` with a source page and check date
+  (optional review count), and replaces the public read policy with
+  `Public can read provider-stated ratings` (within 60 days, no review-count requirement).
+- **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
+  integration applies it after the commit reaches GitHub; live verification and the first refresh
+  run follow separately.
+- **Test input:** `scripts/sql-tests/provider-stated-ratings.test.sql` and
+  `scripts/sql-tests/run-provider-stated-ratings.sh` now load the final migration and its rollback
+  on a throwaway database.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`

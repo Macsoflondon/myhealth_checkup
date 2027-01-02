@@ -323,8 +323,6 @@ export const buildCollectionHead = ({
 interface ProviderHeadInput {
   readonly providerId: string;
   readonly providerName: string;
-  readonly rating?: number | null;
-  readonly reviewCount?: number | null;
 }
 
 /**
@@ -335,13 +333,11 @@ interface ProviderHeadInput {
 export const buildProviderHead = ({
   providerId,
   providerName,
-  rating,
-  reviewCount,
 }: ProviderHeadInput) => {
   const path = `/provider/${providerId}`;
   const url = canonicalUrl(path);
   const title = providerPageTitle(providerName);
-  const description = providerPageDescription(providerName, null);
+  const description = providerPageDescription(providerName);
   const base = buildRouteHead({ title, description, path });
 
   return {
@@ -351,8 +347,6 @@ export const buildProviderHead = ({
         providerName,
         url,
         description,
-        rating,
-        reviewCount,
       }),
     ),
   };

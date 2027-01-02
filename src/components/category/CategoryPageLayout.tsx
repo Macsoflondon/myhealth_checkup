@@ -1,4 +1,3 @@
-import { useProviderRatings } from "@/hooks/queries/useProviderRatings";
 import {
   ShowMoreTests,
   useShownTests,
@@ -142,7 +141,6 @@ export function CategoryPageLayout({
   breadcrumbs,
   subsectionNav,
 }: CategoryPageLayoutProps) {
-  const { getRating } = useProviderRatings();
   const { isSoldOut } = useSoldOutTests();
   const [sort, setSort] = useState("popular");
   const gridId = useId();
@@ -196,20 +194,13 @@ export function CategoryPageLayout({
       case "turnaround":
         sorted.sort((a, b) => a.turnaroundDays - b.turnaroundDays);
         break;
-      case "rating":
-        sorted.sort(
-          (a, b) =>
-            (getRating(b.providerId ?? b.provider)?.rating ?? 0) -
-            (getRating(a.providerId ?? a.provider)?.rating ?? 0),
-        );
-        break;
       case "popular":
       default:
         sorted.sort((a, b) => (b.popular ? 1 : 0) - (a.popular ? 1 : 0));
         break;
     }
     return soldOutLast(sorted, (test) => isSoldOut(String(test.id)));
-  }, [hydratedTests, sort, getRating, isSoldOut]);
+  }, [hydratedTests, sort, isSoldOut]);
 
   // What a visitor can buy alone: an add-on is no product with an offer.
   const priced = filtered.filter((t) => (t.priceNum ?? 0) > 0 && !t.isAddon);

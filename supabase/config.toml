@@ -259,8 +259,8 @@ verify_jwt = false
 [functions.randox-kit-images]
 verify_jwt = false
 
-# Provider star ratings (Trustpilot), run daily by pg_cron via
-# call_edge_with_service_role. Security: service-role bearer checked in code.
+# Provider-stated ratings, read from each provider's own website once a day by
+# pg_cron (refresh-provider-ratings) via call_edge_with_service_role. Security: service-role bearer checked in code.
 [functions.refresh-trustpilot-ratings]
 verify_jwt = false
 
