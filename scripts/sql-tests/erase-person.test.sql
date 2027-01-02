@@ -141,7 +141,7 @@ grant all on erased to authenticated;
 set role authenticated;
 insert into erased select public.admin_erase_person('Kingfisher@example.test', :'tab', :'why');
 reset role;
-select check_that((select e.done = l.found from erased e, looked l), 'the erasure answers with the counts the look gave');
+select check_that((select e.done - 'files_waiting' = l.found from erased e, looked l), 'the erasure answers with the counts the look gave');
 -- One check for each table: nothing names the person, and the other person's rows stay.
 \set words 'kingfisher|quill|00000000aaaa|00000000cccc'
 select check_that(rows_naming(t.store::regclass, :'words') = 0 and rows_naming(t.store::regclass, '.') = t.stay,
@@ -168,6 +168,9 @@ select check_that(
        from public.admin_activity_log where action = 'person_data_erased')
   and exists (select 1 from public.admin_activity_log where action = 'person_data_looked_up'),
   'the change log holds the counts, the reason and the admin, and nothing about the person');
+select check_that((select done ->> 'files_waiting' = '2' from erased)
+  and (select new_value ->> 'files_waiting' = '2' from public.admin_activity_log where action = 'person_data_erased'),
+  'the answer and the change log say how many uploaded files are still to be deleted');
 set role authenticated;
 select check_that(breaks(:'erase', 'P0002'), 'a second request finds nothing and says so');
 

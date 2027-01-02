@@ -55,6 +55,7 @@ declare
   v_where text;
   v_rows bigint;
   v_account uuid;
+  v_files bigint := 0;
   s record;
 begin
   if v_email is null and v_session is null then
@@ -142,6 +143,9 @@ begin
          or e.payload -> 'traits' ->> 'user_id' = v_account::text;
       -- Takes the sign-in sessions and every table that cascades with it.
       delete from auth.users u where u.id = v_account;
+      -- Files that are still there until the hourly job has run.
+      v_files := v_files + (select count(*) from private.record_purge_queue q
+        where q.user_id = v_account and q.storage_path is not null and q.completed_at is null);
     end loop;
     -- After the account: nothing may copy the profile again on its way out.
     update public.audit_logs a set new_data = null, old_data = null
@@ -154,7 +158,9 @@ begin
     'account', case when v_staff then 'staff'
                     when cardinality(v_accounts) > 0 then 'member' else 'none' end,
     'alert_recipient', exists (select 1 from public.security_alert_recipients r
-                               where lower(btrim(r.email)) = v_email));
+                               where lower(btrim(r.email)) = v_email))
+    -- Named only when there are some, so "erased" is never said of a file that is still kept.
+    || case when v_files > 0 then jsonb_build_object('files_waiting', v_files) else '{}'::jsonb end;
 end;
 $function$;
 
@@ -227,7 +233,9 @@ begin
   insert into public.admin_activity_log
     (admin_user_id, action, resource_type, resource_name, new_value, success)
   values (v_uid, 'person_data_erased', 'personal_data', 'One person',
-    jsonb_build_object('reason', v_reason, 'held', v_done -> 'held', 'account', v_done -> 'account'), true);
+    jsonb_build_object('reason', v_reason, 'held', v_done -> 'held', 'account', v_done -> 'account')
+      || case when v_done ? 'files_waiting' then jsonb_build_object('files_waiting', v_done -> 'files_waiting')
+              else '{}'::jsonb end, true);
   return v_done;
 end;
 $function$;
