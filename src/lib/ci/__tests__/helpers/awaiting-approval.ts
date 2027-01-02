@@ -21,21 +21,9 @@ export interface Draft {
   casts: readonly string[];
 }
 
-export const AWAITING_APPROVAL: readonly Draft[] = [
-  {
-    // Review scores, written on 02/01/2027: a score is stored only with the
-    // provider's listing on the review platform, and an admin can take one
-    // provider's score off the site.
-    file: "docs/access-rules-review-2027-01-02-review-listings.sql",
-    functions: ["admin_provider_scores", "admin_set_provider_score_hidden"],
-    columns: [
-      "provider_ratings.listing_url",
-      "provider_ratings.hidden_at",
-      "provider_ratings.hidden_reason",
-    ],
-    casts: ["api/supabase/provider-scores.api.ts"],
-  },
-];
+// None waits today. The review scores draft of 02/01/2027 was applied the same
+// day as migration 20270102165200, and its names are in the generated types.
+export const AWAITING_APPROVAL: readonly Draft[] = [];
 
 const waiting = AWAITING_APPROVAL.filter(({ file }) => existsSync(file));
 export const awaitedFunctions: ReadonlySet<string> = new Set(

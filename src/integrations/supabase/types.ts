@@ -5503,10 +5503,13 @@ export type Database = {
       provider_ratings: {
         Row: {
           checked_at: string | null
+          hidden_at: string | null
+          hidden_reason: string | null
           is_provider_stated: boolean
           last_attempt_at: string | null
           last_error: string | null
           last_status: string | null
+          listing_url: string | null
           provider_id: string
           rating: number | null
           review_count: number | null
@@ -5517,10 +5520,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           checked_at?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
           is_provider_stated?: boolean
           last_attempt_at?: string | null
           last_error?: string | null
           last_status?: string | null
+          listing_url?: string | null
           provider_id: string
           rating?: number | null
           review_count?: number | null
@@ -5530,10 +5536,13 @@ export type Database = {
         }
         Update: {
           checked_at?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
           is_provider_stated?: boolean
           last_attempt_at?: string | null
           last_error?: string | null
           last_status?: string | null
+          listing_url?: string | null
           provider_id?: string
           rating?: number | null
           review_count?: number | null
@@ -9560,6 +9569,7 @@ export type Database = {
           status: string
         }[]
       }
+      admin_provider_scores: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_request_price_sync: { Args: { p_provider?: string }; Returns: Json }
       admin_set_category_rule: {
         Args: {
@@ -9568,6 +9578,10 @@ export type Database = {
           p_source_section: string
         }
         Returns: Json
+      }
+      admin_set_provider_score_hidden: {
+        Args: { p_hidden: boolean; p_provider_id: string; p_reason: string }
+        Returns: undefined
       }
       admin_set_test_master: {
         Args: { p_from: string; p_test_id: string; p_to: string }

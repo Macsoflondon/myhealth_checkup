@@ -12,9 +12,8 @@ import { AWAITING_APPROVAL } from "./helpers/awaiting-approval";
 const TYPES = "src/integrations/supabase/types.ts";
 
 describe("database changes that wait for the owner", () => {
-  it.each(AWAITING_APPROVAL)(
-    "$file is a draft outside the migrations and creates what its entry names",
-    (draft) => {
+  it("each is a draft outside the migrations and creates what its entry names", () => {
+    for (const draft of AWAITING_APPROVAL) {
       expect(draft.file).toMatch(/^docs\/[\w.-]+\.sql$/);
       // Applied means moved into supabase/migrations: take the entry out then.
       expect(existsSync(draft.file), draft.file).toBe(true);
@@ -33,8 +32,8 @@ describe("database changes that wait for the owner", () => {
       }
       for (const file of draft.casts)
         expect(existsSync(join("src", file)), file).toBe(true);
-    },
-  );
+    }
+  });
 
   it("an entry goes once the generated types hold what it names", () => {
     const types = readFileSync(TYPES, "utf8");
@@ -53,8 +52,14 @@ describe("database changes that wait for the owner", () => {
   });
 
   it("would see an applied draft", () => {
-    const tables = columnsInTypes(readFileSync(TYPES, "utf8"));
-    expect(tables.get("provider_ratings")?.has("rating")).toBe(true);
-    expect(tables.get("provider_ratings")?.has("listing_url")).toBe(false);
+    // The review scores draft went this way on 02/01/2027: its columns and
+    // functions are in the types, so an entry for it would have to go.
+    const types = readFileSync(TYPES, "utf8");
+    const tables = columnsInTypes(types);
+    for (const column of ["rating", "listing_url", "hidden_at"])
+      expect(tables.get("provider_ratings")?.has(column), column).toBe(true);
+    expect(tables.get("provider_ratings")?.has("no_such_column")).toBe(false);
+    expect(types).toMatch(/^ {6}admin_provider_scores:/m);
+    expect(types).toMatch(/^ {6}admin_set_provider_score_hidden:/m);
   });
 });

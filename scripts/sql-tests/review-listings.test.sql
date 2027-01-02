@@ -1,4 +1,4 @@
--- Stand-ins plus scenario checks for docs/access-rules-review-2027-01-02-review-listings.sql.
+-- Stand-ins plus scenario checks for supabase/migrations/20270102165200_review_score_listings.sql.
 -- Run through run-review-listings.sh only. Never load into a real project.
 \set ON_ERROR_STOP 1
 do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
@@ -93,7 +93,7 @@ create function public.hide(_role text, _claims text, _hidden text, _reason text
 \set member '''{"sub":"00000000-0000-0000-0000-00000000000b","aal":"aal2"}'''
 \set why '''Report of 02/01/2027: the score looks wrong.'''
 
-\ir ../../docs/access-rules-review-2027-01-02-review-listings.sql
+\ir ../../supabase/migrations/20270102165200_review_score_listings.sql
 
 select check_that('no score without a listing is left', (select count(*)::text from provider_ratings
   where num_nonnulls(source, source_url, rating, review_count, checked_at) > 0 or is_provider_stated), '0');
