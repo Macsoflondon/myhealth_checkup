@@ -9,7 +9,11 @@ begin
 end $$;
 
 select word_check(
-  (select count(*) > 0 and bool_and(to_jsonb(a) - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'panel_label'] = b.j)
+  (select count(*) > 0 and bool_and(to_jsonb(a) - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'panel_label', 'clinical_review_stated']
+      -- Three that read false for a row that says nothing (20261231224558).
+      || jsonb_build_object('home_kit_available', coalesce(a.home_kit_available, false),
+           'clinic_visit_available', coalesce(a.clinic_visit_available, false),
+           'provider_url_verified', coalesce(a.provider_url_verified, false)) = b.j)
    from public.api_v1_tests a join public.api_before b using (id))
   and (select count(*) from public.api_v1_tests) = (select count(*) from public.api_before),
   'every column the API had keeps its value');
@@ -20,6 +24,25 @@ select word_check(
      where y.t - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'collection_fee_type', 'collection_fee_amount', 'panel_label'] <> x.t)
    from public.found_before b, (select public.mcp_find_tests_by_biomarker('e', null, 100) as j) n),
   'the search finds the same tests in the same order with the same fields');
+
+-- One row that says yes, one that says no, one that says nothing.
+with three as (select id, row_number() over (order by id) as n from public.api_v1_tests order by id limit 3)
+update public.provider_tests t
+set gp_review_included = case n when 1 then true when 2 then false end,
+    home_kit_available = case n when 1 then true when 2 then false end,
+    clinic_visit_available = case n when 1 then true when 2 then false end,
+    url_verified = case n when 1 then true when 2 then false end
+from three where t.id = three.id;
+select cache.refresh_unified_provider_tests(true);
+select word_check(
+  (select count(distinct (a.clinical_review_stated, a.home_kit_available, a.clinic_visit_available, a.provider_url_verified)) = 3
+   from (select * from public.api_v1_tests order by id limit 3) a),
+  'yes, no and nothing stay three answers in the API');
+select word_check(
+  (select count(*) > 0 and bool_and((a.clinical_review_stated, a.home_kit_available, a.clinic_visit_available, a.provider_url_verified)
+     is not distinct from (t.gp_review_included, t.home_kit_available, t.clinic_visit_available, t.url_verified))
+   from public.api_v1_tests a join public.provider_tests t using (id)),
+  'what a row does not say about a review, a kit, a clinic or its link is null');
 
 -- Every one of the four columns is set on both rows: the two tests are whichever
 -- sort first by a random id, and an earlier scenario left some rows with a unit

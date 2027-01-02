@@ -157,12 +157,17 @@ describe("turnaround", () => {
 
   it("says that a time is not stated, and never gives a provider's usual one", () => {
     expect(resolveTurnaround({})).toBe("Not stated");
-    expect(
-      resolveTurnaround({ turnaround_days_text: " ", turnaround_raw: null }),
-    ).toBe("Not stated");
-    expect(resolveTurnaround({ turnaround_raw: "Within 2 working days" })).toBe(
-      "Within 2 working days",
+    expect(resolveTurnaround({ turnaround_days_text: " " })).toBe("Not stated");
+    // No time in the words, so the cards show none.
+    expect(resolveTurnaround({ turnaround_days_text: "results" })).toBe(
+      "Not stated",
     );
+    expect(
+      resolveTurnaround({ turnaround_days_text: "Within 2 working days" }),
+    ).toBe("Within 2 working days");
+    expect(
+      resolveTurnaround({ turnaround_days_text: "Same-day results" }),
+    ).toBe("Same-day results");
   });
 
   it.each([

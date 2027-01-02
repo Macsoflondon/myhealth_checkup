@@ -210,6 +210,9 @@ describe.each(Object.keys(SURFACES))("an add-on on the %s", (name) => {
     for (const { element, said } of see) {
       // The name starts with the words on the control (WCAG 2.5.3).
       expect(said[1]).toBe(`${WORDS}: Albumin (opens in a new tab)`);
+      // Forty characters and more: on one line they leave a narrow card.
+      expect(element.className).not.toContain("whitespace-nowrap");
+      expect(element.className).not.toMatch(/(?:^| )h-\d/);
       if (!(element instanceof HTMLAnchorElement)) continue;
       const href = new URL(element.href);
       expect(href.origin + href.pathname).toBe(row.url);

@@ -34,7 +34,6 @@ export interface LiveTestRow {
   biomarkers_list?: unknown;
   /** Real scraped turnaround, when the provider stated one. */
   turnaround_days_text?: string | null;
-  turnaround_raw?: string | null;
   /** Real scraped collection info. */
   sample_type?: string | null;
   collection_method?: string | null;
@@ -155,10 +154,7 @@ export class TestDataTransformer {
       biomarkerCount,
       countLabel: test.count_label ?? null,
       biomarkersList,
-      turnaroundDays:
-        turnaroundInDays(test.turnaround_days_text) ??
-        turnaroundInDays(test.turnaround_raw) ??
-        undefined,
+      turnaroundDays: turnaroundInDays(test.turnaround_days_text) ?? undefined,
       userRating: undefined,
       url: test.url || undefined,
       url_verified: test.url_verified ?? null,

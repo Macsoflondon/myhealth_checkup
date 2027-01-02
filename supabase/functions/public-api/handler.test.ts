@@ -292,6 +292,56 @@ Deno.test(
 );
 
 Deno.test(
+  "what a row does not say is null, and the page's own no wins over an older record",
+  async () => {
+    const row = (id: string, over: Row): Row => ({
+      id,
+      test_name: id,
+      is_addon: false,
+      ...over,
+    });
+    const { body } = await api(
+      {
+        api_v1_tests: [
+          row("silent", { biomarkers: ["Ferritin", "Iron"] }),
+          row("says yes", {
+            clinical_review_stated: true,
+            home_kit_available: true,
+            clinic_visit_available: false,
+            provider_url_verified: false,
+          }),
+          row("says no", {
+            clinical_review_stated: false,
+            clinical_review_type: "included",
+          }),
+        ],
+      },
+      "/tests",
+    );
+    assert.deepEqual(
+      body.results.map((t: Row & Record<string, Row>) => [
+        t.price.clinical_review_stated,
+        t.price.clinical_review_type,
+        t.sample.home_kit_available,
+        t.sample.clinic_visit_available,
+        t.provider_url_verified,
+        t.biomarkers.count,
+      ]),
+      [
+        // Two names are held and no number is stated: not "2".
+        [null, null, null, null, null, null],
+        [true, null, true, false, false, null],
+        [false, "not_included", null, null, null, null],
+      ],
+    );
+    assert.match(
+      body.meta.known_limitations.join(" "),
+      /Do not read null as no review/,
+    );
+  },
+);
+
+Deno.test(
   "a count comes with the provider's word, its unit and the foods beside it",
   async () => {
     const test = (id: string, over: Row): Row => ({

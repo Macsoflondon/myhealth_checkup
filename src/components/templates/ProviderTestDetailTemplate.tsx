@@ -129,7 +129,6 @@ export interface ProviderTestData {
   home_kit_available?: boolean | null;
   clinic_visit_available?: boolean | null;
   turnaround_days_text?: string | null;
-  turnaround_raw?: string | null;
   clinical_review_type?: string | null;
   clinical_review_fee?: number | null;
   gp_review_included?: boolean | null;
@@ -340,6 +339,20 @@ const BookingButton = ({
   );
 };
 
+const lettersOf = (name: string) =>
+  name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Whether the library knows a marker by a name its label does not hold. A
+ * search finds a test by either name, so the page shows both: a search for
+ * "Free T4" finds a test that lists "Free thyroxine", and until 01/01/2027
+ * only a mouse held over the name said that they are one marker.
+ */
+const otherName = (label: string, libraryName: string): boolean => {
+  const [own, library] = [lettersOf(label), lettersOf(libraryName)];
+  return !own.includes(library) && !library.includes(own);
+};
+
 // Biomarkers Section Component — chips come from provider_test_biomarkers
 // (provider's raw label) joined to biomarker_library_public by biomarker_id.
 const BiomarkersSection = ({
@@ -425,6 +438,11 @@ const BiomarkersSection = ({
                       <CheckCircle2 className="h-4 w-4 text-primary shrink-0" />
                       <span className="min-w-0 break-words text-sm">
                         {chip.label}
+                        {otherName(chip.label, entry.name) && (
+                          <span className="block text-xs text-muted-foreground">
+                            In our library: {entry.name}
+                          </span>
+                        )}
                       </span>
                       <Info className="h-3 w-3 text-muted-foreground shrink-0 ml-auto" />
                     </a>
@@ -671,7 +689,7 @@ export default function ProviderTestDetailTemplate({
       const { data: siblingTests } = await supabase
         .from("provider_tests")
         .select(
-          "id, provider_id, test_name, is_addon, turnaround_days_text, turnaround_raw, biomarkers_list, biomarker_count, url, url_verified",
+          "id, provider_id, test_name, is_addon, turnaround_days_text, biomarkers_list, biomarker_count, url, url_verified",
         )
         .in("id", siblingIds)
         .eq("is_active", true);

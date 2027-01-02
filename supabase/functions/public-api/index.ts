@@ -72,6 +72,7 @@ const KNOWN_LIMITATIONS = [
   "accreditation.schemes lists only what our record confirms for a provider (UKAS, CQC, ISO 15189), with its register reference and the date checked. An empty list means we hold no confirmed entry, not that the provider has none.",
   "in_stock: false means the provider showed the test as sold out when we last checked. null means we do not know. A sold-out test is never picked as the cheapest option while another is on sale.",
   "count_qualifier is the word the provider puts before its biomarker count: up to, over or at least. null means it states the number alone. count_unit says what the number counts: biomarkers, allergens, conditions, cancers, foods, or foods_and_drinks. For a food test the number is in food_count.",
+  "clinical_review_stated: true means the provider's page says a clinician reviews the results, false that it says there is no review, null that it says neither. Do not read null as no review. The same holds for home_kit_available, clinic_visit_available and provider_url_verified: null means not stated or not checked.",
   "panel_label is set when a test's list names a panel that the provider has not itemised, such as a full blood count. The count then counts the lines of the list, not the biomarkers, so quote panel_label in place of the number.",
 ];
 
@@ -107,7 +108,7 @@ const TEST_COLUMNS =
   "clinical_review_type, clinical_review_fee_gbp, sample_type, home_kit_available, clinic_visit_available, " +
   "location_options, turnaround_days, turnaround_text, biomarker_count, biomarkers, gender_specific, " +
   "provider_url, provider_url_verified, last_checked_at, price_check_stale, in_stock, " +
-  "biomarker_count_qualifier, measurement_type, food_count, panel_label";
+  "biomarker_count_qualifier, measurement_type, food_count, panel_label, clinical_review_stated";
 
 const OFFER_COLUMNS =
   "biomarker_id, test_id, provider_id, provider_name, test_name, is_addon, price_gbp, total_expected_cost_gbp, " +
@@ -205,9 +206,9 @@ function pickCheapest<T extends Row>(rows: T[]): T | null {
   );
 }
 
-/** true, false, or null when the provider's page did not say. */
-function stock(r: Row): boolean | null {
-  return typeof r.in_stock === "boolean" ? r.in_stock : null;
+/** true, false, or null when the row does not say. Null is never a "no". */
+function stated(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
 }
 
 /** What a bare biomarker count leaves out, in the provider's own terms. */
@@ -243,7 +244,7 @@ function shapeTest(r: Row) {
     provider: { id: r.provider_id, name: r.provider_name },
     category: r.category ?? null,
     is_addon: r.is_addon === true,
-    in_stock: stock(r),
+    in_stock: stated(r.in_stock),
     price: {
       price_gbp: num(r.price_gbp),
       total_expected_cost_gbp: num(r.total_expected_cost_gbp),
@@ -253,13 +254,19 @@ function shapeTest(r: Row) {
       collection_fee_gbp: num(r.collection_fee_gbp),
       home_phlebotomy_cost_gbp: num(r.home_phlebotomy_cost_gbp),
       clinic_phlebotomy_cost_gbp: num(r.clinic_phlebotomy_cost_gbp),
-      clinical_review_type: r.clinical_review_type ?? null,
+      // The page's own "no review" wins over an older record that says yes, as
+      // it does on the test page (src/lib/clinical-review.ts).
+      clinical_review_type:
+        r.clinical_review_stated === false
+          ? "not_included"
+          : (r.clinical_review_type ?? null),
+      clinical_review_stated: stated(r.clinical_review_stated),
       clinical_review_fee_gbp: num(r.clinical_review_fee_gbp),
     },
     sample: {
       type: r.sample_type ?? null,
-      home_kit_available: r.home_kit_available === true,
-      clinic_visit_available: r.clinic_visit_available === true,
+      home_kit_available: stated(r.home_kit_available),
+      clinic_visit_available: stated(r.clinic_visit_available),
       location_options: Array.isArray(r.location_options)
         ? r.location_options
         : [],
@@ -269,13 +276,14 @@ function shapeTest(r: Row) {
       text: r.turnaround_text ?? null,
     },
     biomarkers: {
-      count: r.biomarker_count ?? (listed.length || null),
+      // The provider's number, never the length of the list we hold.
+      count: r.biomarker_count ?? null,
       ...countDetail(r),
       listed,
     },
     gender_specific: r.gender_specific ?? null,
     provider_url: r.provider_url ?? null,
-    provider_url_verified: r.provider_url_verified === true,
+    provider_url_verified: stated(r.provider_url_verified),
     last_checked_at: r.last_checked_at ?? null,
     price_check_stale: r.price_check_stale === true,
   };
@@ -287,7 +295,7 @@ function shapeOffer(r: Row) {
     test_name: r.test_name,
     provider: { id: r.provider_id, name: r.provider_name },
     is_addon: r.is_addon === true,
-    in_stock: stock(r),
+    in_stock: stated(r.in_stock),
     price_gbp: num(r.price_gbp),
     total_expected_cost_gbp: num(r.total_expected_cost_gbp),
     collection_fee_type: r.collection_fee_type ?? null,
@@ -295,8 +303,8 @@ function shapeOffer(r: Row) {
     biomarkers_in_test: r.biomarker_count ?? null,
     ...countDetail(r),
     sample_type: r.sample_type ?? null,
-    home_kit_available: r.home_kit_available === true,
-    clinic_visit_available: r.clinic_visit_available === true,
+    home_kit_available: stated(r.home_kit_available),
+    clinic_visit_available: stated(r.clinic_visit_available),
     turnaround: {
       days: r.turnaround_days ?? null,
       text: r.turnaround_text ?? null,
@@ -351,8 +359,8 @@ function shapeProvider(r: Row) {
         num(r.max_total_expected_cost_gbp),
       ],
     },
-    offers_home_kits: r.offers_home_kits === true,
-    offers_clinic_visits: r.offers_clinic_visits === true,
+    offers_home_kits: stated(r.offers_home_kits),
+    offers_clinic_visits: stated(r.offers_clinic_visits),
     prices_last_checked_at: r.prices_last_checked_at ?? null,
   };
 }

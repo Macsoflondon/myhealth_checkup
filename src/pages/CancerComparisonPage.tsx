@@ -405,6 +405,13 @@ export default function CancerComparisonPage() {
                                 <Button
                                   variant="default"
                                   size="sm"
+                                  // "See this add-on at <provider>" is wider
+                                  // than the card on one line.
+                                  className={
+                                    words.isAddon
+                                      ? "h-auto min-h-9 basis-full whitespace-normal py-2"
+                                      : undefined
+                                  }
                                   aria-label={words.name}
                                   onClick={() => handleBookTest(test)}
                                 >

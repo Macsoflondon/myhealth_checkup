@@ -4,7 +4,10 @@ import { PROVIDER_NAMES, getSupportedProviderIds } from "@/constants/providers";
 import type { CatalogueComparisonPanel } from "@/design-system/live-catalogue-comparison";
 import { COMPARE_PANELS } from "@/lib/comparePanels";
 import { matchesComparisonName } from "@/lib/homepage-comparisons";
-import { describeBiomarkers } from "@/lib/resolve-test-fields";
+import {
+  describeBiomarkers,
+  displayTurnaround,
+} from "@/lib/resolve-test-fields";
 import {
   routeNote,
   routePriceText,
@@ -151,7 +154,7 @@ export function buildHomepageComparisonPanels(
             priceText: routePriceText(offer),
             biomarkers: markers.count,
             biomarkerLabel: markers.label,
-            turnaround: row.turnaround_days_text,
+            turnaround: displayTurnaround(row.turnaround_days_text),
             priceCheckedAt: row.price_checked_at,
             feeLabel: routeNote(offer, row.price),
           },

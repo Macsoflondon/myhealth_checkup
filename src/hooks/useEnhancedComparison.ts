@@ -14,10 +14,7 @@ import {
   wholePrice,
   type RouteOffer,
 } from "@/lib/collection-routes";
-import {
-  sanitiseTurnaroundText,
-  turnaroundInDays,
-} from "@/lib/resolve-test-fields";
+import { displayTurnaround, turnaroundInDays } from "@/lib/resolve-test-fields";
 
 export interface RawTestRow {
   id?: string;
@@ -106,7 +103,7 @@ export function transformRawTestToEnhanced(
     phlebotomyCost: test.phlebotomy_cost ?? null,
     // Dead/unrendered legacy field — kept null-safe, never shown to users
     totalEstimatedCost: (basePrice ?? 0) + gpCost + phlebCost,
-    turnaround: sanitiseTurnaroundText(test.turnaround_days_text),
+    turnaround: displayTurnaround(test.turnaround_days_text),
     turnaroundDays: turnaroundInDays(test.turnaround_days_text),
     sampleType: (test.sample_type ||
       "finger-prick") as EnhancedTestData["sampleType"],

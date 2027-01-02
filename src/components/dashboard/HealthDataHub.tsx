@@ -45,6 +45,8 @@ import { categoryLabel } from "@/lib/category-label";
 import { isWebAddress } from "@/lib/web-address";
 import { getTestDetailUrl } from "@/utils/providerRoutes";
 import type { SavedTestNow } from "@/lib/saved-tests";
+import { SOLD_OUT_LABEL } from "@/lib/stock";
+import { useSoldOutTests } from "@/hooks/queries/useSoldOutTests";
 
 /**
  * The price the listing gives now, or words that say why there is none. Never
@@ -55,16 +57,21 @@ const SavedTestPrice = ({
   now,
   failed,
   settled,
+  soldOut,
 }: {
   now: SavedTestNow | undefined;
   failed: boolean;
   /** True once the listing read covers this test. */
   settled: boolean;
+  soldOut: boolean;
 }) =>
   now ? (
     <div className="flex flex-wrap items-baseline gap-x-1.5">
       <span className="font-semibold text-brand-navy">{now.headline.text}</span>
       <span className="text-xs">{now.headline.shortLabel}</span>
+      {soldOut && (
+        <span className="w-full text-xs font-semibold">{SOLD_OUT_LABEL}</span>
+      )}
     </div>
   ) : (
     <span>
@@ -77,6 +84,7 @@ const SavedTestPrice = ({
   );
 
 export const HealthDataHub = () => {
+  const { isSoldOut } = useSoldOutTests();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(() => {
@@ -428,6 +436,7 @@ export const HealthDataHub = () => {
                           now={savedTestsNow?.get(favorite.test_id)}
                           failed={savedTestsNowFailed}
                           settled={savedTestsNowSettled}
+                          soldOut={isSoldOut(favorite.test_id)}
                         />
                         {categoryLabel(favorite.category) && (
                           <div className="px-2 py-1 bg-muted rounded text-xs">

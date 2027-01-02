@@ -68,7 +68,6 @@ const silent: ProviderTestData = {
   biomarker_count: null,
   sample_type: null,
   turnaround_days_text: null,
-  turnaround_raw: null,
   original_price: null,
   discount_percentage: null,
   gp_review_included: null,

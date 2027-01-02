@@ -20,6 +20,12 @@ export interface JsonLdIssue {
   readonly message: string;
 }
 
+/** The page that lists the providers, by the name it has everywhere. */
+const PROVIDERS_CRUMB = {
+  name: "Providers we compare",
+  url: `${SITE_URL}/trusted-providers`,
+};
+
 const isPlainObject = (value: unknown): value is JsonLdNode =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -161,10 +167,7 @@ export const buildProviderSchema = ({
 
   return [
     provider,
-    buildBreadcrumbSchema([
-      { name: "Providers", url: `${SITE_URL}/trusted-providers` },
-      { name: providerName, url },
-    ]),
+    buildBreadcrumbSchema([PROVIDERS_CRUMB, { name: providerName, url }]),
   ];
 };
 
@@ -259,7 +262,7 @@ export const buildTestSchema = ({
     // with no stated price has none of them, so it is a medical test alone.
     ...(offers ? [{ ...product, offers }] : []),
     buildBreadcrumbSchema([
-      { name: "Providers", url: `${SITE_URL}/trusted-providers` },
+      PROVIDERS_CRUMB,
       { name: providerName, url: `${SITE_URL}/provider/${providerId}` },
       { name: testName, url },
     ]),

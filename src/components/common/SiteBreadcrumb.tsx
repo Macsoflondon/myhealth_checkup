@@ -18,6 +18,16 @@ const HIDDEN_PREFIXES = [
   "/providers",
 ];
 
+/**
+ * Steps with no page of their own. The crumb leads to the page that does the
+ * job, as the category landing pages' own trail has it: until 01/01/2027 the
+ * blood tests hub gave search engines /tests, which answers 404.
+ */
+const STEP_PAGES: Record<string, string> = {
+  "/tests": "/test-categories",
+  "/test": "/test-categories",
+};
+
 const SLUG_LABELS: Record<string, string> = {
   compare: "Compare tests",
   "compare-by-symptom": "By symptom",
@@ -86,11 +96,14 @@ const SiteBreadcrumb = () => {
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0) return null;
 
-  const baseCrumbs = segments.map((seg, idx) => ({
-    label: humanise(seg),
-    href: "/" + segments.slice(0, idx + 1).join("/"),
-    isLast: idx === segments.length - 1,
-  }));
+  const baseCrumbs = segments.map((seg, idx) => {
+    const path = "/" + segments.slice(0, idx + 1).join("/");
+    return {
+      label: humanise(seg),
+      href: STEP_PAGES[path] ?? path,
+      isLast: idx === segments.length - 1,
+    };
+  });
 
   // Reflect ?subcategory=<slug> as an additional trailing crumb so navigating
   // via query-param dropdowns is visible in the breadcrumb trail.
