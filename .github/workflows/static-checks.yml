@@ -23,12 +23,9 @@ jobs:
         with: { bun-version: "1.4.4" }
       - run: bun install --frozen-lockfile
       - name: Type check
-        run: npx tsc --noEmit -p tsconfig.json
-      # Formatting is left out of the gate on purpose: Lovable commits straight
-      # to main without running Prettier, and layout is not a defect. Every
-      # other rule must pass. `npm run lint` still reports formatting locally.
+        run: bash scripts/checks.sh types
       - name: Lint (rules, not layout)
-        run: npx eslint . --rule 'prettier/prettier:off' --quiet
+        run: bash scripts/checks.sh lint
 
   edge-function-tests:
     name: deno test (edge functions)
@@ -37,22 +34,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: denoland/setup-deno@v2
         with: { deno-version: "2.9.10" }
-      # `deno test` checks only what a test imports, so an entry point with no
-      # test could hold type errors for months: 42 were found on 30/12/2026.
-      # Left out: mcp. Lovable's plugin bundles it from src/lib/mcp with the
-      # types removed, and the first job's type check reads that source. Its
-      # first line says AUTO-GENERATED.
       - name: Type check every function entry point
-        working-directory: supabase/functions
-        run: |
-          entry_points=$(grep -L '^// AUTO-GENERATED' */index.ts || true)
-          test -n "$entry_points"
-          deno check --no-lock --allow-import $entry_points
-      # Tests that call the deployed functions are ignored here: they run only
-      # with MHC_LIVE_FUNCTION_TESTS=1 (supabase/functions/_shared/testing/live-test.ts).
+        run: bash scripts/checks.sh functions-types
       - name: Edge function unit tests
-        working-directory: supabase/functions
-        run: deno test --no-lock --allow-env --allow-net --allow-read --allow-sys --allow-import .
+        run: bash scripts/checks.sh functions
 
   # The database functions behind Crux Control's figures, the price sync
   # queue, the health alerts and the access rules each have a scenario suite.
@@ -81,35 +66,7 @@ jobs:
       # Each suite builds and drops its own throwaway database on the service
       # above. None of them reaches a real Supabase project.
       - name: Run every suite
-        run: |
-          set -uo pipefail
-          failed=""
-          ran=0
-          # Every suite in the folder runs, so a new one needs no line here.
-          # preview-replay needs its own server: the next job runs it.
-          for script in scripts/sql-tests/run-*.sh; do
-            suite="$(basename "${script}" .sh)"
-            suite="${suite#run-}"
-            if [ "${suite}" = "preview-replay" ]; then continue; fi
-            ran=$((ran + 1))
-            echo "::group::${suite}"
-            if bash "scripts/sql-tests/run-${suite}.sh"; then
-              echo "::endgroup::"
-            else
-              echo "::endgroup::"
-              echo "::error::The ${suite} suite failed."
-              failed="${failed} ${suite}"
-            fi
-          done
-          if [ -n "${failed}" ]; then
-            echo "Failed:${failed}"
-            exit 1
-          fi
-          if [ "${ran}" -lt 30 ]; then
-            echo "::error::Only ${ran} suites ran. The folder holds at least 30."
-            exit 1
-          fi
-          echo "${ran} suites passed."
+        run: bash scripts/checks.sh sql
 
   # The suites above build the part of the schema they test. This builds all of
   # it, from every migration, and asks what only the whole can answer: no
@@ -141,4 +98,4 @@ jobs:
       - name: Build the database from every migration and check its rules
         env:
           PREVIEW_REPLAY_APT: /
-        run: bash scripts/sql-tests/run-preview-replay.sh
+        run: bash scripts/checks.sh database

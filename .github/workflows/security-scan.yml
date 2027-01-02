@@ -23,9 +23,9 @@ jobs:
       - name: Install ripgrep
         run: sudo apt-get update && sudo apt-get install -y ripgrep
       - name: Secret pattern scan
-        run: bash scripts/check-secrets.sh
+        run: bash scripts/checks.sh secrets
       - name: RLS / GRANTS lint
-        run: node scripts/check-rls-grants.mjs
+        run: bash scripts/checks.sh grants
 
   supabase-advisor:
     name: Supabase advisor snapshot (regression gate)

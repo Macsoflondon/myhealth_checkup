@@ -77,6 +77,32 @@ describe("browser tests", () => {
     expect(empty).toEqual([]);
   });
 
+  it("ask whether a read failed after everything else", () => {
+    // Before a merge that adds a column, every page that reads it says so and
+    // the test stops there. Asked first, it hid what else was wrong: on
+    // 01/01/2027 fifteen pages were checked for little but this.
+    const asking = specs.flatMap(({ file, text }) =>
+      text
+        .split("x-mhc-degraded")
+        .slice(1)
+        .map((rest) => ({ file, rest: rest.split(/^ {2}\}\);$/m)[0]! })),
+    );
+    expect(asking.length).toBeGreaterThan(1);
+    expect(asking.filter(({ rest }) => /\bexpect\(/.test(rest))).toEqual([]);
+  });
+
+  it("do not take an error page for the page they ask about", () => {
+    // "/tests/thyroid never blanks" passed on GitHub while the address
+    // answered 500: the error page has a heading, which stayed.
+    const smoke = specs.find(({ file }) =>
+      file.endsWith("render-smoke.spec.ts"),
+    );
+    const blank = smoke!.text.split("never blanks after")[1]!;
+    expect(blank.split(/^ {2}\}\);$/m)[0]).toContain(
+      "expect(response?.status()",
+    );
+  });
+
   it("name only test ids the site has", () => {
     const source = walk("src")
       .filter((file) => /\.tsx$/.test(file) && !/\.test\./.test(file))

@@ -49,3 +49,4 @@ if [ "${second}" != "refused" ]; then
   exit 1
 fi
 echo "ok: two promotion runs in the same moment: one works, the other stands back"
+echo "ALL PASSED"

@@ -55,3 +55,4 @@ for name in ai-os-growth ai-os-dashboard; do
   fi
   echo "${name}: ${passed} assertions passed."
 done
+echo "ALL PASSED"

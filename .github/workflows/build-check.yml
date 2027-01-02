@@ -22,17 +22,6 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: "1.4.4" }
       - run: bun install --frozen-lockfile
-      - run: npm run build
-      # The pages come from the server, so there is no index.html to look for.
-      # A sitemap.xml among the static files would hide the live one.
-      - name: The build made the server and the static files
-        run: |
-          test -f .output/server/index.mjs
-          test -f .output/public/robots.txt
-          test -n "$(ls .output/public/assets/*.js)"
-          test ! -e .output/public/sitemap.xml
-      # The build writes src/routeTree.gen.ts and the assistant tools bundle
-      # (supabase/functions/mcp/index.ts) from their sources. Supabase deploys
-      # the committed bundle, so one the build would change is out of date.
-      - name: The build changed no committed file
-        run: git diff --exit-code
+      # Builds the site, then looks for the server and the static files, and for
+      # a committed file that the build would change.
+      - run: bash scripts/checks.sh build

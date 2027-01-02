@@ -34,7 +34,7 @@ jobs:
 
       - name: Run bun audit (high & critical)
         if: always()
-        run: bun audit --audit-level=high
+        run: bash scripts/checks.sh packages
 
       - name: Generate JSON report
         if: always()

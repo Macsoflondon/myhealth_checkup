@@ -25,4 +25,4 @@ jobs:
       # categoryMapping.test.ts queries live catalogue data and has its own
       # workflow (category-mapping-regression.yml); excluded here so this job
       # stays a deterministic, offline unit-test gate.
-      - run: npx vitest run --exclude "src/components/admin/__tests__/categoryMapping.test.ts"
+      - run: bash scripts/checks.sh unit

@@ -184,7 +184,7 @@ for (const path of [
       };
       requestAnimationFrame(look);
     });
-    await page.goto(path, { waitUntil: "domcontentloaded" });
+    const response = await page.goto(path, { waitUntil: "domcontentloaded" });
     // React has taken over once a node carries its props.
     await page.waitForFunction(() => {
       const heading = document.querySelector("h1");
@@ -202,6 +202,8 @@ for (const path of [
       ),
       "ms after the start when the main heading left the page",
     ).toBeUndefined();
+    // An error page has a heading too, and it says nothing about this page.
+    expect(response?.status(), `HTTP status for ${path}`).toBeLessThan(400);
   });
 }
 
@@ -224,9 +226,9 @@ for (const path of [
     expect(response.status()).toBe(200);
     // An empty listing is small. On 31/12/2026 these pages sent 370 kB or
     // more, and a page with no listing about 140 kB.
-    expect(response.headers()["x-mhc-degraded"]).toBeUndefined();
     const { byteLength } = await response.body();
     expect(byteLength).toBeGreaterThan(MIN_HTML_BYTES);
     expect(byteLength).toBeLessThan(MAX_HTML_BYTES);
+    expect(response.headers()["x-mhc-degraded"]).toBeUndefined();
   });
 }

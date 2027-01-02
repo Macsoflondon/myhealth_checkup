@@ -80,3 +80,4 @@ begin
   raise notice 'ok: the two EDGE rows take the time their page states, the phrase is copied as written, and nothing else changes';
 end $$;
 SQL
+echo "ALL PASSED"
