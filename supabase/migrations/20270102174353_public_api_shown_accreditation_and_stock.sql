@@ -3,7 +3,7 @@
 -- api_v1_providers served provider_metadata.accreditations word for word. Those
 -- lines are research notes about named companies, such as "claimed but
 -- contradicted", written for the owner. The one record is now
--- public.provider_accreditations (20270102132500), and only its shown rows
+-- public.provider_accreditations (20270102174300), and only its shown rows
 -- (is_shown) are public. The view now lists those rows for each provider and
 -- scheme, with no note and no status of a row that is not shown.
 --

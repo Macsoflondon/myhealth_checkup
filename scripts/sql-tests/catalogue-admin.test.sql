@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP 1
--- Scenario checks for migrations 20270102132532 to 20270102132535.
+-- Scenario checks for migrations 20270102174332 to 20270102174335.
 
 create function pg_temp.check(cond boolean, what text) returns void language plpgsql as $$
 begin

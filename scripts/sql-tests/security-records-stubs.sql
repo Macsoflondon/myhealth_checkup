@@ -1,7 +1,7 @@
 -- Stand-ins for run-security-records.sh only. Never load into a real project.
 --
 -- Each table, policy, grant and function below is what production held on
--- 30/12/2026, before the migrations 20270102132504 to 20270102132514 (read
+-- 30/12/2026, before the migrations 20270102174304 to 20270102174314 (read
 -- with pg_policies, pg_class.relacl and pg_get_functiondef). The migrations
 -- under test then run on top, so a check that passes here passes for the
 -- same reason it will on production.

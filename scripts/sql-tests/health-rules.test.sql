@@ -1,4 +1,4 @@
--- Scenario checks for the rules of migration 20270102132556, each one: silent
+-- Scenario checks for the rules of migration 20270102174356, each one: silent
 -- without evidence, down, reminder or not, and works again.
 -- Run with scripts/sql-tests/run-system-health.sh.
 \set ON_ERROR_STOP 1

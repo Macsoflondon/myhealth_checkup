@@ -1,5 +1,5 @@
 /**
- * Complaints and feedback for Crux Control (migration 20270102132520).
+ * Complaints and feedback for Crux Control (migration 20270102174320).
  *
  * The table has no grant for a signed-in user, so this function is the only
  * read path. It checks the admin role and the two-step sign-in itself, writes

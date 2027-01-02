@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks the sync-data migrations on a throwaway database:
-#   20270102132537_clinician_review_only_when_stated.sql
-#   20270102132538_test_names_follow_the_provider.sql
-#   20270102132539_changed_biomarker_lists_are_logged.sql
+#   20270102174337_clinician_review_only_when_stated.sql
+#   20270102174338_test_names_follow_the_provider.sql
+#   20270102174339_changed_biomarker_lists_are_logged.sql
 # For the first it sets up tests whose clinician review column was written each way it ever
 # was, runs the migration twice, runs the scenarios in sync-data.test.sql, and
 # then proves the correction stops, changing nothing, when it would touch

@@ -6,7 +6,7 @@ import { renderControl } from "@/test/render-control";
 
 /**
  * Acknowledging an alert goes through the database function
- * admin_acknowledge_alert (migration 20270102132509), which records it. It
+ * admin_acknowledge_alert (migration 20270102174309), which records it. It
  * asks first, it can be undone from the message that confirms it, and an
  * acknowledged alert can be reopened. The browser never updates the table.
  */

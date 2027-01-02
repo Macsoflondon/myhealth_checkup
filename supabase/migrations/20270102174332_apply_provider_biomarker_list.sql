@@ -71,7 +71,7 @@ begin
     set biomarkers_list = v_list,
         biomarker_count = jsonb_array_length(v_list),
         -- "up to" or "over" belongs to the number the provider states, not to
-        -- our count of the names. The column comes with 20270102132540.
+        -- our count of the names. The column comes with 20270102174340.
         biomarker_count_qualifier = null,
         biomarkers_not_stated = false
     where t.id = p_test_id

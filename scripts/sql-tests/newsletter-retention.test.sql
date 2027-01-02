@@ -1,4 +1,4 @@
--- Sign-ups nobody confirmed (migration 20270102132554), deleted by the real
+-- Sign-ups nobody confirmed (migration 20270102174354), deleted by the real
 -- daily job. Run by run-db-housekeeping.sh after its own checks.
 \set ON_ERROR_STOP 1
 insert into public.newsletter_subscribers (email, status, confirm_links, confirm_expires_at, created_at) values
