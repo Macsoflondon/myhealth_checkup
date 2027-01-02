@@ -18,6 +18,32 @@ const specs = walk(DIR)
   .filter((file) => file.endsWith(".spec.ts"))
   .map((file) => ({ file, text: readFileSync(file, "utf8") }));
 
+/**
+ * What follows, to the end of its test, each assertion that a read had not
+ * failed. A use inside a condition stops no test, so it is left out.
+ */
+function afterAFailedRead(text: string): string[] {
+  const found: string[] = [];
+  const mark = "x-mhc-degraded";
+  for (
+    let at = text.indexOf(mark);
+    at !== -1;
+    at = text.indexOf(mark, at + 1)
+  ) {
+    const statement = text.slice(
+      Math.max(
+        text.lastIndexOf(";", at),
+        text.lastIndexOf("{", at),
+        text.lastIndexOf("}", at),
+      ) + 1,
+      at,
+    );
+    if (!/\bexpect\(/.test(statement)) continue;
+    found.push(text.slice(at + mark.length).split(/^ {2}\}\);$/m)[0]!);
+  }
+  return found;
+}
+
 const routes = walk("src/routes")
   .map((file) => relative("src/routes", file).replace(/\.tsx?$/, ""))
   .filter((name) => !name.startsWith("__root"))
@@ -82,13 +108,23 @@ describe("browser tests", () => {
     // the test stops there. Asked first, it hid what else was wrong: on
     // 01/01/2027 fifteen pages were checked for little but this.
     const asking = specs.flatMap(({ file, text }) =>
-      text
-        .split("x-mhc-degraded")
-        .slice(1)
-        .map((rest) => ({ file, rest: rest.split(/^ {2}\}\);$/m)[0]! })),
+      afterAFailedRead(text).map((rest) => ({ file, rest })),
     );
     expect(asking.length).toBeGreaterThan(1);
     expect(asking.filter(({ rest }) => /\bexpect\(/.test(rest))).toEqual([]);
+    // A test that stops at the failed read, with more to check after it.
+    expect(
+      afterAFailedRead(
+        'expect(r.headers()["x-mhc-degraded"]).toBeUndefined();\n    expect(title).toBe("a");\n  });',
+      ).join(),
+    ).toContain("expect(title)");
+    // A link checker that notes the page and goes on hides nothing, so its
+    // one verdict may come after (cta-routing.spec.ts, 01/01/2027).
+    expect(
+      afterAFailedRead(
+        'if (r.headers()["x-mhc-degraded"]) broken.push(href);\n    expect(broken).toEqual([]);\n  });',
+      ),
+    ).toEqual([]);
   });
 
   it("do not take an error page for the page they ask about", () => {
