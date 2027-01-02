@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Helmet } from "react-helmet-async";
 import { supabase } from "@/integrations/supabase/client";
 import { priceHeadline } from "@/lib/collection-routes";
+import { DEFAULT_MEDICHECKS_SORT } from "@/lib/listing-order";
 import { priceRows } from "@/lib/viewPricing";
 import MainLayout from "@/layouts/MainLayout";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,7 +24,9 @@ const shownPrice = (test: Parameters<typeof priceHeadline>[0]): number =>
   priceHeadline(test).amount ?? Infinity;
 
 const MedichecksMensHealthPage = () => {
-  const [sortBy, setSortBy] = useState<MedichecksSortOption>("most-biomarkers");
+  const [sortBy, setSortBy] = useState<MedichecksSortOption>(
+    DEFAULT_MEDICHECKS_SORT,
+  );
   const [currentPage, setCurrentPage] = useState(1);
 
   const { data: tests, isLoading } = useQuery({

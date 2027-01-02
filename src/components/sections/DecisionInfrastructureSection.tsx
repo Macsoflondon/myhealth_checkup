@@ -5,8 +5,8 @@ import clinicBloodDraw320 from "@/assets/card-variants/clinic-blood-draw-320.web
 import clinicBloodDraw640 from "@/assets/card-variants/clinic-blood-draw-640.webp.asset.json";
 
 const POINTS: readonly string[] = [
-  "No pay-to-rank. Providers cannot buy prominence.",
-  "Every affiliate relationship is disclosed.",
+  "No pay-to-rank. Providers cannot pay for a higher place in a list.",
+  "We say when a booking link may earn us a commission.",
   "We only list providers that meet our full compliance criteria.",
   "Prices come from provider websites and are checked about every 6 hours.",
   "UK GDPR compliant. We collect only what we need.",

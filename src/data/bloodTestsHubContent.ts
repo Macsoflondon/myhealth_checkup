@@ -31,7 +31,7 @@ export interface HubSection {
 export const hubIntro = (
   hub: Pick<BloodTestsHub, "totalTests" | "providerCount">,
 ) =>
-  `We list ${hub.totalTests} private blood tests from ${hub.providerCount} UK providers. The tables below compare the most-booked tests side by side: all-in price, biomarkers, sample type and result times. Each table ranks up to five providers by their cheapest all-in price, lowest first.`;
+  `We list ${hub.totalTests} private blood tests from ${hub.providerCount} UK providers. The tables below compare similar tests side by side: all-in price, biomarkers, sample type and result times. Each table ranks up to five providers by their cheapest all-in price, lowest first.`;
 
 export const HUB_NOTICE =
   "YourHealth Checkup compares tests. We do not diagnose, give medical advice or take samples. If you have symptoms, speak to your GP first.";

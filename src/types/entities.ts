@@ -26,7 +26,6 @@ export interface CompareTestData extends Test {
   dataSource?: "live" | "cache" | "database";
   lastUpdated?: string;
   accreditations?: string[];
-  popularityScore?: number;
   biomarkerCount?: number;
   biomarkersList?: string[];
   turnaroundDays?: number;

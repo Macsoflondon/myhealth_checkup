@@ -5,9 +5,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { MEDICHECKS_SORTS, type MedichecksSort } from "@/lib/listing-order";
 
-export type MedichecksSortOption =
-  "most-biomarkers" | "name-asc" | "name-desc" | "price-asc" | "price-desc";
+export type MedichecksSortOption = MedichecksSort;
 
 interface SortControlProps {
   value: MedichecksSortOption;
@@ -35,11 +35,11 @@ const SortControl = ({ value, onChange, resultCount }: SortControlProps) => {
             <SelectValue placeholder="Most biomarkers" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="most-biomarkers">Most biomarkers</SelectItem>
-            <SelectItem value="name-asc">Alphabetically, A-Z</SelectItem>
-            <SelectItem value="name-desc">Alphabetically, Z-A</SelectItem>
-            <SelectItem value="price-asc">Price, low to high</SelectItem>
-            <SelectItem value="price-desc">Price, high to low</SelectItem>
+            {MEDICHECKS_SORTS.map(({ value: key, label }) => (
+              <SelectItem key={key} value={key}>
+                {label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>

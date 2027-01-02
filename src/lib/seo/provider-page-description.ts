@@ -1,8 +1,10 @@
 /**
- * Meta description of a provider page. It carries no rating: a search result
- * cannot link to the page that states one, and keeps an old score after the
- * provider has changed it.
+ * Title and meta description of a provider page. Neither names a rating or a
+ * review: the site holds no reviews, most providers state no score, and a
+ * search result cannot link to the page that states one.
  */
-export function providerPageDescription(providerName: string): string {
-  return `${providerName} private health tests reviewed and compared. Browse the full test range, prices, accreditations and turnaround times.`;
-}
+export const providerPageTitle = (providerName: string): string =>
+  `${providerName} tests and prices | YourHealth Checkup`;
+
+export const providerPageDescription = (providerName: string): string =>
+  `Private health tests listed by ${providerName}, with prices, biomarkers, sample collection options, accreditation and typical result times.`;

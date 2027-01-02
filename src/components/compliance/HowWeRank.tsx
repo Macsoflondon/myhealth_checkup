@@ -1,12 +1,23 @@
 import React from "react";
 import { Link } from "@/lib/router-compat";
-import SponsoredBadge from "@/components/compliance/SponsoredBadge";
+import { AFFILIATE_COMMISSION_TEXT } from "@/components/compliance/AffiliateCommissionNote";
+import { providers } from "@/constants/providers";
 import {
-  TrendingUp,
-  MapPin,
-  Clock,
-  Beaker,
-  Award,
+  BEST_SELLER_PROVIDERS,
+  BEST_SELLERS_PER_PROVIDER,
+  CATEGORY_SORTS,
+  DEFAULT_CATEGORY_SORT,
+  DEFAULT_MEDICHECKS_SORT,
+  DEFAULT_SEARCH_SORT,
+  DEFAULT_TABLE_SORT,
+  GROUPED_SORTS,
+  labelOf,
+  MEDICHECKS_SORTS,
+  SEARCH_SORTS,
+  TABLE_SORTS,
+} from "@/lib/listing-order";
+import {
+  ListOrdered,
   RefreshCw,
   ShieldCheck,
   Scale,
@@ -29,28 +40,107 @@ type Item = {
   readonly body: string;
 };
 
-const SORT_OPTIONS: readonly Item[] = [
+interface Surface {
+  readonly id: string;
+  readonly title: string;
+  /** The order before a visitor changes anything. */
+  readonly standard: string;
+  /** What the sort control offers. Empty when the list has none. */
+  readonly choices: readonly string[];
+  readonly detail: string;
+}
+
+const labels = (list: readonly { readonly label: string }[]) =>
+  list.map(({ label }) => label);
+
+/**
+ * Every public list, its default order and its sort options. The options and
+ * defaults come from listing-order.ts, which the controls read too;
+ * how-we-rank.test.tsx compares this page with the rendered controls.
+ */
+const SURFACES: readonly Surface[] = [
   {
-    icon: MapPin,
-    title: "Nearest clinic",
-    body: "Providers with collection options closest to your postcode.",
+    id: "category",
+    title: "Category pages, all tests, home kits and most popular tests",
+    standard: labelOf(CATEGORY_SORTS, DEFAULT_CATEGORY_SORT),
+    choices: labels(CATEGORY_SORTS),
+    detail:
+      "In the standard order, tests labelled Most popular come first. On category pages and the all tests page the rest follow by the provider’s test price, lowest first, before any collection fee. Category pages put add-on tests last. The home kits page lists the rest from A to Z, and the most popular page lists them in no set order.",
   },
   {
-    icon: Clock,
-    title: "Turnaround",
-    body: "Typical days from sample receipt to result, as published by the provider.",
+    id: "grouped",
+    title: "Category pages with a table of test types",
+    standard: "Most providers first",
+    choices: labels(GROUPED_SORTS),
+    detail:
+      "Some categories, such as thyroid and hormones, group similar test names in a table. The type sold by the most providers comes first. Inside each type, the lowest price comes first. Select a column heading to change the order.",
   },
   {
-    icon: Beaker,
-    title: "Most biomarkers",
-    body: "Comprehensiveness of the test panel.",
+    id: "compare",
+    title: "Compare page",
+    standard: "Price, lowest first",
+    choices: [],
+    detail:
+      "This is the order for a category or a search on the compare page. With neither, the page shows up to eight general health tests: those labelled Most popular first, then, if there are fewer than four, the lowest test prices with no more than two tests from one provider.",
   },
   {
-    icon: Award,
-    title: "Accreditation strength",
-    body: "UKAS ISO 15189 laboratory accreditation and CQC clinic registration take precedence.",
+    id: "table",
+    title: "Side-by-side comparison",
+    standard: labelOf(TABLE_SORTS, DEFAULT_TABLE_SORT),
+    choices: labels(TABLE_SORTS),
+    detail: "The table shows one test from each provider.",
+  },
+  {
+    id: "search",
+    title: "Search page",
+    standard: labelOf(SEARCH_SORTS, DEFAULT_SEARCH_SORT),
+    choices: labels(SEARCH_SORTS),
+    detail: "Every test that matches the search is listed by price.",
+  },
+  {
+    id: "test-page",
+    title: "Price tables on test pages and guides",
+    standard: "Price, lowest first",
+    choices: [],
+    detail:
+      "The tables on the blood tests page leave out prices that do not cover the blood draw, and name the provider under the table.",
+  },
+  {
+    id: "provider",
+    title: "Provider pages",
+    standard: "Most popular first",
+    choices: [],
+    detail:
+      "These pages list one provider’s tests. Its best sellers come first where it publishes a list, the rest follow in no set order and add-on tests come last.",
+  },
+  {
+    id: "medichecks",
+    title: "Medichecks men’s health page",
+    standard: labelOf(MEDICHECKS_SORTS, DEFAULT_MEDICHECKS_SORT),
+    choices: labels(MEDICHECKS_SORTS),
+    detail: "This page lists tests from Medichecks only.",
+  },
+  {
+    id: "homepage",
+    title: "Homepage",
+    standard: "One test from each provider",
+    choices: [],
+    detail:
+      "The provider order is fixed by hand and is not a ranking. We show a best seller where the provider publishes a list, and otherwise the first test by name. The comparison boxes put the lowest price first.",
+  },
+  {
+    id: "finder",
+    title: "Test finder",
+    standard: "Closest match to your answers",
+    choices: [],
+    detail:
+      "Fixed rules score how much of your request each test covers. Tests with the same score are ordered by price with the sample taken. AI then picks up to three from that shortlist, or the rules do when AI is not available.",
   },
 ];
+
+const bestSellerNames = new Intl.ListFormat("en-GB").format(
+  BEST_SELLER_PROVIDERS.map(({ name }) => name),
+);
 
 const INCLUSION: readonly string[] = [
   "Samples processed in a UKAS-accredited ISO 15189 laboratory, or for clinic-based services, a CQC-registered facility.",
@@ -64,6 +154,11 @@ const CADENCE: readonly Item[] = [
     icon: RefreshCw,
     title: "Prices and availability",
     body: "Refreshed automatically from provider websites about every 6 hours.",
+  },
+  {
+    icon: ListOrdered,
+    title: "Most popular labels",
+    body: "Read once a day from the best-seller lists that providers publish on their own websites.",
   },
   {
     icon: FileSearch,
@@ -91,7 +186,7 @@ const INDEPENDENCE: readonly Item[] = [
   {
     icon: Scale,
     title: "No pay-to-rank",
-    body: "Affiliate status never changes a provider’s position in the default total price sort.",
+    body: "No provider can pay for a higher place in a list. Affiliate status, commission and clicks on booking links play no part in any order.",
   },
   {
     icon: ShieldCheck,
@@ -99,14 +194,14 @@ const INDEPENDENCE: readonly Item[] = [
     body: "Our clinical reviewer receives no payment, equity, free testing or in-kind benefit from any listed provider.",
   },
   {
-    icon: TrendingUp,
-    title: "No exclusivity",
-    body: "Non-affiliate providers appear above affiliate providers whenever their total price is lower.",
+    icon: Scale,
+    title: "The same rules for every provider",
+    body: "A provider is listed by the same rules whether or not it pays us commission. In price order the lower price comes first. In the Most popular order a best seller comes first, even when another provider’s test costs less.",
   },
   {
     icon: FileSearch,
-    title: "Full disclosure",
-    body: "Sponsored placements are labelled, visually separated and excluded from the organic comparison.",
+    title: "No sponsored places",
+    body: "No list on this site has a sponsored or promoted entry. The homepage also has a Featured Partner section, which shows one provider’s tests. We choose that provider by hand, and the section plays no part in the order of any list.",
   },
 ];
 
@@ -153,6 +248,8 @@ const TileGrid = ({ items }: { items: readonly Item[] }) => (
 
 /** Date of the last clinical review of this page. Update when re-reviewed. */
 const LAST_REVIEWED = "October 2026";
+/** Date the wording last changed. Not a clinical review. */
+const TEXT_UPDATED = "02/01/2027";
 
 const HowWeRank = () => {
   return (
@@ -180,6 +277,10 @@ const HowWeRank = () => {
             (HCPC reg. PA43353)
           </Link>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Text updated {TEXT_UPDATED}. The clinical review above was of the
+          earlier wording.
+        </p>
       </div>
 
       <div className="mt-14 space-y-16">
@@ -188,18 +289,100 @@ const HowWeRank = () => {
           <SectionHeading
             eyebrow="Ranking"
             title="How results are ordered"
-            intro="By default, comparison results are ordered by total price: the advertised test price plus any mandatory fees we are aware of, such as required phlebotomy or GP consultation costs. Optional fees are excluded from the default sort and shown on the test card instead."
+            intro="Each list has its own standard order. You can change it where the page has a sort control. No order is a recommendation, and the cheapest test is not necessarily the right test for you."
           />
-          <p className="mb-4 text-sm font-semibold text-[#081129]">
-            You can re-sort any comparison by:
-          </p>
-          <TileGrid items={SORT_OPTIONS} />
-          <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-            The default sort is price-led because price is the most consistently
-            verifiable comparison axis. It is not a recommendation, and the
-            cheapest test for a panel is not necessarily the most appropriate
-            test for you.
-          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {SURFACES.map(({ id, title, standard, choices, detail }) => (
+              <div
+                key={id}
+                data-surface={id}
+                className="rounded-2xl border border-slate-200 bg-white p-5"
+              >
+                <h3 className="type-card-title text-[#081129]">{title}</h3>
+                <p className="mt-2 text-sm text-[#081129]">
+                  Standard order:{" "}
+                  <strong data-standard-order>{standard}</strong>
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {detail}
+                </p>
+                {choices.length > 0 ? (
+                  <>
+                    <p className="mt-3 text-sm font-semibold text-[#081129]">
+                      You can sort by:
+                    </p>
+                    <ul className="mt-1 list-disc pl-5 text-sm leading-relaxed text-muted-foreground">
+                      {choices.map((choice) => (
+                        <li key={choice}>{choice}</li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    There is no sort control.
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <h3 className="mt-10 type-card-title text-[#081129]">
+            What Most popular means
+          </h3>
+          <div className="mt-2 max-w-3xl space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p>
+              The provider lists the test among its own best sellers. We read
+              those lists once a day from the provider’s website, and label up
+              to {BEST_SELLERS_PER_PROVIDER} tests from each. We do not measure
+              sales ourselves, and we do not check the provider’s list.
+            </p>
+            <p>
+              We read a list from {BEST_SELLER_PROVIDERS.length} of the{" "}
+              {providers.length} providers we compare: {bestSellerNames}. Only
+              their tests can carry the label, so in the Most popular order they
+              can appear above a cheaper test from another provider. Choose a
+              price order to compare every provider on price.
+            </p>
+            <p>
+              Commission, affiliate status, clicks on booking links and review
+              scores do not feed the label.
+            </p>
+          </div>
+
+          <h3 className="mt-10 type-card-title text-[#081129]">
+            What the price includes
+          </h3>
+          <div className="mt-2 max-w-3xl space-y-3 text-sm leading-relaxed text-muted-foreground">
+            <p>
+              When you sort by price, we use the price shown for the test. It is
+              the provider’s test price, plus the collection fee for the
+              cheapest way of giving your sample, plus a clinical review fee if
+              the provider makes the review compulsory. The card names the way
+              of giving your sample that the price covers.
+            </p>
+            <ul className="list-disc space-y-1.5 pl-5">
+              <li>
+                If the cheapest way is to arrange your own blood draw, the price
+                does not cover the blood draw. The card says so.
+              </li>
+              <li>
+                If the provider gives a collection fee as a starting price, we
+                add that lowest fee and show the price as “From”.
+              </li>
+              <li>
+                If the provider states no collection fee, we use the test price
+                alone and say that the fee is not stated.
+              </li>
+              <li>
+                An add-on test shows its own price. You also pay for the main
+                test.
+              </li>
+              <li>
+                An optional clinical review is not in the price. The
+                side-by-side comparison shows its fee where we hold one.
+              </li>
+            </ul>
+          </div>
         </section>
 
         {/* Inclusion */}
@@ -243,7 +426,7 @@ const HowWeRank = () => {
             <p className="mt-3 text-sm sm:text-base leading-relaxed text-white/75">
               We operate affiliate and referral relationships with some listed
               providers. That is how a free comparison service is funded. It
-              never influences where a provider appears.
+              never changes the order of results.
             </p>
           </header>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -265,14 +448,11 @@ const HowWeRank = () => {
 
           <div className="mt-8 border-t border-white/10 pt-6">
             <p className="text-sm leading-relaxed text-white/75">
-              Where a placement involves a commercial arrangement, we label it
-              visibly:
+              Pages that list tests with booking links carry this note:
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <SponsoredBadge variant="sponsored" />
-              <SponsoredBadge variant="promoted" />
-              <SponsoredBadge variant="affiliate" />
-            </div>
+            <blockquote className="mt-3 border-l-2 border-[#22c0d4] pl-4 text-sm leading-relaxed text-white">
+              {AFFILIATE_COMMISSION_TEXT}
+            </blockquote>
             <p className="mt-5 text-sm leading-relaxed text-white/75">
               We comply in full with the Competition and Markets Authority and
               the Digital Markets, Competition and Consumers Act 2024. Our

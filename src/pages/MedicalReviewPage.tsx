@@ -162,11 +162,11 @@ const MedicalReviewPage = () => {
               <p>
                 Commercial information — pricing, turnaround times, sample
                 methods — is sourced directly from each provider's published
-                catalogue and refreshed daily by automated feeds. Commercial
+                website and read automatically about every 6 hours. Commercial
                 data is not part of clinical review.
               </p>
               <p>
-                For our full ranking methodology, update cadence and
+                For how we order tests, how often we check them and our
                 conflict-of-interest policy, see{" "}
                 <Link
                   to="/how-we-rank"

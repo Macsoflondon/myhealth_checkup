@@ -146,7 +146,6 @@ export class TestDataTransformer {
       providerLogo: PROVIDER_LOGOS[test.provider_id] || "/placeholder.svg",
       available: test.is_active ?? true,
       accreditations: this.getAccreditations(test),
-      popularityScore: this.estimatePopularity(test.test_name, category),
       biomarkerCount,
       biomarkersList,
       turnaroundDays:
@@ -233,48 +232,6 @@ export class TestDataTransformer {
     };
 
     return accreditationMap[test.provider_id] || [];
-  }
-
-  /**
-   * Estimate test popularity based on name and category
-   */
-  private static estimatePopularity(
-    testName: string,
-    category: string,
-  ): number {
-    const nameLower = testName.toLowerCase();
-
-    // High popularity tests
-    if (
-      nameLower.includes("vitamin d") ||
-      nameLower.includes("thyroid") ||
-      nameLower.includes("testosterone") ||
-      nameLower.includes("full blood count") ||
-      nameLower.includes("hba1c")
-    ) {
-      return 85;
-    }
-
-    // Medium-high popularity
-    if (
-      nameLower.includes("cholesterol") ||
-      nameLower.includes("liver") ||
-      nameLower.includes("kidney") ||
-      nameLower.includes("hormone")
-    ) {
-      return 75;
-    }
-
-    // Standard popularity for common categories
-    if (
-      category.toLowerCase().includes("general") ||
-      category.toLowerCase().includes("wellness") ||
-      category.toLowerCase().includes("heart")
-    ) {
-      return 65;
-    }
-
-    return 50; // Default popularity
   }
 
   /**

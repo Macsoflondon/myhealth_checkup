@@ -11,6 +11,7 @@ import { LucideIcon } from "lucide-react";
 import { Search } from "lucide-react";
 import { categoryMenuIconFor } from "@/components/header/menuIcons";
 
+import { DEFAULT_CATEGORY_SORT } from "@/lib/listing-order";
 import type { RouteOffer } from "@/lib/collection-routes";
 import { fromCategoryTestItem } from "@/lib/universalTestAdapter";
 import { baseTestId } from "@/lib/collectionVariants";
@@ -109,7 +110,7 @@ export function CategoryPageLayout({
   breadcrumbs,
   subsectionNav,
 }: CategoryPageLayoutProps) {
-  const [sort, setSort] = useState("popular");
+  const [sort, setSort] = useState<string>(DEFAULT_CATEGORY_SORT);
   // First-screen details arrive with the page (same key as the route's
   // prefetch); the remaining cards fetch theirs once the page is interactive.
   const hydrated = useHydrated();

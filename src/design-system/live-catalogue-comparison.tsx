@@ -208,7 +208,7 @@ export const LiveCatalogueComparison = forwardRef<
             className={`m-0 font-heading ${SIZE[size].title} font-bold leading-snug tracking-normal`}
           >
             {panel?.name ??
-              (loading ? "Loading live prices" : "Comparison unavailable")}
+              (loading ? "Loading prices" : "Comparison unavailable")}
           </h3>
           {panel ? (
             <p
@@ -314,7 +314,7 @@ export const LiveCatalogueComparison = forwardRef<
           ))}
         {!panel && !loading && (
           <p className="text-sm text-brand-navy/70">
-            Live prices are currently unavailable.
+            Prices are currently unavailable.
           </p>
         )}
       </div>

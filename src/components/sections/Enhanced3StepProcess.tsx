@@ -9,7 +9,7 @@ const Enhanced3StepProcess = () => {
       ),
       title: "Choose your test",
       description:
-        "Browse our curated selection of health tests from trusted UK providers. Compare prices, features, and reviews to find the right test for your needs.",
+        "Browse our curated selection of health tests from trusted UK providers. Compare prices, biomarkers and result times to find the right test for your needs.",
     },
     {
       number: "02",

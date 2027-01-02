@@ -1,6 +1,5 @@
 import { AffiliateCommissionNote } from "@/components/compliance/AffiliateCommissionNote";
 import { useParams, Link } from "@/lib/router-compat";
-import { Helmet } from "react-helmet-async";
 import MainLayout from "@/layouts/MainLayout";
 import PageHeading from "@/components/ui/page-heading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +22,6 @@ import {
 import { getBranding } from "@/data/providerBranding";
 import QuizCTABanner from "@/components/sections/QuizCTABanner";
 import { ProviderRatingBadge } from "@/components/providers/ProviderRatingBadge";
-import { providerPageDescription } from "@/lib/seo/provider-page-description";
 import { ProviderTestsGrid } from "@/components/providers/ProviderTestsGrid";
 import { normalizeProviderId } from "@/constants/providers";
 
@@ -59,33 +57,6 @@ const ProviderProfilePage = () => {
 
   return (
     <MainLayout>
-      <Helmet>
-        <title>{`${provider.name} reviews and tests | YourHealth Checkup`}</title>
-        <meta
-          name="description"
-          content={providerPageDescription(provider.name)}
-        />
-        <link
-          rel="canonical"
-          href={`https://myhealthcheckup.co.uk/provider/${provider.id}`}
-        />
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="YourHealth Checkup" />
-        <meta
-          property="og:title"
-          content={`${provider.name} reviews and tests | YourHealth Checkup`}
-        />
-        <meta
-          property="og:description"
-          content={`${provider.name} private health tests reviewed and compared. Browse the full test range, prices and accreditations.`}
-        />
-        <meta
-          property="og:url"
-          content={`https://myhealthcheckup.co.uk/provider/${provider.id}`}
-        />
-        <meta property="og:locale" content="en_GB" />
-      </Helmet>
-
       <main className="container mx-auto px-4 py-4 md:py-8">
         {/* Hero Section — branded gradient when available */}
         <div

@@ -13,6 +13,10 @@ const FairTradingPolicy = () => {
           <p>
             <strong>Review Date:</strong> 14 October 2026
           </p>
+          <span className="hidden sm:inline">•</span>
+          <p>
+            <strong>Text updated:</strong> 2 January 2027
+          </p>
         </div>
         <div className="mt-4 p-4 bg-muted/50 rounded-lg">
           <p className="text-sm">
@@ -79,12 +83,11 @@ const FairTradingPolicy = () => {
           <CardContent>
             <p>
               This policy governs: the operation of our comparison platform,
-              including how we display, rank, and compare providers; all
-              commercial and affiliate relationships with partner laboratories
-              or health testing providers; and our consumer communications,
-              advertising, and digital marketing activity. It applies across the
-              United Kingdom, including England, Scotland, Wales, and Northern
-              Ireland.
+              including how we display, order, and compare tests; all commercial
+              and affiliate relationships with partner laboratories or health
+              testing providers; and our consumer communications, advertising,
+              and digital marketing activity. It applies across the United
+              Kingdom, including England, Scotland, Wales, and Northern Ireland.
             </p>
           </CardContent>
         </Card>
@@ -102,9 +105,11 @@ const FairTradingPolicy = () => {
               We ensure that all information displayed on our platform is
               accurate, transparent, and not misleading. Mandatory fees,
               commercial relationships, and coverage limitations are disclosed
-              clearly. Reviews and endorsements are authentic and verifiable,
-              and our marketing complies with Advertising Standards Authority
-              (ASA) and CMA requirements.
+              clearly. We publish no customer reviews. Where a provider states
+              an overall review score on its own website, we show it with the
+              review platform it names, a link to that page and the date we
+              checked. Our marketing complies with Advertising Standards
+              Authority (ASA) and CMA requirements.
             </p>
           </CardContent>
         </Card>
@@ -120,11 +125,11 @@ const FairTradingPolicy = () => {
           <CardContent>
             <p>
               We provide total price transparency, avoid manipulative design
-              practices, and ensure fair competition. Our provider data is
-              refreshed regularly, and we prohibit parity clauses or MFN terms.
-              Subscription and membership features will include full
-              pre-contract information, clear cancellation processes, and
-              renewal reminders.
+              practices, and ensure fair competition. We read prices from
+              provider websites about every 6 hours, and we prohibit parity
+              clauses or MFN terms. Subscription and membership features will
+              include full pre-contract information, clear cancellation
+              processes, and renewal reminders.
             </p>
           </CardContent>
         </Card>

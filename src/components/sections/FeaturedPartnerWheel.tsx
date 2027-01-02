@@ -27,7 +27,7 @@ const GOODBODY_PROFILE_HREF = "/provider/goodbody-clinic";
 /**
  * FeaturedPartnerWheel — Goodbody Clinic
  * ------------------------------------------------------------------
- * The "Featured Partner of the Month" rotating test-kit wheel, on its own
+ * The "Featured Partner" rotating test-kit wheel, on its own
  * (no "Goodbody Range" strip). Drop straight into a Lovable / React + TS app.
  *
  *  • Flat-arc carousel of test-kit cards — gentle auto-drift when idle,
@@ -452,7 +452,7 @@ function KitFace({
 export default function FeaturedPartnerWheel({
   kits,
   partnerName = "Goodbody Clinic",
-  eyebrow = "Featured Partner of the Month",
+  eyebrow = "Featured Partner",
   blurbItalic = "High-quality private blood tests & cancer screening.\u00a0\nAccessible, Affordable, Convenient.",
   blurb = "Blood tests and cancer screening, with home kits and clinic appointments.\n\n",
   autoRotate = true,

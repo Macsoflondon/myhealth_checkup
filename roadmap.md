@@ -1,5 +1,11 @@
 # Roadmap
 
+## 2 January: statements match the product
+
+- [x] How we rank, provider titles, policies, llms.txt and the assistant say only what the lists, ratings and syncs do. Sort options and defaults come from `src/lib/listing-order.ts`; guard tests cover the page, the controls and the provider tags.
+- [ ] Owner: confirm the claims only he can attest, and whether the featured partner pays for its homepage section.
+- [ ] Owner: publish.
+
 ## 31 December security scan: selected findings
 
 - [x] Guest use of the paid AI test finder reviewed: owner's decision, with the per-address limits and the shared 1,000-a-day ceiling confirmed in code.

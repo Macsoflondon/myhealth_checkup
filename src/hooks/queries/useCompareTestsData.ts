@@ -16,6 +16,8 @@ import {
   priceHeadline,
   type CollectionRouteKey,
 } from "@/lib/collection-routes";
+import { formatClinicalReview } from "@/lib/comparisonFormat";
+import { COMPARE_SORT } from "@/lib/listing-order";
 import { describeSampleType } from "@/lib/sampleType";
 
 // Query keys
@@ -44,7 +46,7 @@ export const defaultFilters: CompareFilters = {
   sampleMethod: "all",
   fastingRequired: "any",
   gpReview: false,
-  sortBy: "price-asc",
+  sortBy: COMPARE_SORT,
 };
 
 /** The price each card shows, so filters and order agree with what you see. */
@@ -55,7 +57,7 @@ const sells = (test: CompareTestData, route: CollectionRouteKey): boolean =>
   test.collection_routes?.some((offer) => offer.route === route) ?? false;
 
 // Filter application logic
-function applyLocalFilters(
+export function applyLocalFilters(
   tests: CompareTestData[],
   filters: CompareFilters,
 ): CompareTestData[] {
@@ -98,10 +100,13 @@ function applyLocalFilters(
     });
   }
 
-  // GP Review filter
+  // A review comes with a test when that test's own listing says so. It is
+  // not a property of the provider: most of a provider's tests have none.
   if (filters.gpReview) {
-    filtered = filtered.filter((test) =>
-      ["Medichecks", "Randox"].includes(test.provider),
+    filtered = filtered.filter(
+      (test) =>
+        formatClinicalReview(test.clinicalReviewType, test.clinicalReviewFee)
+          .isIncluded,
     );
   }
 
@@ -123,10 +128,6 @@ function sortTests(
     case "turnaround":
       return sorted.sort(
         (a, b) => (a.turnaroundDays ?? 999) - (b.turnaroundDays ?? 999),
-      );
-    case "popular":
-      return sorted.sort(
-        (a, b) => (b.popularityScore || 0) - (a.popularityScore || 0),
       );
     default:
       return sorted.sort((a, b) => shownPrice(a) - shownPrice(b));

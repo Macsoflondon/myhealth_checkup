@@ -2,7 +2,7 @@
 
 > Independent comparison platform for UK private blood tests and cancer screening. We compare prices, biomarkers, sample methods and turnaround times across UK providers so you can choose a test with the full facts in front of you. Your Health. Your Choice. One Trusted Platform.
 
-YourHealth Checkup (YOURHEALTH CHECKUP LTD) compares private health tests in the United Kingdom. We record prices from each provider's own website, re-check them on a six-hour cycle, and show the date of the last check on every price. Default ordering is by price. Providers cannot pay to rank higher.
+YourHealth Checkup (YOURHEALTH CHECKUP LTD) compares private health tests in the United Kingdom. We record prices from each provider's own website, re-check them on a six-hour cycle, and publish the date of the last check with every price in the data feed below. The data feed is ordered by price unless you choose another sort. Category pages on the site open with tests from providers' own best-seller lists, then the lowest test price; price comparisons put the lowest price first. Each order is explained at /how-we-rank. No list has a sponsored place, and providers cannot pay to rank higher.
 
 YourHealth Checkup is not a medical provider. We do not diagnose or treat. Confirm the final price on the provider's page before you buy.
 
@@ -47,7 +47,7 @@ How to read the data:
 - [Blood test analysis](/blood-test-analysis): AI-assisted blood test result interpretation.
 - [Health Resource Hub](/blog): Guides on private health testing.
 - [How it works](/how-it-works): How YourHealth Checkup compares providers.
-- [How we rank](/how-we-rank): Our ordering and editorial method.
+- [How we rank](/how-we-rank): The order each list uses, what the price includes and how we are paid.
 - [About](/about): Company, mission and editorial independence.
 - [Medical review](/about/medical-review): Who reviews our clinical content.
 - [FAQs](/faqs): Frequently asked questions.

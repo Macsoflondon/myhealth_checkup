@@ -441,7 +441,7 @@ const PrivateBloodTestCostGuidePage = () => {
 
         <section className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#22c0d4]/15 to-[#e70d69]/15 p-6 lg:p-8 mb-10">
           <h2 className="text-2xl font-semibold mb-2">
-            Compare live prices across UK providers
+            Compare prices across UK providers
           </h2>
           <p className="text-slate-700 mb-6">
             Independent, side-by-side price comparison across CQC-regulated UK
