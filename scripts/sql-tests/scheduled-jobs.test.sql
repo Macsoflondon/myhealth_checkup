@@ -1,7 +1,7 @@
 -- What each scheduled job really did: private.scheduled_job_outcomes(), the
 -- emails that follow, the watch on the health check itself, and the logging
 -- faults fixed with them (migrations 20261229150100, 20261229150200 and
--- 20270102120555).
+-- 20270102130555).
 -- Run with scripts/sql-tests/run-system-health.sh.
 \set ON_ERROR_STOP 1
 

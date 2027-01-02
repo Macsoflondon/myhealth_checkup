@@ -17,7 +17,7 @@
 --   1. private.provider_test_expected_total() is the one rule: the price, plus
 --      the fee of the cheapest way to give the sample, plus a review fee nobody
 --      can avoid. It takes the same steps as the listing did, and from
---      20270102120502 the listing calls it, so the two cannot drift.
+--      20270102130502 the listing calls it, so the two cannot drift.
 --   2. A trigger writes provider_tests.total_expected_cost from it on every
 --      insert and update. Whatever a sync sends in that column is replaced.
 --   3. A change to a fee rule, or to the mapping row the listing reads a review
@@ -48,7 +48,7 @@
 --   drop trigger provider_test_history_total_from_test on public.provider_test_history;
 --   update public.provider_tests t set total_expected_cost = s.total_expected_cost
 --     from private.stored_totals_before_20261231 s where s.provider_test_id = t.id;
---   The functions can go once 20270102120502 is undone (the listing calls the first).
+--   The functions can go once 20270102130502 is undone (the listing calls the first).
 
 create schema if not exists private;
 
@@ -383,7 +383,7 @@ create table if not exists private.stored_totals_before_20261231 (
 alter table private.stored_totals_before_20261231 enable row level security;
 revoke all on private.stored_totals_before_20261231 from public, anon, authenticated;
 comment on table private.stored_totals_before_20261231 is
-  'provider_tests.total_expected_cost as it stood before migration 20270102120501 wrote it from the one rule. Kept so the change can be undone.';
+  'provider_tests.total_expected_cost as it stood before migration 20270102130501 wrote it from the one rule. Kept so the change can be undone.';
 
 insert into private.stored_totals_before_20261231 (provider_test_id, total_expected_cost)
 select t.id, t.total_expected_cost
@@ -391,7 +391,7 @@ from public.provider_tests t
 where t.total_expected_cost is distinct from private.provider_test_total_for(t)
 on conflict (provider_test_id) do nothing;
 
--- As in 20270102120500: the row triggers move updated_at (the sitemap's date)
+-- As in 20270102130500: the row triggers move updated_at (the sitemap's date)
 -- and can write log rows, so they are off for this one statement and back on,
 -- in one block. If anything fails, all of it is undone.
 do $$

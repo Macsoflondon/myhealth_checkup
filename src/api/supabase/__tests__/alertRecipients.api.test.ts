@@ -3,7 +3,7 @@ import { queryStub, type StubCall } from "@/test/query-stub";
 
 /**
  * The database writes the change log row for every recipient change that
- * happens (migration 20270102120505). The browser used to write one as well,
+ * happens (migration 20270102130505). The browser used to write one as well,
  * in a second request. It now records only a change the database refused.
  */
 const { answers, rpc } = vi.hoisted(() => ({

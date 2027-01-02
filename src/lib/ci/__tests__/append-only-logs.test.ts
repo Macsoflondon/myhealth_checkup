@@ -8,7 +8,7 @@ import {
 
 /**
  * The change log and the function log are append-only for a signed-in session
- * since migration 20270102120504. scripts/check-rls-grants.mjs refuses a later
+ * since migration 20270102130504. scripts/check-rls-grants.mjs refuses a later
  * migration that undoes that. The database side is tested in
  * scripts/sql-tests/run-security-records.sh.
  */

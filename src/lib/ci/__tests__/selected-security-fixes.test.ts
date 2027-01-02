@@ -497,7 +497,7 @@ describe("selected subscriber and export security fixes", () => {
   it("newsletter signup never reads or updates private subscriber records", async () => {
     // The handler does the same for an address that is new, pending,
     // unsubscribed or already active: one call to the database function
-    // that holds the rule (migration 20270102120521), which gives back only
+    // that holds the rule (migration 20270102130521), which gives back only
     // the unsubscribe token for the email. It never reads the list, so its
     // answer cannot tell a caller who is subscribed, and it never writes a
     // status, so it cannot undo an opt-out.

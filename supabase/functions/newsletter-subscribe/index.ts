@@ -11,7 +11,7 @@
 // pending, unsubscribed or already active, so nobody can use the form to
 // find out who is subscribed, and nobody but the mailbox owner can subscribe
 // an address or undo its opt-out. The rules themselves are in the database
-// (migration 20270102120521).
+// (migration 20270102130521).
 //
 // The answer says "check your inbox" only when the email service accepted
 // the email. While the sending domain is not verified in Resend it is

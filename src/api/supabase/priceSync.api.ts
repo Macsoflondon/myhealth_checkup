@@ -16,7 +16,7 @@ interface PriceSyncCycle {
   tests_deactivated: number;
   errors: number;
   runs: number;
-  /** Listed prices that moved in this sync. Absent until migration 20270102120531 has run. */
+  /** Listed prices that moved in this sync. Absent until migration 20270102130531 has run. */
   prices_changed?: number;
   /** What went wrong, the gravest first. Absent until the same migration has run. */
   problem?: string | null;

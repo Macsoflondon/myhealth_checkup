@@ -1,6 +1,6 @@
 /**
  * The change log and the function log are append-only for a signed-in session
- * (migration 20270102120504). A later migration that grants a session more,
+ * (migration 20270102130504). A later migration that grants a session more,
  * or adds a policy that covers editing or deleting, would undo that without
  * any test noticing: the scenario suite replays the append-only migration
  * alone. This rule reads every later migration for such a statement.

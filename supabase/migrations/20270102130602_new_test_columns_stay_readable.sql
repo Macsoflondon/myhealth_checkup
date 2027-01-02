@@ -9,8 +9,8 @@
 -- to provider_tests later is private until it is granted."
 --
 -- This release adds three columns to that table:
---   earlier_slugs (20270102120538)
---   biomarker_count_qualifier, food_count (20270102120540)
+--   earlier_slugs (20270102130538)
+--   biomarker_count_qualifier, food_count (20270102130540)
 -- A test page finds its test by reading earlier_slugs as a visitor
 -- (src/utils/testSlugLookup.ts). If the draft is applied first, the columns
 -- arrive after its grants, the read is refused and no test page opens by its

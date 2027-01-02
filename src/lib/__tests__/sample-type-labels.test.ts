@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { describeSampleType, sampleTypeLabel } from "@/lib/sampleType";
 import { migrationFile } from "@/test/migration-file";
 
-/** Every token unified_provider_tests.sample_type can hold (20270102120541). */
+/** Every token unified_provider_tests.sample_type can hold (20270102130541). */
 const TOKENS = [
   "capillary",
   "nail",

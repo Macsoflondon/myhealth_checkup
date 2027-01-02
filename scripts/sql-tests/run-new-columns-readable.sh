@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks 20270102120602_new_test_columns_stay_readable.sql on a throwaway
+# Checks 20270102130602_new_test_columns_stay_readable.sql on a throwaway
 # database, in both orders it can meet the owner's draft of column grants.
 # Needs a disposable PostgreSQL server; never point it at a real project.
 #   PGHOST=/tmp PGPORT=5432 PGUSER=postgres bash scripts/sql-tests/run-new-columns-readable.sh

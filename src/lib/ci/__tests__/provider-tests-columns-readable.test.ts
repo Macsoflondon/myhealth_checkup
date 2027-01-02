@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
  */
 const DIR = "supabase/migrations";
 /** The first migration after the last one the draft would grant by itself. */
-const FROM = "20270102120500";
+const FROM = "20270102130500";
 
 interface Migration {
   file: string;

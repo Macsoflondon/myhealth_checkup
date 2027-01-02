@@ -1,5 +1,5 @@
 -- The word beside a count, what it counts and a number of foods reach the public
--- API's views and the assistant's search (migration 20270102120558). Run by
+-- API's views and the assistant's search (migration 20270102130558). Run by
 -- run-sync-listing.sh after its own checks. Raises on the first wrong answer.
 create function public.word_check(p_ok boolean, p_label text) returns void
 language plpgsql as $$
@@ -10,7 +10,7 @@ end $$;
 
 select word_check(
   (select count(*) > 0 and bool_and(to_jsonb(a) - array['biomarker_count_qualifier', 'measurement_type', 'food_count', 'panel_label', 'clinical_review_stated']
-      -- Three that read false for a row that says nothing (20270102120558).
+      -- Three that read false for a row that says nothing (20270102130558).
       || jsonb_build_object('home_kit_available', coalesce(a.home_kit_available, false),
            'clinic_visit_available', coalesce(a.clinic_visit_available, false),
            'provider_url_verified', coalesce(a.provider_url_verified, false)) = b.j)

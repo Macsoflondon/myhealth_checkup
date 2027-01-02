@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks 20270102120543_stock_is_stored_only_when_read.sql on a throwaway
+# Checks 20270102130543_stock_is_stored_only_when_read.sql on a throwaway
 # database: the default goes, only the EDGE rows that hold it change, and no
 # date moves. The migration runs twice.
 #

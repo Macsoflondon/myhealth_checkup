@@ -1,7 +1,7 @@
 -- Stand-ins for run-cc-security.sh only. Never load into a real project.
 --
 -- Each table and function below is what production held on 31/12/2026, before
--- the migrations 20270102120547 to 20270102120551 (read with
+-- the migrations 20270102130547 to 20270102130551 (read with
 -- information_schema.columns, pg_trigger and pg_get_functiondef). The bodies
 -- of call_edge_with_automations(), sanitize_protected_call_log() and
 -- detect_protected_call_abuse() are the live ones, byte for byte (the same
@@ -26,7 +26,7 @@ create function auth.jwt() returns jsonb language sql stable as $$
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(auth.jwt() ->> 'sub', '')::uuid $$;
 
--- has_role as migration 20270102120510 leaves it: the caller's own account,
+-- has_role as migration 20270102130510 leaves it: the caller's own account,
 -- an admin only with two-step sign-in.
 create type public.app_role as enum ('admin', 'moderator', 'user');
 create table public.user_roles (user_id uuid not null, role public.app_role not null, unique (user_id, role));

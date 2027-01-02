@@ -1,59 +1,153 @@
--- The public listing reads the accreditation record and the one total rule,
--- derives where a sample can be given, and says whether a test is in stock.
+-- The public listing says how a count is worded, and stops guessing how blood
+-- is taken and what a blood draw costs.
 --
--- What changes in unified_provider_tests. Everything else is the text of
--- migration 20261229130000, section 4: sections 2 and 3 below are that text
--- with these expressions changed.
---   lab_ukas_accredited, lab_cqc_regulated, lab_iso15189
---     were the test's own stored columns. They are now the provider's row in
---     provider_accreditations (20270102120500): true when the record shows
---     that scheme (is_shown), otherwise empty. Never false.
---   total_expected_cost
---     was worked out in the listing. It is now
---     private.provider_test_expected_total() (20270102120501), the function
---     that also writes provider_tests.total_expected_cost. It takes the same
---     steps, so the figure is the same on every test.
---   location_options
---     was the stored column, which no live sync maintains. On the 765 listed
---     tests it contradicted home_kit_available or clinic_visit_available on 44
---     (Goodbody Clinic 18, London Medical Laboratory 19, Lola Health 6, Randox
---     1) and was empty on 275. It is now worked out from the facts beside it:
---     a list holding "home_kit", "clinic_visit" and "home_visit" (a nurse at
---     your home), in that order, for each one the test is sold with. Empty
---     when none is stated. Same type (jsonb) and shape (a list of words).
---   in_stock (new, the 39th and last column)
---     provider_tests.in_stock as stored: false when the provider's page showed
---     the test as sold out, empty when not known. A sold-out test stays listed.
---     Live today: true on 761 listed tests, false on 4 (Medichecks Advanced
---     Diabetes, Blood Urea Nitrogen (BUN) and Calcium; Randox Type 1 Diabetes
---     Risk Quickdraw), empty on none.
--- The other 33 columns, their order, their types and the rows are unchanged.
--- The listing no longer reads the stored location_options or the three stored
--- flags at all.
+-- The text is 20270102130502, sections 2 and 3, with these changes and no other:
+--   sample_type
+--     a stored "Blood" was turned into "venous" whatever the test is sold with.
+--     66 Medichecks tests sell a finger-prick kit. Now a clinic or nurse draw
+--     alone is "venous", with a home kit beside it "multiple", and a home kit
+--     alone leaves it empty until the sync stores "Finger-prick". On the listed
+--     tests of 31/12/2026: 63 Medichecks tests go from venous to multiple, 3
+--     from venous to empty. The other 245 that store "Blood" stay venous.
+--   collection_fee_type and collection_fee_note
+--     "varies" and a sentence when the provider sells a clinic draw, sets its
+--     fee page by page and this page states none. No row has one today.
+--   biomarker_count_qualifier, measurement_type, food_count
+--     three new columns at the end (40 to 42), as stored.
+--   panel_label
+--     a new column at the end (43): the words for a list that names a panel the
+--     provider has not itemised, and whose number counts the entries, not what
+--     is inside the panel. "21 tests listed, including 1 panel", or the entries
+--     themselves when there are three or fewer ("Full Blood Count + Ferritin").
+--     Empty for every other test. 47 of the 765 listed tests on 31/12/2026, 41
+--     of them from Medical Diagnosis, 37 because "Full Blood Count" is one
+--     entry. A test's own page already said this. A card, a table and the hub
+--     read the listing and said "21 biomarkers" for the same test. The rule is
+--     isPanelEntry and describeBiomarkers in src/lib/resolve-test-fields.ts.
+--     Both sides answer the cases in src/lib/__tests__/fixtures/panel-wording.json
+--     (panel-wording.test.ts and run-sync-listing.sh), so they cannot drift.
+-- Every other column keeps its place, name, type and value. No total moves: a
+-- sample of blood is charged the same whether it is venous, multiple or empty.
 --
--- What a visitor sees change when this runs (counted on 30/12/2026 on the 765
--- listed tests): the flags follow the record. Clinilabs shows all three on
--- 139 tests (was 134). Medichecks no longer shows CQC on 192. Goodbody Clinic
--- (67), London Medical Laboratory (37) and EDGE (12) no longer show UKAS or
--- ISO 15189. Lola Health (95) and London Health Company (28) show none. No
--- total changes. location_options changes on 374 tests (the 275 that were
--- empty are filled, none becomes empty): 184 then list home_kit, 699
--- clinic_visit and 281 home_visit.
+-- How it takes effect is described in 20270102130502: the copy is built beside
+-- the old one under the refresh job's lock and swapped in one step. The public
+-- view is replaced, not dropped, so everything that reads it stays.
 --
--- How the new definition takes effect: the copy is built here, with its rows,
--- as cache.unified_provider_tests_mv_next, and the public view is pointed at
--- it and the old copy dropped in one step. Both happen under the lock the
--- refresh job takes, so the job (every minute) either finishes first or skips
--- a run. From then on the job refreshes the new copy, and a change to
--- provider_accreditations marks it for a refresh like the other three tables.
+-- Safe to run twice. Needs 20270102130540.
 --
--- Safe to run twice.
---
--- Undo: run section 4 of 20261229130000 again after
---   drop view public.unified_provider_tests cascade;   -- a view cannot lose a column in place
--- and recreate the views that read it (api_v1_tests and the three built on
--- it, catalogue_freshness), then
---   drop trigger catalogue_cache_mark_change on public.provider_accreditations;
+-- Undo: as in 20270102130502: drop view public.unified_provider_tests cascade,
+-- run that file again, and create the views that read it again
+-- (catalogue_freshness and the api_v1 views of 20270102130553).
+
+-- 0. The words for a list that names a panel ---------------------------------
+-- Four small functions, kept beside the listing that uses them. They read no
+-- table and take no lock. The patterns are the ones in resolve-test-fields.ts,
+-- written so that both read a name the same way: JavaScript's white space,
+-- letters compared without case in the ASCII range only, and a word boundary
+-- as "no letter, digit or underscore beside it".
+
+-- A name as the site reads it: without the outer white space trim() takes off.
+create or replace function private.listed_entry_name(p_name text)
+returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select btrim(p_name, E' \t\n\u000b\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff')
+$$;
+revoke all on function private.listed_entry_name(text) from public, anon, authenticated;
+grant execute on function private.listed_entry_name(text) to service_role;
+comment on function private.listed_entry_name(text) is
+  'A list entry without its outer white space, as JavaScript trim() leaves it. Used by private.listed_entries and private.is_panel_entry.';
+
+-- The entries of a stored list, in order. An entry is a string or an object
+-- with a string under "value". Anything else, and an empty name, is left out.
+create or replace function private.listed_entries(p_list jsonb)
+returns text[]
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select coalesce(array_agg(e.name order by e.ord) filter (where e.name <> ''), '{}'::text[])
+  from (
+    select x.ord, private.listed_entry_name(case jsonb_typeof(x.item)
+        when 'string' then x.item #>> '{}'
+        when 'object' then case when jsonb_typeof(x.item -> 'value') = 'string' then x.item ->> 'value' end
+      end) as name
+    from jsonb_array_elements(case when jsonb_typeof(p_list) = 'array' then p_list else '[]'::jsonb end)
+      with ordinality as x(item, ord)
+  ) e
+$$;
+revoke all on function private.listed_entries(jsonb) from public, anon, authenticated;
+grant execute on function private.listed_entries(jsonb) to service_role;
+comment on function private.listed_entries(jsonb) is
+  'The names in a biomarkers_list, in order, as listEntries in src/lib/resolve-test-fields.ts reads them.';
+
+-- True when an entry names a panel ("Full Blood Count", "Liver Profile",
+-- "20 Individual Allergens") and not one marker.
+create or replace function private.is_panel_entry(p_name text)
+returns boolean
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  with n as (
+    select translate(private.listed_entry_name(coalesce(p_name, '')),
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz') as v
+  ), c as (
+    -- The name without a bracket at its end: "Liver Profile (LFT)".
+    select n.v, regexp_replace(n.v,
+      '[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*\([^)]*\)[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$', '') as core
+    from n
+  )
+  select c.v <> '' and (
+    c.v ~ '(?<![a-z0-9_])(full blood count|complete blood count|fbc)(?![a-z0-9_])'
+    -- An entry that counts what is inside it: "20 Individual Allergens".
+    or c.v ~ '^[0-9]+[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+([a-z0-9_-]+[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+){0,4}(allergens|types)$'
+    or c.v ~ '(?<![a-z0-9_])panel(?![a-z0-9_])[^\n\r\u2028\u2029]*(?<![a-z0-9_])[0-9]+ components(?![a-z0-9_])'
+    -- The entry is itself a panel's name, five words at most, with no joining
+    -- word or sign: "Liver Profile", "UK allergy panel", "Allergy profile 4".
+    or (
+      c.core ~ '(?<![a-z0-9_])(profile|panel)([ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+[0-9]+)?$'
+      and c.core !~ '[+,;:/]|[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff][-–—][ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]|(?<![a-z0-9_])(and|with|of|for|from|in|including|via)(?![a-z0-9_])'
+      and cardinality(regexp_split_to_array(c.core, '[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+')) <= 5
+    )
+  )
+  from c
+$$;
+revoke all on function private.is_panel_entry(text) from public, anon, authenticated;
+grant execute on function private.is_panel_entry(text) to service_role;
+comment on function private.is_panel_entry(text) is
+  'True when a list entry names a panel, not one marker. The same rule as isPanelEntry in src/lib/resolve-test-fields.ts: both answer src/lib/__tests__/fixtures/panel-wording.json.';
+
+-- The words for a list that names a panel, or empty. A number above the
+-- entries counts what is inside the panels, so such a test keeps its number.
+create or replace function private.listed_panel_label(p_list jsonb, p_count integer)
+returns text
+language sql
+immutable
+parallel safe
+set search_path = ''
+as $$
+  select case
+    when s.panels = 0 or coalesce(p_count, 0) > s.listed then null
+    when s.listed <= 3 then array_to_string(s.entries, ' + ')
+    else s.listed || ' tests listed, including ' || s.panels
+      || case when s.panels = 1 then ' panel' else ' panels' end
+  end
+  from (
+    select l.entries, cardinality(l.entries) as listed,
+      (select count(*) from unnest(l.entries) as e(name) where private.is_panel_entry(e.name)) as panels
+    from (select private.listed_entries(p_list) as entries) l
+  ) s
+$$;
+revoke all on function private.listed_panel_label(jsonb, integer) from public, anon, authenticated;
+grant execute on function private.listed_panel_label(jsonb, integer) to service_role;
+comment on function private.listed_panel_label(jsonb, integer) is
+  'The words the site shows in place of a number when a list names a panel nobody has itemised: unified_provider_tests.panel_label. The same words as describeBiomarkers in src/lib/resolve-test-fields.ts.';
 
 -- 1. Locks ---------------------------------------------------------------------
 -- First, or a refresh that starts half way waits for provider_tests while this file waits for its lock.
@@ -96,6 +190,7 @@ with rules as (
          pt.biomarkers_list, pt.turnaround_days_text, pt.url, pt.url_verified, pt.image_url, pt.is_popular,
          pt.popularity_rank, pt.scraped_at, pt.updated_at, pt.home_kit_available, pt.clinic_visit_available,
          pt.in_stock, pt.last_validated_at,
+         pt.biomarker_count_qualifier, pt.measurement_type, pt.food_count,
          m.sample_type as m_sample_type, m.collection_method as m_collection_method,
          m.clinical_review_type as m_clinical_review_type, m.clinical_review_fee as m_clinical_review_fee
   from public.provider_tests pt
@@ -117,6 +212,14 @@ with rules as (
     -- The test's own wording first. The mapping row is older.
     case
       when nullif(btrim(l.sample_type), '') is null then l.m_sample_type
+      -- "Blood" alone does not say how it is taken. A clinic or a nurse draws
+      -- it from a vein. With a home kit on sale too there are two ways. With a
+      -- home kit alone the kind is not stated, so nothing is said.
+      when l.sample_type ~* '^\s*(whole\s+)?blood(\s+sample)?\s*$' then
+        case
+          when l.clinic_visit_available is true or l.home_phlebotomy_option is true or l.home_phlebotomy_cost > 0
+            then case when l.home_kit_available is true then 'multiple' else 'venous' end
+        end
       when l.sample_type ~* 'capillary|quickdraw' then 'capillary'
       when l.sample_type ~* 'nail' then 'nail'
       when l.sample_type ~* 'semen|sperm' then 'semen'
@@ -257,6 +360,9 @@ select
       or (best_route = 'clinic' and is_blood and clinic_type = 'from')
       or (best_route = 'home_visit' and visit_type = 'from') then 'from'
     when best_fee > 0 then 'fixed'
+    -- A blood draw at a clinic whose fee the provider sets page by page and
+    -- this page does not state. The buyer has to ask, and the total leaves it out.
+    when best_fee is null and sells_clinic and is_blood and clinic_type = 'varies' then 'varies'
   end as collection_fee_type,
   case
     -- What the provider asks for its cheapest blood draw.
@@ -301,10 +407,19 @@ select
     when 'clinic' then case when is_blood or clinic_type = 'none' then clinic_note end
     when 'home_visit' then visit_note
     when 'own_draw' then own_note
+    else case when sells_clinic and is_blood and clinic_type = 'varies'
+      then 'The provider does not state what it charges to take the blood sample for this test.' end
   end as collection_fee_note,
   coalesce(last_validated_at, scraped_at) as price_checked_at,
   -- As the provider's page last showed it. False is sold out. Empty is not known.
-  in_stock
+  in_stock,
+  -- "up to", "over" or "at least", as the provider says beside its number.
+  biomarker_count_qualifier,
+  -- What the number counts: biomarkers, cancers, allergens, conditions, foods.
+  measurement_type,
+  food_count,
+  -- The words for a list that names a panel nobody has itemised. Empty for the rest.
+  private.listed_panel_label(biomarkers_list, biomarker_count) as panel_label
 from routed
 with data;
 
@@ -326,7 +441,8 @@ begin
          total_expected_cost, biomarker_count, biomarkers_list, biomarkers_listed, turnaround_days_text,
          url, url_verified, image_url, is_popular, popularity_rank, scraped_at, updated_at,
          home_kit_available, clinic_visit_available, location_options, lab_ukas_accredited,
-         lab_cqc_regulated, lab_iso15189, collection_fee_note, price_checked_at, in_stock
+         lab_cqc_regulated, lab_iso15189, collection_fee_note, price_checked_at, in_stock,
+         biomarker_count_qualifier, measurement_type, food_count, panel_label
   from cache.unified_provider_tests_mv_next;
   drop materialized view if exists cache.unified_provider_tests_mv;
   alter materialized view cache.unified_provider_tests_mv_next rename to unified_provider_tests_mv;
@@ -336,15 +452,9 @@ end $$;
 comment on materialized view cache.unified_provider_tests_mv is
   'Precomputed rows behind public.unified_provider_tests. Refreshed by cache.refresh_unified_provider_tests() (pg_cron job refresh-catalogue-cache). Applies the anon RLS filter on provider_test_mapping (availability_status = available).';
 comment on view public.unified_provider_tests is
-  'One row per active provider test, read from cache.unified_provider_tests_mv. The copy refreshes within about a minute of any change to provider_tests, provider_test_mapping, provider_collection_fee_rules or provider_accreditations. The collection_fee columns and total_expected_cost describe the cheapest way to give the sample; self_arranged means total_expected_cost leaves the blood draw out and collection_fee_amount is the cheapest draw the provider sells. total_expected_cost comes from private.provider_test_expected_total(), which also writes provider_tests.total_expected_cost. lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 are true when provider_accreditations shows that scheme for the provider (is_shown) and empty otherwise, never false. location_options is worked out from the row: a list of home_kit, clinic_visit and home_visit, empty when none is stated. in_stock is false when the provider showed the test as sold out and empty when not known; a sold-out test stays listed. price_checked_at is when the 6-hourly sync last confirmed the row on the provider site.';
+  'One row per active provider test, read from cache.unified_provider_tests_mv. The copy refreshes within about a minute of any change to provider_tests, provider_test_mapping, provider_collection_fee_rules or provider_accreditations. The collection_fee columns and total_expected_cost describe the cheapest way to give the sample; self_arranged means total_expected_cost leaves the blood draw out and collection_fee_amount is the cheapest draw the provider sells. total_expected_cost comes from private.provider_test_expected_total(), which also writes provider_tests.total_expected_cost. lab_ukas_accredited, lab_cqc_regulated and lab_iso15189 are true when provider_accreditations shows that scheme for the provider (is_shown) and empty otherwise, never false. location_options is worked out from the row: a list of home_kit, clinic_visit and home_visit, empty when none is stated. in_stock is false when the provider showed the test as sold out and empty when not known; a sold-out test stays listed. sample_type never guesses from the word blood alone. collection_fee_type is varies when the provider states no fee for a blood draw it sells. biomarker_count_qualifier (up to, over, at least) belongs before biomarker_count. food_count is a number of foods, never of biomarkers. price_checked_at is when the 6-hourly sync last confirmed the row on the provider site.';
 
--- 4. A changed status refreshes the copy ---------------------------------------------
-drop trigger if exists catalogue_cache_mark_change on public.provider_accreditations;
-create trigger catalogue_cache_mark_change
-  after insert or update or delete or truncate on public.provider_accreditations
-  for each statement execute function cache.note_catalogue_change();
-
--- 5. Checks ----------------------------------------------------------------------
+-- 4. Checks ----------------------------------------------------------------------
 do $$
 declare
   v_active bigint;
@@ -391,6 +501,19 @@ begin
   where lab_ukas_accredited is false or lab_cqc_regulated is false or lab_iso15189 is false;
   if v_bad > 0 then
     raise exception 'unified_provider_tests holds % rows with a false accreditation flag', v_bad;
+  end if;
+  select count(*) into v_bad from public.unified_provider_tests u
+  join public.provider_tests t on t.id = u.id
+  where (u.biomarker_count_qualifier, u.measurement_type, u.food_count)
+    is distinct from (t.biomarker_count_qualifier, t.measurement_type, t.food_count);
+  if v_bad > 0 then
+    raise exception 'unified_provider_tests holds % rows whose count wording is not the stored one', v_bad;
+  end if;
+  select count(*) into v_bad from public.unified_provider_tests u
+  join public.provider_tests t on t.id = u.id
+  where u.panel_label is distinct from private.listed_panel_label(t.biomarkers_list, t.biomarker_count);
+  if v_bad > 0 then
+    raise exception 'unified_provider_tests holds % rows whose panel wording is not the one its list gives', v_bad;
   end if;
   -- Where a sample can be given agrees with the two flags beside it.
   select count(*) into v_bad from public.unified_provider_tests

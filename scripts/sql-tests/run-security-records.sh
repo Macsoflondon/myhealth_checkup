@@ -4,7 +4,7 @@
 # scraper alerts, has_role, the two helpers that hold the service key, and views
 # a visitor may select, and the sessions an admin recovery ends.
 #
-# Replays migrations 20270102120504 to 20270102120514 and 20270102120557 (twice,
+# Replays migrations 20270102130504 to 20270102130514 and 20270102130557 (twice,
 # to prove they re-run cleanly) on a throwaway database that holds what production held on
 # 30/12/2026, then runs the scenario checks in security-records.test.sql.
 #

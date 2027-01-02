@@ -33,11 +33,11 @@
 -- themselves. A person should open the five schedule addresses below once.
 --
 -- No date on provider_tests moves: the record's own trigger is off while the
--- rows change, and the block at the end is the one migration 20270102120500
+-- rows change, and the block at the end is the one migration 20270102130500
 -- uses to bring the three stored columns into line.
 --
 -- To undo: run the updates below with the values of section 2 of migration
--- 20270102120500, then the block at the end of this file again.
+-- 20270102130500, then the block at the end of this file again.
 
 alter table public.provider_accreditations disable trigger provider_accreditations_reach_tests;
 
@@ -199,7 +199,7 @@ begin
 end $$;
 
 -- Bring the three stored columns of provider_tests into line and move no date.
--- This block is the one in section 5 of migration 20270102120500, unchanged.
+-- This block is the one in section 5 of migration 20270102130500, unchanged.
 do $$
 declare
   v_quiet text[];
