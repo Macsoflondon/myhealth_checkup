@@ -1,4 +1,5 @@
--- DRAFT for the owner's approval. NOT APPLIED. Outside supabase/migrations on purpose.
+-- Approved by the owner on 02/01/2027 as migration 20270102165200.
+-- Final file: supabase/migrations/20270102165200_review_score_listings.sql.
 --
 -- Review scores: a score may be stored and shown only with the provider's own listing on the review
 -- platform it names, and an admin can take one provider's score off the site after a report.

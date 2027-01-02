@@ -7,7 +7,6 @@
 - [ ] Owner: the cookie banner does not appear on the live site. Cookiebot answers that the domain is not authorised. Add the domain, or check the account, in Cookiebot.
 - [ ] Owner: 1,560 of the 1,583 public biomarker entries record "AI research pipeline" as the reviewer and 23 "editorial". None names the clinical reviewer. Decide what their "Last reviewed" date may say.
 - [ ] Owner: retention periods for accounts, email sign-ups, messages, test finder steps and AI request records; transfer safeguards; adults-only rule; who hosts the support inbox.
-- [ ] Owner decides on `docs/access-rules-review-2027-01-02-review-listings.sql`. Not applied.
 - [ ] Owner: publish.
 
 ## 2 January: provider link labels
@@ -524,5 +523,6 @@ Part 5 (12/12/2026), after the owner switched off public sign-up and the GitHub 
 
 - [x] No page, email, prompt or public file says we comply with the CMA, the DMCC Act, the ASA or consumer law; guard test added.
 - [x] `/review-scores-policy` page, listing link rule in the refresh function, listing link beside each score, and a remove action in Crux Control (Provider monitoring).
-- [ ] Waiting for the owner: approve `docs/access-rules-review-2027-01-02-review-listings.sql`. Order: function, migration, one check, publish. Until the migration is live the function stores nothing and Crux Control cannot remove a score.
-- [ ] Owner decides: open the Clinilabs share.google link by hand and confirm whether it is its own Google listing; wording that says we comply with UK GDPR; whether legal and regulatory advisers help with the fair trading policy.
+- [x] Owner deployed the function and approved `docs/access-rules-review-2027-01-02-review-listings.sql`; prepared `20270102165200` for the GitHub integration with executable SQL and rollback unchanged. Medichecks and Clinilabs stay hidden until their own pages link the listing beside the score (owner's decision); their rules do not change.
+- [ ] After `20270102165200` reaches live: check the columns, the public read rule and the two admin functions, then confirm the next :52 check stores Lola Health and GOODBODY only. Publish after that.
+- [ ] Owner decides: whether legal and regulatory advisers help with the fair trading policy.

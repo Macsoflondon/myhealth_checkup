@@ -67,9 +67,9 @@ describe("the review scores policy", () => {
     );
   });
 
-  it("holds the listing addresses the drafted database rule accepts", () => {
+  it("holds the listing addresses the database rule accepts", () => {
     const sql = readFileSync(
-      "docs/access-rules-review-2027-01-02-review-listings.sql",
+      "supabase/migrations/20270102165200_review_score_listings.sql",
       "utf8",
     );
     for (const [platform, { listing }] of Object.entries(REVIEW_PLATFORMS))

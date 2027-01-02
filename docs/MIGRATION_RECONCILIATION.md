@@ -426,6 +426,19 @@ Before this commit the repository and production held the same 536 versions (md5
 - **Test input:** `scripts/sql-tests/run-ratings-schedule.sh` now loads the final migration and its
   rollback on a throwaway database.
 
+## Update, 2 January 2027: approved review score listings
+
+- **New migration `20270102165200` review_score_listings.** Promotes
+  `docs/access-rules-review-2027-01-02-review-listings.sql`, explicitly approved by the owner after
+  deploying `refresh-trustpilot-ratings` with the listing link rule, with its executable SQL and
+  rollback unchanged. Adds `listing_url`, `hidden_at` and `hidden_reason` to `provider_ratings`,
+  clears the four stored scores until the next check, limits public reads to scores with a listing
+  that no admin has removed, and adds two functions for admins with two-step sign-in.
+- **Handoff only:** the agent has not applied this migration to live. The Supabase GitHub
+  integration applies it after the commit reaches GitHub; live verification follows separately.
+- **Test input:** `scripts/sql-tests/run-review-listings.sh` now loads the final migration and its
+  rollback on a throwaway database.
+
 ## The numbers
 
 Measured 14 September 2026 against `supabase_migrations.schema_migrations`
