@@ -204,7 +204,9 @@ describe("policy dates", () => {
     };
     for (const id of ids) {
       const text = textOf(pages[id]);
-      expect(text).toContain(`Last reviewed:${ukDate(POLICY_DATES[id].reviewed)}`);
+      expect(text).toContain(
+        `Last reviewed:${ukDate(POLICY_DATES[id].reviewed)}`,
+      );
       expect(text).toContain(`Next review due:${ukDate(nextReviewDue(id))}`);
     }
   });
@@ -271,7 +273,8 @@ describe("the privacy policy", () => {
   const text = textOf(PrivacyPolicy);
 
   it("gives the periods the clean-up jobs apply", () => {
-    const interval = /affiliate_clicks where clicked_at < now\(\) - interval '24 months'/;
+    const interval =
+      /affiliate_clicks where clicked_at < now\(\) - interval '24 months'/;
     expect(migrations).toMatch(interval);
     expect(migrations).toMatch(
       /csp_reports\s+WHERE received_at < now\(\) - interval '+30 days/i,
@@ -302,7 +305,9 @@ describe("the privacy policy", () => {
   it("gives one basis for each use, and every right the law adds", () => {
     expect(text).toContain("You can object to direct marketing at any time.");
     expect(text).toContain("reply to any of them");
-    expect(text).toContain(`acknowledge your complaint ${DATA_COMPLAINT_LIMIT}`);
+    expect(text).toContain(
+      `acknowledge your complaint ${DATA_COMPLAINT_LIMIT}`,
+    );
     expect(text).toContain("Explicit consent, which you give with the box");
     for (const name of [
       "Lovable",
@@ -348,7 +353,9 @@ describe("the other pages", () => {
 
   it("do not say that every page had a clinical review", () => {
     const review = textOf(MedicalReviewPage);
-    expect(review).toContain("An entry that has not been reviewed yet says so.");
+    expect(review).toContain(
+      "An entry that has not been reviewed yet says so.",
+    );
     expect(review).not.toMatch(/at least every 12 months/);
     // The reviewer alone may change what records his own work.
     expect(review).toContain("Reviewing since 2025-04");

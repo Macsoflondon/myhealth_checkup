@@ -79,10 +79,10 @@ const TrustCentrePage = () => {
                 </CardHeader>
                 <CardContent className="text-sm text-muted-foreground">
                   Accounts sign in with an email address and password. New
-                  accounts are closed at present.
-                  Administrative actions require multi-factor authentication
-                  (AAL2). Role-based access is enforced server-side via
-                  PostgreSQL row-level security policies.
+                  accounts are closed at present. Administrative actions require
+                  multi-factor authentication (AAL2). Role-based access is
+                  enforced server-side via PostgreSQL row-level security
+                  policies.
                 </CardContent>
               </Card>
 

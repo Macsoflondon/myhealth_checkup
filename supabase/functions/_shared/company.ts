@@ -6,8 +6,7 @@
 export const COMPANY = {
   name: "YOURHEALTH CHECKUP LTD",
   number: "16589056",
-  registeredOffice:
-    "Flat 2, 369 Clapham Road, London, England, SW9 9BT",
+  registeredOffice: "Flat 2, 369 Clapham Road, London, England, SW9 9BT",
   address: {
     "@type": "PostalAddress",
     streetAddress: "Flat 2, 369 Clapham Road",

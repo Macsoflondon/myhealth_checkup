@@ -282,8 +282,8 @@ const PrivacyPolicy = () => (
       </p>
       <p>
         When you follow a link to a provider, you leave our website. We do not
-        send the provider your name or contact details. What you give it there is
-        covered by its own privacy policy.
+        send the provider your name or contact details. What you give it there
+        is covered by its own privacy policy.
       </p>
       <p>
         We also give data to a regulator, a court or the police when the law
@@ -344,20 +344,23 @@ const PrivacyPolicy = () => (
       </p>
     </PolicySection>
 
-    <PolicySection title="10. Complaints about your personal data" id="complain">
+    <PolicySection
+      title="10. Complaints about your personal data"
+      id="complain"
+    >
       <p>
         Please tell us first, so that we can put it right. Email{" "}
         <SupportEmail /> or use the{" "}
         <Link to="/complaints" className={POLICY_LINK}>
           complaints form
         </Link>{" "}
-        and choose &quot;Data protection / privacy request&quot;. By law, we must
-        acknowledge your complaint {DATA_COMPLAINT_LIMIT}, look into it and tell
-        you the outcome without undue delay. We reply {REPLY_TIME}.
+        and choose &quot;Data protection / privacy request&quot;. By law, we
+        must acknowledge your complaint {DATA_COMPLAINT_LIMIT}, look into it and
+        tell you the outcome without undue delay. We reply {REPLY_TIME}.
       </p>
       <p>
-        You can also complain to the Information Commissioner&apos;s Office (ICO)
-        at{" "}
+        You can also complain to the Information Commissioner&apos;s Office
+        (ICO) at{" "}
         <a
           href="https://ico.org.uk/make-a-complaint/"
           target="_blank"

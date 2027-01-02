@@ -42,9 +42,7 @@ const user = (text: string) => ({
 describe("ChatPanel", () => {
   it("says before the first question who gets the words", async () => {
     open([]);
-    expect(
-      await screen.findByText(/^Not medical advice/),
-    ).toHaveTextContent(
+    expect(await screen.findByText(/^Not medical advice/)).toHaveTextContent(
       /do not type your name, contact details or health details/,
     );
     expect(screen.getByRole("link", { name: "How we use AI" })).toHaveAttribute(

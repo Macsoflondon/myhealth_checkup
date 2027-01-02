@@ -41,8 +41,8 @@ const FairTradingPolicy = () => {
                 Digital Markets, Competition and Consumers Act 2024 (DMCC)
               </strong>
               , which replaced the Consumer Protection from Unfair Trading
-              Regulations 2008. We aim to show information that is
-              accurate and impartial.
+              Regulations 2008. We aim to show information that is accurate and
+              impartial.
             </p>
           </CardContent>
         </Card>

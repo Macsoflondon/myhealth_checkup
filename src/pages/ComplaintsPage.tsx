@@ -340,8 +340,8 @@ const ComplaintsPage: React.FC = () => {
                         className="text-sm leading-snug font-normal"
                       >
                         I agree that YOURHEALTH CHECKUP LTD uses the information
-                        above, including any health details I give, to answer
-                        my message. Our{" "}
+                        above, including any health details I give, to answer my
+                        message. Our{" "}
                         <Link
                           to="/privacy-policy"
                           className="underline underline-offset-2"

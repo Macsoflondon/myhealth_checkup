@@ -162,9 +162,7 @@ const CookiePolicyPage = () => (
         </PolicySection>
 
         <PolicySection title="Change or withdraw your choice">
-          <p>
-            You can change your answer at any time.
-          </p>
+          <p>You can change your answer at any time.</p>
           <CookieSettings />
           <p>
             You can also block or delete cookies and stored data in your
